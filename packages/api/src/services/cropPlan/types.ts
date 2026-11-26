@@ -1,0 +1,72 @@
+/*
+ *  Copyright 2026 LiteFarm.org
+ *  This file is part of LiteFarm.
+ *
+ *  LiteFarm is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  LiteFarm is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ *  GNU General Public License for more details, see <https://www.gnu.org/licenses/>.
+ */
+
+export const PLANTING_STATUSES = ['PLANNED', 'ACTIVE', 'PAST', 'ABANDONED'] as const;
+
+export type PlantingStatus = (typeof PLANTING_STATUSES)[number];
+
+export type Lifecycle = 'ANNUAL' | 'PERENNIAL';
+
+export type SowingDatePrecision = 'DAY' | 'MONTH';
+
+export interface Pin {
+  lat: number;
+  lng: number;
+}
+
+export interface PlantingLocation {
+  location_id: string | null;
+  share_percent: number | null;
+  share_set_by_user: boolean;
+}
+
+export interface FinalPlantingLocation extends PlantingLocation {
+  pin: Pin | null;
+}
+
+export interface Variety {
+  id: string;
+  name: string;
+  days_to_harvest: number | null;
+}
+
+export interface FarmCrop {
+  id: number;
+  crop_id: number;
+  name: string;
+  lifecycle: Lifecycle | null;
+  can_be_cover_crop: boolean;
+  days_to_harvest: number | null;
+  needs_transplant: boolean | null;
+  transplant_days: number | null;
+  archived: boolean;
+  varieties: Variety[];
+}
+
+export interface Planting {
+  id: number;
+  farm_crop_id: number;
+  variety_id: string | null;
+  name: string | null;
+  status: PlantingStatus;
+  cover_crop: boolean;
+  sowing_date: string | null;
+  sowing_date_precision: SowingDatePrecision;
+  approximate_age: string | null;
+  harvest_date: string | null;
+  nursery: PlantingLocation | null;
+  final: FinalPlantingLocation;
+  planted_together_with: number[];
+}

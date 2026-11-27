@@ -13,7 +13,9 @@
  *  GNU General Public License for more details, see <https://www.gnu.org/licenses/>.
  */
 
-export const PLANTING_STATUSES = ['PLANNED', 'ACTIVE', 'PAST', 'ABANDONED'] as const;
+// UX may change here: HARVESTED may be renamed & a cover crop may need its own word
+// Separate status for stale plantings may also be added
+export const PLANTING_STATUSES = ['PLANNED', 'ACTIVE', 'HARVESTED', 'ABANDONED'] as const;
 
 export type PlantingStatus = (typeof PLANTING_STATUSES)[number];
 

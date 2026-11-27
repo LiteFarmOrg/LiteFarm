@@ -32,9 +32,6 @@ export interface PlantingLocation {
   location_id: string | null;
   share_percent: number | null;
   share_set_by_user: boolean;
-}
-
-export interface FinalPlantingLocation extends PlantingLocation {
   pin: Pin | null;
 }
 
@@ -69,6 +66,6 @@ export interface Planting {
   approximate_age: string | null;
   harvest_date: string | null;
   nursery: PlantingLocation | null;
-  final: FinalPlantingLocation;
+  final: PlantingLocation;
   planted_together_with: number[];
 }

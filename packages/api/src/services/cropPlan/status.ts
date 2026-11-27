@@ -15,7 +15,7 @@
 
 import type { PlantingStatus } from './types.js';
 
-type DateValue = string | Date | null | undefined;
+type DateValue = Date | null | undefined;
 
 export interface PlanStatusRow {
   start_date: DateValue;
@@ -26,20 +26,11 @@ export interface PlanStatusRow {
   };
 }
 
-const toDateString = (value: string | Date): string => {
-  if (typeof value === 'string') {
-    return value.slice(0, 10);
-  }
-  const month = String(value.getMonth() + 1).padStart(2, '0');
-  const day = String(value.getDate()).padStart(2, '0');
-  return `${value.getFullYear()}-${month}-${day}`;
-};
-
 const isOnOrBefore = (value: DateValue, today: string): boolean => {
   if (!value) {
     return false;
   }
-  return toDateString(value) <= today;
+  return value.toISOString().split('T')[0] <= today;
 };
 
 // Simplifies the current status logic, which checks each status separately (managementPlanSlice.js).

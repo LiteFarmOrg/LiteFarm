@@ -37,7 +37,7 @@ export interface NurseryAndFinal {
   final: PlantingLocation;
 }
 
-const toPlantingLocation = (row: PlantingManagementPlanRow): PlantingLocation => ({
+const mapPlantingManagementPlanToLocation = (row: PlantingManagementPlanRow): PlantingLocation => ({
   location_id: row.location_id,
   share_percent: row.share_percent,
   share_set_by_user: row.share_set_by_user,
@@ -63,7 +63,7 @@ const getFinalRow = (rows: PlantingManagementPlanRow[]): PlantingManagementPlanR
 export const getNurseryAndFinal = (rows: PlantingManagementPlanRow[]): NurseryAndFinal => {
   const nurseryRow = rows.find((row) => row.is_final_planting_management_plan === false);
   return {
-    nursery: nurseryRow ? toPlantingLocation(nurseryRow) : null,
-    final: toPlantingLocation(getFinalRow(rows)),
+    nursery: nurseryRow ? mapPlantingManagementPlanToLocation(nurseryRow) : null,
+    final: mapPlantingManagementPlanToLocation(getFinalRow(rows)),
   };
 };

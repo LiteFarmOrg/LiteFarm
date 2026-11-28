@@ -37,14 +37,15 @@ export interface PlantingLocation {
 
 export interface Variety {
   id: string;
-  name: string;
+  name: string | null;
   days_to_harvest: number | null;
 }
 
 export interface FarmCrop {
   id: number;
   crop_id: number;
-  name: string;
+  crop_translation_key: string;
+  name_override: string | null;
   lifecycle: Lifecycle | null;
   can_be_cover_crop: boolean;
   days_to_harvest: number | null;
@@ -65,6 +66,7 @@ export interface Planting {
   sowing_date_precision: SowingDatePrecision;
   approximate_age: string | null;
   harvest_date: string | null;
+  termination_date: string | null;
   nursery: PlantingLocation | null;
   final: PlantingLocation;
   planted_together_with: number[];

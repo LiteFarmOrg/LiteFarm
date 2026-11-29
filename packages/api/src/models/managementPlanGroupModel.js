@@ -37,11 +37,10 @@ class ManagementPlanGroup extends baseModel {
   static get jsonSchema() {
     return {
       type: 'object',
-      required: ['repetition_count', 'repetition_config'],
       properties: {
         management_plan_group_id: { type: 'string' },
-        repetition_count: { type: 'integer' },
-        repetition_config: { type: 'object' },
+        repetition_count: { type: ['integer', 'null'] },
+        repetition_config: { type: ['object', 'null'] },
         ...this.baseProperties,
       },
       additionalProperties: false,

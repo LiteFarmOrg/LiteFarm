@@ -1,0 +1,702 @@
+/*
+ *  Copyright 2026 LiteFarm.org
+ *  This file is part of LiteFarm.
+ *
+ *  LiteFarm is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  LiteFarm is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ *  GNU General Public License for more details, see <https://www.gnu.org/licenses/>.
+ */
+
+import type { Transaction } from 'objection';
+import knex from '../../util/knex.js';
+import CropVarietyModel from '../../models/cropVarietyModel.js';
+import FarmCropModel from '../../models/farmCropModel.js';
+import FarmModel from '../../models/farmModel.js';
+import FieldWorkTypeModel from '../../models/fieldWorkTypeModel.js';
+import ManagementPlanGroupModel from '../../models/managementPlanGroupModel.js';
+import ManagementPlanModel from '../../models/managementPlanModel.js';
+import TaskModel from '../../models/taskModel.js';
+import TaskTypeModel from '../../models/taskTypeModel.js';
+import { createFarmCrop } from './farmCrop.js';
+import {
+  formatFarmCrop,
+  mapManagementPlansToPlantings,
+  type CropVarietyRow,
+  type FarmCropRow,
+  type ManagementPlanRow,
+} from './mapCropPlanRows.js';
+import { getPlantingStatus } from './status.js';
+import type { FarmCrop, Lifecycle, Planting, PlantingStatus } from './types.js';
+
+export class CropPlanError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export const STARTING_FROM = ['DIRECT_SEED', 'SEED_TRANSPLANT', 'SEEDLING'] as const;
+export type StartingFrom = (typeof STARTING_FROM)[number];
+
+export const getFarmToday = async (farm_id: string): Promise<string> => {
+  /* @ts-expect-error known issue with models */
+  const farm = await FarmModel.query().findById(farm_id).select('utc_offset');
+  const offsetSeconds = farm?.utc_offset ?? 0;
+  return new Date(Date.now() + offsetSeconds * 1000).toISOString().split('T')[0];
+};
+
+const getFarmCropRows = async (farm_id: string): Promise<FarmCropRow[]> =>
+  /* @ts-expect-error known issue with models */
+  FarmCropModel.query().where({ farm_id, deleted: false }).withGraphFetched('crop');
+
+const getCropVarietyRows = async (farm_id: string): Promise<CropVarietyRow[]> =>
+  knex('crop_variety').where({ farm_id, deleted: false });
+
+const getPlanRows = async (
+  farm_id: string,
+  filter: { crop_id?: number; management_plan_ids?: number[]; group_ids?: string[] } = {},
+): Promise<ManagementPlanRow[]> => {
+  const varietyIds = knex('crop_variety')
+    .select('crop_variety_id')
+    .where({ farm_id, deleted: false })
+    .modify((builder: { where: (column: string, value: number) => void }) => {
+      if (filter.crop_id !== undefined) {
+        builder.where('crop_id', filter.crop_id);
+      }
+    });
+  /* @ts-expect-error known issue with models */
+  const query = ManagementPlanModel.query()
+    .withGraphFetched(
+      '[crop_variety, crop_management_plan.planting_management_plans.transplant_task.task, management_plan_group]',
+    )
+    .where('management_plan.deleted', false)
+    .whereIn('management_plan.crop_variety_id', varietyIds);
+  if (filter.management_plan_ids) {
+    query.whereIn('management_plan.management_plan_id', filter.management_plan_ids);
+  }
+  if (filter.group_ids) {
+    query.whereIn('management_plan.management_plan_group_id', filter.group_ids);
+  }
+  const rows = await query;
+  return rows.map((row: ManagementPlanRow & { management_plan_group?: { repetition_count: number | null } }) => ({
+    ...row,
+    planting_management_plans: (row.crop_management_plan as unknown as { planting_management_plans: ManagementPlanRow['planting_management_plans'] }).planting_management_plans,
+    management_plan_group_id:
+      row.management_plan_group && row.management_plan_group.repetition_count === null
+        ? row.management_plan_group_id
+        : null,
+  }));
+};
+
+export interface PlantingTask {
+  task_id: number;
+  type: string;
+  due_date: string | null;
+  completed: boolean;
+  complete_date: string | null;
+  abandoned: boolean;
+  assignee: { user_id: string; first_name: string } | null;
+}
+
+const getTasksByPlan = async (management_plan_ids: number[]) => {
+  const pmpIds = knex('planting_management_plan')
+    .select('planting_management_plan_id')
+    .whereIn('management_plan_id', management_plan_ids);
+  const links = await knex
+    .select('link.task_id', 'pmp.management_plan_id')
+    .from(
+      knex
+        .select('task_id', 'planting_management_plan_id')
+        .from('plant_task')
+        .whereIn('planting_management_plan_id', pmpIds)
+        .union((qb) =>
+          qb
+            .select('task_id', 'planting_management_plan_id')
+            .from('transplant_task')
+            .whereIn('planting_management_plan_id', pmpIds),
+        )
+        .union((qb) =>
+          qb
+            .select('task_id', 'planting_management_plan_id')
+            .from('management_tasks')
+            .whereIn('planting_management_plan_id', pmpIds),
+        )
+        .as('link'),
+    )
+    .join(
+      'planting_management_plan as pmp',
+      'pmp.planting_management_plan_id',
+      'link.planting_management_plan_id',
+    );
+  const tasks = await knex('task')
+    .join('task_type', 'task_type.task_type_id', 'task.task_type_id')
+    .leftJoin('field_work_task', 'field_work_task.task_id', 'task.task_id')
+    .leftJoin(
+      'field_work_type',
+      'field_work_type.field_work_type_id',
+      'field_work_task.field_work_type_id',
+    )
+    .leftJoin('users', 'users.user_id', 'task.assignee_user_id')
+    .whereIn(
+      'task.task_id',
+      links.map((link: { task_id: number }) => link.task_id),
+    )
+    .where('task.deleted', false)
+    .select(
+      'task.task_id',
+      'task_type.task_translation_key',
+      'field_work_type.field_work_type_translation_key',
+      'task.due_date',
+      'task.complete_date',
+      'task.abandon_date',
+      'task.assignee_user_id',
+      'users.first_name',
+    )
+    .orderBy('task.due_date');
+  const byPlan = new Map<number, PlantingTask[]>();
+  for (const link of links) {
+    const task = tasks.find((row: { task_id: number }) => row.task_id === link.task_id);
+    if (!task) {
+      continue;
+    }
+    const list = byPlan.get(link.management_plan_id) ?? [];
+    if (!list.some((existing) => existing.task_id === task.task_id)) {
+      list.push({
+        task_id: task.task_id,
+        type:
+          task.field_work_type_translation_key === 'TERMINATION'
+            ? 'TERMINATION_TASK'
+            : task.task_translation_key,
+        due_date: task.due_date ? task.due_date.toISOString().split('T')[0] : null,
+        completed: Boolean(task.complete_date),
+        complete_date: task.complete_date ? task.complete_date.toISOString().split('T')[0] : null,
+        abandoned: Boolean(task.abandon_date),
+        assignee: task.assignee_user_id
+          ? { user_id: task.assignee_user_id, first_name: task.first_name }
+          : null,
+      });
+    }
+    byPlan.set(link.management_plan_id, list);
+  }
+  for (const list of byPlan.values()) {
+    list.sort((a, b) => (a.due_date ?? '').localeCompare(b.due_date ?? ''));
+  }
+  return byPlan;
+};
+
+type PlanRowWithStartingFrom = ManagementPlanRow & {
+  crop_management_plan: ManagementPlanRow['crop_management_plan'] & {
+    is_seed: boolean | null;
+    needs_transplant: boolean;
+  };
+};
+
+const getStartingFrom = (row: PlanRowWithStartingFrom): StartingFrom => {
+  if (row.crop_management_plan.is_seed === false) {
+    return 'SEEDLING';
+  }
+  return row.crop_management_plan.needs_transplant ? 'SEED_TRANSPLANT' : 'DIRECT_SEED';
+};
+
+export type PlantingWithTasks = Planting & {
+  starting_from: StartingFrom;
+  transplant_date: string | null;
+  tasks: PlantingTask[];
+};
+
+const withTasks = async (
+  rows: ManagementPlanRow[],
+  plantings: Planting[],
+): Promise<PlantingWithTasks[]> => {
+  const tasksByPlan = await getTasksByPlan(plantings.map((planting) => planting.id));
+  return plantings.map((planting) => {
+    const row = rows.find((plan) => plan.management_plan_id === planting.id) as PlanRowWithStartingFrom & {
+      crop_management_plan: { transplant_date: Date | null };
+    };
+    return {
+      ...planting,
+      starting_from: getStartingFrom(row),
+      transplant_date: row.crop_management_plan.transplant_date
+        ? row.crop_management_plan.transplant_date.toISOString().split('T')[0]
+        : null,
+      tasks: tasksByPlan.get(planting.id) ?? [],
+    };
+  });
+};
+
+export const getPlantings = async (
+  farm_id: string,
+  filter: { farm_crop_id?: number; ids?: number[] },
+): Promise<PlantingWithTasks[]> => {
+  const farmCrops = await getFarmCropRows(farm_id);
+  let crop_id: number | undefined;
+  if (filter.farm_crop_id !== undefined) {
+    const farmCrop = farmCrops.find((row) => row.id === filter.farm_crop_id);
+    if (!farmCrop) {
+      throw new CropPlanError(404, 'Farm crop not found');
+    }
+    crop_id = farmCrop.crop_id;
+  }
+  const rows = await getPlanRows(farm_id, { crop_id, management_plan_ids: filter.ids });
+  const groupIds = [
+    ...new Set(rows.map((row) => row.management_plan_group_id).filter((id): id is string => !!id)),
+  ];
+  const siblings = groupIds.length ? await getPlanRows(farm_id, { group_ids: groupIds }) : [];
+  const allRows = [
+    ...rows,
+    ...siblings.filter(
+      (sibling) => !rows.some((row) => row.management_plan_id === sibling.management_plan_id),
+    ),
+  ];
+  const today = await getFarmToday(farm_id);
+  const plantings = mapManagementPlansToPlantings(allRows, farmCrops, today).filter((planting) =>
+    rows.some((row) => row.management_plan_id === planting.id),
+  );
+  return withTasks(allRows, plantings);
+};
+
+const countStatuses = (statuses: PlantingStatus[]) => ({
+  active: statuses.filter((status) => status === 'ACTIVE').length,
+  planned: statuses.filter((status) => status === 'PLANNED').length,
+  past: statuses.filter((status) => status === 'HARVESTED' || status === 'ABANDONED').length,
+});
+
+export type FarmCropWithCounts = FarmCrop & {
+  counts: { active: number; planned: number; past: number };
+};
+
+export const getFarmCrops = async (
+  farm_id: string,
+  ids?: number[],
+): Promise<FarmCropWithCounts[]> => {
+  const farmCrops = (await getFarmCropRows(farm_id)).filter((row) => !ids || ids.includes(row.id));
+  const varieties = await getCropVarietyRows(farm_id);
+  const plans = await getPlanRows(farm_id);
+  const today = await getFarmToday(farm_id);
+  return farmCrops.map((farmCrop) => ({
+    ...formatFarmCrop(
+      farmCrop,
+      varieties.filter((variety) => variety.crop_id === farmCrop.crop_id),
+    ),
+    counts: countStatuses(
+      plans
+        .filter((plan) => plan.crop_variety.crop_id === farmCrop.crop_id)
+        .map((plan) => getPlantingStatus(plan, today)),
+    ),
+  }));
+};
+
+export interface NewCropBody {
+  crop_common_name: string;
+  crop_genus?: string | null;
+  crop_specie?: string | null;
+  crop_group?: string | null;
+}
+
+export interface FarmCropBody {
+  crop_id?: number;
+  new_crop?: NewCropBody;
+  lifecycle?: Lifecycle | null;
+  can_be_cover_crop?: boolean;
+  days_to_harvest?: number | null;
+  needs_transplant?: boolean | null;
+  transplant_days?: number | null;
+  name_override?: string | null;
+}
+
+export const addFarmCrop = async (
+  trx: Transaction,
+  user_id: string,
+  farm_id: string,
+  body: FarmCropBody,
+): Promise<number> => {
+  const { crop_id: catalogueCropId, new_crop, ...values } = body;
+  let crop_id = catalogueCropId;
+  if (new_crop) {
+    const duplicateCustom = await trx('crop')
+      .where({ farm_id, deleted: false })
+      .whereRaw('lower(crop_common_name) = lower(?)', [new_crop.crop_common_name])
+      .first();
+    if (duplicateCustom) {
+      throw new CropPlanError(409, 'This farm already has a crop with this name');
+    }
+    const [crop] = await trx('crop')
+      .insert({
+        ...new_crop,
+        farm_id,
+        user_added: true,
+        crop_translation_key: new_crop.crop_common_name,
+        created_by_user_id: user_id,
+        updated_by_user_id: user_id,
+      })
+      .returning('crop_id');
+    crop_id = crop.crop_id;
+  }
+  if (!crop_id) {
+    throw new CropPlanError(400, 'crop_id or new_crop is required');
+  }
+  const catalogueCrop = await trx('crop').where({ crop_id, deleted: false }).first();
+  if (!catalogueCrop || (catalogueCrop.farm_id && catalogueCrop.farm_id !== farm_id)) {
+    throw new CropPlanError(404, 'Crop not found');
+  }
+  /* @ts-expect-error known issue with models */
+  const existing = await FarmCropModel.query(trx).findOne({ farm_id, crop_id, deleted: false });
+  if (existing) {
+    throw new CropPlanError(409, 'This farm already grows this crop');
+  }
+  const farmCrop = await createFarmCrop(trx, user_id, farm_id, crop_id, {
+    lifecycle: values.lifecycle ?? catalogueCrop.lifecycle ?? null,
+    can_be_cover_crop: values.can_be_cover_crop ?? catalogueCrop.can_be_cover_crop ?? false,
+    days_to_harvest: values.days_to_harvest ?? catalogueCrop.harvest_days ?? null,
+    needs_transplant: values.needs_transplant ?? catalogueCrop.needs_transplant ?? null,
+    transplant_days: values.transplant_days ?? catalogueCrop.transplant_days ?? null,
+    name_override: values.name_override ?? null,
+  });
+  return farmCrop.id;
+};
+
+export const addVariety = async (
+  trx: Transaction,
+  user_id: string,
+  farm_id: string,
+  farm_crop_id: number,
+  body: { name: string; days_to_harvest?: number | null },
+): Promise<string> => {
+  /* @ts-expect-error known issue with models */
+  const farmCrop = await FarmCropModel.query(trx).findOne({ id: farm_crop_id, farm_id, deleted: false });
+  if (!farmCrop) {
+    throw new CropPlanError(404, 'Farm crop not found');
+  }
+  /* @ts-expect-error known issue with models */
+  const variety = await CropVarietyModel.query(trx)
+    .context({ user_id })
+    .insert({
+      farm_id,
+      crop_id: farmCrop.crop_id,
+      crop_variety_name: body.name,
+      harvest_days: body.days_to_harvest ?? null,
+      ...(farmCrop.lifecycle && { lifecycle: farmCrop.lifecycle }),
+      can_be_cover_crop: farmCrop.can_be_cover_crop,
+      needs_transplant: farmCrop.needs_transplant,
+      transplant_days: farmCrop.transplant_days,
+    });
+  return variety.crop_variety_id;
+};
+
+export interface LocationInput {
+  location_id: string;
+  share_percent?: number | null;
+}
+
+export interface PlantingBody {
+  farm_crop_id: number;
+  variety_ids: (string | null)[];
+  name?: string | null;
+  notes?: string | null;
+  starting_from: StartingFrom;
+  cover_crop?: boolean;
+  sowing_date: string;
+  sowing_date_precision?: 'DAY' | 'MONTH';
+  transplant_date?: string | null;
+  harvest_date?: string | null;
+  termination_date?: string | null;
+  nursery?: LocationInput | null;
+  final: LocationInput;
+  final_overrides?: ({ variety_id: string | null } & LocationInput)[];
+  seed_supplier?: string | null;
+  organic?: boolean | null;
+  treated?: 'YES' | 'NO' | 'NOT_SURE' | null;
+  genetically_engineered?: boolean | null;
+  searched?: boolean | null;
+  assignee_user_id?: string | null;
+}
+
+const addDays = (date: string, days: number): string => {
+  const result = new Date(`${date}T00:00:00Z`);
+  result.setUTCDate(result.getUTCDate() + days);
+  return result.toISOString().split('T')[0];
+};
+
+const splitShares = (
+  locationIds: string[],
+  explicit: (number | null | undefined)[],
+): { share_percent: number; share_set_by_user: boolean }[] =>
+  locationIds.map((location_id, index) => {
+    if (explicit[index] != null) {
+      return { share_percent: explicit[index] as number, share_set_by_user: true };
+    }
+    const sharing = locationIds.filter(
+      (other, otherIndex) => other === location_id && explicit[otherIndex] == null,
+    ).length;
+    return { share_percent: Math.floor((100 / sharing) * 100) / 100, share_set_by_user: false };
+  });
+
+const getTaskType = async (trx: Transaction, task_translation_key: string) =>
+  /* @ts-expect-error known issue with models */
+  TaskTypeModel.query(trx).where({ farm_id: null, task_translation_key }).first();
+
+export const createPlantings = async (
+  trx: Transaction,
+  user_id: string,
+  farm_id: string,
+  body: PlantingBody,
+): Promise<number[]> => {
+  /* @ts-expect-error known issue with models */
+  const farmCrop = await FarmCropModel.query(trx).findOne({
+    id: body.farm_crop_id,
+    farm_id,
+    deleted: false,
+  });
+  if (!farmCrop) {
+    throw new CropPlanError(404, 'Farm crop not found');
+  }
+  if (!STARTING_FROM.includes(body.starting_from)) {
+    throw new CropPlanError(400, `starting_from must be one of ${STARTING_FROM.join(', ')}`);
+  }
+  if (!body.sowing_date || !body.final?.location_id) {
+    throw new CropPlanError(400, 'sowing_date and final.location_id are required');
+  }
+  if (!body.variety_ids?.length) {
+    throw new CropPlanError(400, 'variety_ids needs at least one entry (null = no variety)');
+  }
+  const cover = Boolean(body.cover_crop);
+  if (cover && !farmCrop.can_be_cover_crop) {
+    throw new CropPlanError(400, 'This crop is not set as one that can be grown as a cover crop');
+  }
+  const needs_transplant = body.starting_from === 'SEED_TRANSPLANT';
+  if (needs_transplant && !body.transplant_date) {
+    throw new CropPlanError(400, 'transplant_date is required for SEED_TRANSPLANT');
+  }
+
+  const cropVarieties = await trx('crop_variety').where({
+    farm_id,
+    crop_id: farmCrop.crop_id,
+    deleted: false,
+  });
+  const hiddenRow = cropVarieties.find((row: CropVarietyRow) => row.represents_crop);
+  const resolvedVarieties: CropVarietyRow[] = body.variety_ids.map((variety_id) => {
+    const row =
+      variety_id === null
+        ? hiddenRow
+        : cropVarieties.find(
+            (variety: CropVarietyRow) =>
+              variety.crop_variety_id === variety_id && !variety.represents_crop,
+          );
+    if (!row) {
+      throw new CropPlanError(400, `Unknown variety ${variety_id}`);
+    }
+    return row;
+  });
+
+  const finals = body.variety_ids.map((variety_id) => {
+    const override = body.final_overrides?.find((entry) => entry.variety_id === variety_id);
+    return override ?? body.final;
+  });
+  const finalShares = splitShares(
+    finals.map((final) => final.location_id),
+    finals.map((final) => final.share_percent),
+  );
+  const nurseryShares = needs_transplant
+    ? splitShares(
+        body.variety_ids.map(() => body.nursery?.location_id ?? 'none'),
+        body.variety_ids.map(() => body.nursery?.share_percent),
+      )
+    : [];
+
+  let management_plan_group_id: string | null = null;
+  if (body.variety_ids.length > 1) {
+    /* @ts-expect-error known issue with models */
+    const group = await ManagementPlanGroupModel.query(trx).context({ user_id }).insert({});
+    management_plan_group_id = group.management_plan_group_id;
+  }
+
+  const plantTaskType = await getTaskType(trx, 'PLANT_TASK');
+  const transplantTaskType = await getTaskType(trx, 'TRANSPLANT_TASK');
+  const harvestTaskType = await getTaskType(trx, 'HARVEST_TASK');
+  const fieldWorkTaskType = await getTaskType(trx, 'FIELD_WORK_TASK');
+  /* @ts-expect-error known issue with models */
+  const terminationType = await FieldWorkTypeModel.query(trx)
+    .select('field_work_type_id')
+    .where({ field_work_type_translation_key: 'TERMINATION' })
+    .first();
+
+  const is_seed = body.starting_from !== 'SEEDLING';
+  const ids: number[] = [];
+  for (const [index, cropVariety] of resolvedVarieties.entries()) {
+    const daysToHarvest = cropVariety.represents_crop
+      ? farmCrop.days_to_harvest
+      : (cropVariety.harvest_days ?? farmCrop.days_to_harvest);
+    const endDate = cover
+      ? (body.termination_date ?? null)
+      : (body.harvest_date ?? (daysToHarvest != null ? addDays(body.sowing_date, daysToHarvest) : null));
+    if (!endDate) {
+      throw new CropPlanError(
+        400,
+        cover
+          ? 'termination_date is required for a cover crop'
+          : 'harvest_date is required when the crop and variety have no days to harvest',
+      );
+    }
+    const finalRow = {
+      is_final_planting_management_plan: true,
+      planting_task_type: needs_transplant ? 'TRANSPLANT_TASK' : 'PLANT_TASK',
+      location_id: finals[index].location_id,
+      ...finalShares[index],
+    };
+    const nurseryRow = needs_transplant
+      ? {
+          is_final_planting_management_plan: false,
+          planting_task_type: 'PLANT_TASK',
+          location_id: body.nursery?.location_id ?? null,
+          ...(body.nursery?.location_id ? nurseryShares[index] : {}),
+        }
+      : null;
+
+    /* @ts-expect-error known issue with models */
+    const plan = await ManagementPlanModel.query(trx)
+      .context({ user_id })
+      .upsertGraph(
+        {
+          crop_variety_id: cropVariety.crop_variety_id,
+          name: body.name || cropVariety.crop_variety_name || 'Planting',
+          notes: body.notes ?? null,
+          management_plan_group_id,
+          sowing_date_precision: body.sowing_date_precision ?? 'DAY',
+          seed_supplier: body.seed_supplier ?? null,
+          organic: body.organic ?? null,
+          treated: body.treated ?? null,
+          genetically_engineered: body.genetically_engineered ?? null,
+          searched: body.searched ?? null,
+          crop_management_plan: {
+            already_in_ground: false,
+            is_seed,
+            needs_transplant,
+            for_cover: cover,
+            seed_date: is_seed ? body.sowing_date : undefined,
+            plant_date: is_seed ? undefined : body.sowing_date,
+            transplant_date: needs_transplant ? body.transplant_date : undefined,
+            harvest_date: cover ? undefined : endDate,
+            termination_date: cover ? endDate : undefined,
+            planting_management_plans: nurseryRow ? [finalRow, nurseryRow] : [finalRow],
+          },
+        },
+        { noUpdate: true, noDelete: true, noInsert: ['location', 'crop_variety'] },
+      );
+    const rows = plan.crop_management_plan.planting_management_plans;
+    const finalPmp = rows.find(
+      (row: { is_final_planting_management_plan: boolean }) => row.is_final_planting_management_plan,
+    );
+    const nurseryPmp = rows.find(
+      (row: { is_final_planting_management_plan: boolean }) => !row.is_final_planting_management_plan,
+    );
+    const getTask = (due_date: string, task_type_id: number, extra: object) => ({
+      due_date,
+      task_type_id,
+      owner_user_id: user_id,
+      assignee_user_id: body.assignee_user_id ?? null,
+      ...extra,
+    });
+    /* @ts-expect-error known issue with models */
+    await TaskModel.query(trx)
+      .context({ user_id })
+      .upsertGraph(
+        getTask(body.sowing_date, plantTaskType.task_type_id, {
+          plant_task: {
+            planting_management_plan_id: (nurseryPmp ?? finalPmp).planting_management_plan_id,
+          },
+        }),
+      );
+    if (needs_transplant) {
+      /* @ts-expect-error known issue with models */
+      await TaskModel.query(trx)
+        .context({ user_id })
+        .upsertGraph(
+          getTask(body.transplant_date!, transplantTaskType.task_type_id, {
+            transplant_task: {
+              planting_management_plan_id: finalPmp.planting_management_plan_id,
+              prev_planting_management_plan_id: nurseryPmp.planting_management_plan_id,
+            },
+          }),
+        );
+    }
+    const links = {
+      locations: [{ location_id: finalPmp.location_id }],
+      managementPlans: [{ planting_management_plan_id: finalPmp.planting_management_plan_id }],
+    };
+    /* @ts-expect-error known issue with models */
+    await TaskModel.query(trx)
+      .context({ user_id })
+      .upsertGraph(
+        cover
+          ? getTask(endDate, fieldWorkTaskType.task_type_id, {
+              field_work_task: terminationType,
+              ...links,
+            })
+          : getTask(endDate, harvestTaskType.task_type_id, {
+              harvest_task: { harvest_everything: true },
+              ...links,
+            }),
+        { relate: ['locations', 'managementPlans'] },
+      );
+    ids.push(plan.management_plan_id);
+  }
+  return ids;
+};
+
+export const endPlantingsForTask = async (
+  trx: Transaction,
+  user_id: string,
+  task_id: number,
+  complete_date: string,
+  onlyCoverCrops: boolean,
+) => {
+  const planIds = knex('management_tasks')
+    .join(
+      'planting_management_plan',
+      'planting_management_plan.planting_management_plan_id',
+      'management_tasks.planting_management_plan_id',
+    )
+    .where('management_tasks.task_id', task_id)
+    .select('planting_management_plan.management_plan_id');
+  const query = trx('management_plan')
+    .whereIn('management_plan_id', planIds)
+    .whereNull('complete_date')
+    .whereNull('abandon_date');
+  if (onlyCoverCrops) {
+    query.whereIn(
+      'management_plan_id',
+      knex('crop_management_plan').select('management_plan_id').where('for_cover', true),
+    );
+  }
+  return query.update({
+    complete_date,
+    updated_by_user_id: user_id,
+    updated_at: new Date().toISOString(),
+  });
+};
+
+export const assignToCompleterIfUnassigned = async (task_id: number | string, user_id: string) =>
+  knex('task')
+    .where({ task_id })
+    .whereNull('assignee_user_id')
+    .update({ assignee_user_id: user_id, updated_by_user_id: user_id });
+
+export const isTerminationTask = async (task_id: number) =>
+  Boolean(
+    await knex('field_work_task')
+      .join(
+        'field_work_type',
+        'field_work_type.field_work_type_id',
+        'field_work_task.field_work_type_id',
+      )
+      .where({ 'field_work_task.task_id': task_id })
+      .where('field_work_type.field_work_type_translation_key', 'TERMINATION')
+      .first(),
+  );

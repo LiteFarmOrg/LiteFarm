@@ -1,0 +1,163 @@
+/*
+ *  Copyright 2026 LiteFarm.org
+ *  This file is part of LiteFarm.
+ *
+ *  LiteFarm is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  LiteFarm is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ *  GNU General Public License for more details, see <https://www.gnu.org/licenses/>.
+ */
+
+import { Response } from 'express';
+import { transaction } from 'objection';
+import knex from '../util/knex.js';
+import managementPlanController from './managementPlanController.js';
+import {
+  addFarmCrop,
+  addVariety,
+  createPlantings,
+  CropPlanError,
+  getFarmCrops,
+  getPlantings,
+  type FarmCropBody,
+  type PlantingBody,
+} from '../services/cropPlan/plantings.js';
+import type { LiteFarmRequest } from '../types.js';
+
+const sendError = (res: Response, error: unknown) => {
+  if (error instanceof CropPlanError) {
+    return res.status(error.status).json({ error: error.message });
+  }
+  console.error(error);
+  return res.status(400).json({ error: (error as Error).message ?? error, stack: (error as Error).stack?.split('\n').slice(0, 4) });
+};
+
+const cropPlanController = {
+  getFarmCrops() {
+    return async (req: LiteFarmRequest, res: Response) => {
+      try {
+        return res.status(200).json(await getFarmCrops(req.headers.farm_id!));
+      } catch (error) {
+        return sendError(res, error);
+      }
+    };
+  },
+
+  addFarmCrop() {
+    return async (req: LiteFarmRequest<unknown, unknown, unknown, FarmCropBody>, res: Response) => {
+      try {
+        const farm_id = req.headers.farm_id!;
+        const id = await transaction(knex, (trx) =>
+          addFarmCrop(trx as never, req.auth!.user_id, farm_id, req.body),
+        );
+        const [farmCrop] = await getFarmCrops(farm_id, [id]);
+        return res.status(201).json(farmCrop);
+      } catch (error) {
+        return sendError(res, error);
+      }
+    };
+  },
+
+  addVariety() {
+    return async (
+      req: LiteFarmRequest<unknown, { id: string }, unknown, { name: string; days_to_harvest?: number }>,
+      res: Response,
+    ) => {
+      try {
+        const farm_id = req.headers.farm_id!;
+        const farm_crop_id = Number(req.params.id);
+        const id = await transaction(knex, (trx) =>
+          addVariety(trx as never, req.auth!.user_id, farm_id, farm_crop_id, req.body),
+        );
+        const [farmCrop] = await getFarmCrops(farm_id, [farm_crop_id]);
+        return res.status(201).json(farmCrop.varieties.find((variety) => variety.id === id));
+      } catch (error) {
+        return sendError(res, error);
+      }
+    };
+  },
+
+  addPlantings() {
+    return async (req: LiteFarmRequest<unknown, unknown, unknown, PlantingBody>, res: Response) => {
+      try {
+        const farm_id = req.headers.farm_id!;
+        const ids = await transaction(knex, (trx) =>
+          createPlantings(trx as never, req.auth!.user_id, farm_id, req.body),
+        );
+        return res.status(201).json(await getPlantings(farm_id, { ids }));
+      } catch (error) {
+        return sendError(res, error);
+      }
+    };
+  },
+
+  getPlantings() {
+    return async (req: LiteFarmRequest<{ farm_crop_id?: string }>, res: Response) => {
+      try {
+        const farm_crop_id = req.query.farm_crop_id ? Number(req.query.farm_crop_id) : undefined;
+        return res.status(200).json(await getPlantings(req.headers.farm_id!, { farm_crop_id }));
+      } catch (error) {
+        return sendError(res, error);
+      }
+    };
+  },
+
+  getPlanting() {
+    return async (req: LiteFarmRequest<unknown, { id: string }>, res: Response) => {
+      try {
+        const [planting] = await getPlantings(req.headers.farm_id!, { ids: [Number(req.params.id)] });
+        if (!planting) {
+          return res.status(404).json({ error: 'Planting not found' });
+        }
+        return res.status(200).json(planting);
+      } catch (error) {
+        return sendError(res, error);
+      }
+    };
+  },
+
+  abandonPlanting() {
+    const abandon = managementPlanController.abandonManagementPlan();
+    return async (req: LiteFarmRequest<unknown, { id: string }>, res: Response) => {
+      const farm_id = req.headers.farm_id!;
+      const id = Number(req.params.id);
+      const [planting] = await getPlantings(farm_id, { ids: [id] });
+      if (!planting) {
+        return res.status(404).json({ error: 'Planting not found' });
+      }
+      const captured: { status: number; body?: unknown } = { status: 200 };
+      const fakeRes = {
+        status(code: number) {
+          captured.status = code;
+          return fakeRes;
+        },
+        send(body?: unknown) {
+          captured.body = body;
+          return fakeRes;
+        },
+        json(body?: unknown) {
+          captured.body = body;
+          return fakeRes;
+        },
+        sendStatus(code: number) {
+          captured.status = code;
+          return fakeRes;
+        },
+      };
+      (req.params as unknown as Record<string, unknown>).management_plan_id = id;
+      await abandon(req as never, fakeRes as never);
+      if (captured.status >= 300) {
+        return res.status(captured.status).json({ error: captured.body });
+      }
+      const [abandoned] = await getPlantings(farm_id, { ids: [id] });
+      return res.status(200).json(abandoned);
+    };
+  },
+};
+
+export default cropPlanController;

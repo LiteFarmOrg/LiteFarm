@@ -34,6 +34,11 @@ import TaskTypeModel from '../models/taskTypeModel.js';
 import AnimalModel from '../models/animalModel.js';
 import AnimalBatchModel from '../models/animalBatchModel.js';
 import baseController from './baseController.js';
+import {
+  assignToCompleterIfUnassigned,
+  endPlantingsForTask,
+  isTerminationTask,
+} from '../services/cropPlan/plantings.js';
 import AnimalMovementPurposeModel from '../models/animalMovementPurposeModel.js';
 import { ANIMAL_TASKS } from '../util/animal.js';
 import { CUSTOM_TASK } from '../util/task.js';
@@ -894,6 +899,10 @@ const taskController = {
 
           await patchManagementPlanStartDate(trx, req, typeOfTask);
 
+          if (typeOfTask === 'field_work_task' && (await isTerminationTask(task_id))) {
+            await endPlantingsForTask(trx, user_id, task_id, req.body.complete_date, true);
+          }
+
           return task;
         });
         if (result) {
@@ -943,6 +952,8 @@ const taskController = {
       if (await baseController.isDeleted(null, TaskModel, { task_id })) {
         return res.status(400).send('Harvest task has been deleted');
       }
+
+      await assignToCompleterIfUnassigned(task_id, user_id);
 
       const { assignee_user_id, finalWage } = await getTaskAssigneeAndFinalWage(
         farm_id,
@@ -996,6 +1007,10 @@ const taskController = {
         }
 
         await patchManagementPlanStartDate(trx, req, 'harvest_task', task);
+
+        if (req.body.last_harvest) {
+          await endPlantingsForTask(trx, user_id, task_id, task.complete_date, false);
+        }
 
         return result;
       });

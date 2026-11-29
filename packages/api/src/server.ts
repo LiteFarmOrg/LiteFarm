@@ -144,6 +144,8 @@ import revenueTypeRoute from './routes/revenueTypeRoute.js';
 import farmRoutes from './routes/farmRoute.js';
 import logRoutes from './routes/logRoute.js';
 import managementPlanRoute from './routes/managementPlanRoute.js';
+import farmCropRoute from './routes/farmCropRoute.js';
+import plantingRoute from './routes/plantingRoute.js';
 import fertilizerRoutes from './routes/fertilizerRoute.js';
 import diseaseRoutes from './routes/diseaseRoute.js';
 import pesticideRoutes from './routes/pesticideRoute.js';
@@ -345,6 +347,8 @@ app
   .use('/farm', farmRoutes)
   .use('/log', logRoutes)
   .use('/management_plan', managementPlanRoute)
+  .use('/farm_crop', farmCropRoute)
+  .use('/planting', plantingRoute)
   .use('/fertilizer', fertilizerRoutes)
   .use('/disease', diseaseRoutes)
   .use('/pesticide', pesticideRoutes)

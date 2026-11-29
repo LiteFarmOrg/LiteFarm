@@ -1,0 +1,27 @@
+/*
+ *  Copyright 2026 LiteFarm.org
+ *  This file is part of LiteFarm.
+ *
+ *  LiteFarm is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  LiteFarm is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ *  GNU General Public License for more details, see <https://www.gnu.org/licenses/>.
+ */
+
+import express from 'express';
+import checkScope from '../middleware/acl/checkScope.js';
+import controller from '../controllers/cropPlanController.js';
+
+const router = express.Router();
+
+router.get('/', checkScope(['get:management_plan']), controller.getPlantings());
+router.get('/:id', checkScope(['get:management_plan']), controller.getPlanting());
+router.post('/', checkScope(['add:management_plan']), controller.addPlantings());
+router.patch('/:id/abandon', checkScope(['delete:management_plan']), controller.abandonPlanting());
+
+export default router;

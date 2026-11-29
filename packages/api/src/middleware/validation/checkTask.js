@@ -19,6 +19,7 @@ import { ANIMAL_TASKS, checkAnimalAndBatchIds } from '../../util/animal.js';
 import { CUSTOM_TASK, IRRIGATION_TASK, TASKS_WITH_DOCUMENTS } from '../../util/task.js';
 import { checkIsArray, customError } from '../../util/customErrors.js';
 import { validateFilesLength } from './checkDocument.js';
+import { assignToCompleterIfUnassigned } from '../../services/cropPlan/plantings.js';
 
 const adminRoles = [1, 2, 5];
 const taskTypesRequiringProducts = ['soil_amendment_task'];
@@ -102,14 +103,10 @@ export function checkCompleteTask(taskType) {
     try {
       const { task_id } = req.params;
       const { user_id } = req.headers;
-      const { duration, complete_date } = req.body;
+      const { complete_date } = req.body;
 
       if (!user_id) {
         return res.status(400).send('must have user_id');
-      }
-
-      if (!duration) {
-        return res.status(400).send('must have duration');
       }
 
       if (!complete_date) {
@@ -136,10 +133,8 @@ export function checkCompleteTask(taskType) {
         .where({ task_id })
         .first();
 
-      // cannot complete an unassigned task
-      const hasAssignee = assignee_user_id !== null;
-      if (!hasAssignee) {
-        return res.status(400).send('An unassigned task cannot be completed');
+      if (assignee_user_id === null) {
+        await assignToCompleterIfUnassigned(task_id, req.auth.user_id);
       }
 
       if (`${taskType}_products` in req.body) {

@@ -1143,6 +1143,30 @@ function fakeCropVariety(defaultData = {}) {
   };
 }
 
+async function farm_cropFactory(
+  { promisedFarm = farmFactory(), promisedCrop = cropFactory({ promisedFarm }) } = {},
+  farmCrop = fakeFarmCrop(),
+) {
+  const [farm, crop] = await Promise.all([promisedFarm, promisedCrop]);
+  const [{ crop_id, created_by_user_id }] = crop;
+  const [{ farm_id }] = farm;
+  const base = baseProperties(created_by_user_id);
+  return knex('farm_crop')
+    .insert({ farm_id, crop_id, ...farmCrop, ...base })
+    .returning('*');
+}
+
+function fakeFarmCrop(defaultData = {}) {
+  return {
+    lifecycle: faker.helpers.arrayElement(['ANNUAL', 'PERENNIAL']),
+    can_be_cover_crop: faker.datatype.boolean(),
+    days_to_harvest: faker.datatype.number({ min: 21, max: 30 }),
+    needs_transplant: faker.datatype.boolean(),
+    transplant_days: faker.datatype.number({ min: 11, max: 20 }),
+    ...defaultData,
+  };
+}
+
 async function fertilizerFactory(
   { promisedFarm = farmFactory() } = {},
   fertilizer = fakeFertilizer(),
@@ -3183,6 +3207,8 @@ export default {
   gateFactory,
   crop_varietyFactory,
   fakeCropVariety,
+  farm_cropFactory,
+  fakeFarmCrop,
   fakeDocument,
   documentFactory,
   fakeFile,

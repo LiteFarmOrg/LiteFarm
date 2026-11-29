@@ -3,12 +3,13 @@ import ManagementPlanModel from '../models/managementPlanModel.js';
 import CropModel from '../models/cropModel.js';
 import baseController from './baseController.js';
 import { uploadPublicImage } from '../util/imageUpload.js';
+import { findOrCreateFarmCrop } from '../services/cropPlan/farmCrop.js';
 
 const { post } = baseController;
 
 const cropVarietyController = {
   getCropVarietiesByFarmId() {
-    return async (req, res, next) => {
+    return async (req, res) => {
       const { farm_id } = req.params;
       try {
         const result = await CropVarietyModel.query().whereNotDeleted().where({ farm_id });
@@ -20,7 +21,7 @@ const cropVarietyController = {
     };
   },
   getCropVarietyByCropVarietyId() {
-    return async (req, res, next) => {
+    return async (req, res) => {
       const { crop_variety_id } = req.params;
       try {
         const result = await CropVarietyModel.query().whereNotDeleted().findById(crop_variety_id);
@@ -34,7 +35,7 @@ const cropVarietyController = {
     };
   },
   deleteCropVariety() {
-    return async (req, res, next) => {
+    return async (req, res) => {
       const { crop_variety_id } = req.params;
       try {
         const result = await CropVarietyModel.transaction(async (trx) => {
@@ -44,11 +45,12 @@ const cropVarietyController = {
             .delete()
             .returning('management_plan_id');
           //TODO: fix when knex implemented deletion on joined for postgres https://github.com/knex/knex/issues/873
-          deletedManagementPlans.length &&
-            (await trx.raw(
+          if (deletedManagementPlans.length) {
+            await trx.raw(
               'delete from management_tasks using planting_management_plan where planting_management_plan.planting_management_plan_id = management_tasks.planting_management_plan_id and planting_management_plan.management_plan_id = any(?)',
               [deletedManagementPlans.map(({ management_plan_id }) => management_plan_id)],
-            ));
+            );
+          }
           return await CropVarietyModel.query(trx)
             .context(req.auth)
             .findById(crop_variety_id)
@@ -63,7 +65,7 @@ const cropVarietyController = {
     };
   },
   createCropVariety() {
-    return async (req, res, next) => {
+    return async (req, res) => {
       try {
         const { crop_id, crop_variety_name, farm_id } = req.body;
         const [relatedCrop] = await CropModel.query()
@@ -82,7 +84,10 @@ const cropVarietyController = {
             });
           }
         }
-        const result = await post(CropVarietyModel, { ...relatedCrop, ...req.body }, req);
+        const result = await CropVarietyModel.transaction(async (trx) => {
+          await findOrCreateFarmCrop(trx, req.auth.user_id, farm_id, crop_id);
+          return post(CropVarietyModel, { ...relatedCrop, ...req.body }, req, { trx });
+        });
         return res.status(201).json(result);
       } catch (error) {
         console.log(error);
@@ -91,7 +96,7 @@ const cropVarietyController = {
     };
   },
   updateCropVariety() {
-    return async (req, res, next) => {
+    return async (req, res) => {
       const { crop_variety_id } = req.params;
       const { farm_id, crop_id, crop_variety_name } = req.body;
       try {

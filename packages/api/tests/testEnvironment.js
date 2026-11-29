@@ -102,6 +102,7 @@ async function tableCleanup(knex) {
     DELETE FROM "management_plan";
     DELETE FROM "management_plan_group";
     DELETE FROM "crop_variety";
+    DELETE FROM "farm_crop";
     DELETE FROM "crop";
     DELETE FROM "field";
     DELETE FROM "garden";

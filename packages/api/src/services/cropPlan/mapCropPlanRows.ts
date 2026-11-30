@@ -101,7 +101,7 @@ export const formatFarmCrop = (
 const mapManagementPlanToPlanting = (
   managementPlan: ManagementPlanRow,
   farmCrop: FarmCropRow,
-  plantedTogetherWith: number[],
+  plannedTogetherWith: number[],
   today: string,
 ): Planting => {
   const { crop_management_plan: cropManagementPlan } = managementPlan;
@@ -121,7 +121,7 @@ const mapManagementPlanToPlanting = (
     termination_date: toDateString(cropManagementPlan.termination_date),
     nursery,
     final,
-    planted_together_with: plantedTogetherWith,
+    planned_together_with: plannedTogetherWith,
   };
 };
 

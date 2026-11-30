@@ -162,7 +162,7 @@ describe('mapManagementPlansToPlantings', () => {
       termination_date: null,
       nursery: null,
       final: { location_id: 'garden-1', share_percent: 100, share_set_by_user: false, pin: null },
-      planted_together_with: [],
+      planned_together_with: [],
     });
   });
 
@@ -184,7 +184,7 @@ describe('mapManagementPlansToPlantings', () => {
     expect(planting.cover_crop).toBe(true);
   });
 
-  test('lists the other plans in the same group as planted together', () => {
+  test('lists the other plans in the same group as planned together', () => {
     const plantings = mapManagementPlansToPlantings(
       [
         managementPlan({ management_plan_id: 812, management_plan_group_id: 'group' }),
@@ -194,6 +194,6 @@ describe('mapManagementPlansToPlantings', () => {
       [farmCrop],
       TODAY,
     );
-    expect(plantings.map((planting) => planting.planted_together_with)).toEqual([[813], [812], []]);
+    expect(plantings.map((planting) => planting.planned_together_with)).toEqual([[813], [812], []]);
   });
 });

@@ -69,5 +69,5 @@ export interface Planting {
   termination_date: string | null;
   nursery: PlantingLocation | null;
   final: PlantingLocation;
-  planted_together_with: number[];
+  planned_together_with: number[];
 }

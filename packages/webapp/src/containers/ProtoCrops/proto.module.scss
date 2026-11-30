@@ -586,3 +586,23 @@ select.input {
   color: var(--Colors-Neutral-Neutral-400);
   font-size: 11px;
 }
+
+.thumb {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 4px;
+  object-fit: cover;
+  display: grid;
+  place-items: center;
+  background: var(--green100);
+  color: var(--teal700);
+  font-weight: 700;
+}
+
+.rowMain {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}

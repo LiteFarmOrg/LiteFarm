@@ -23,6 +23,7 @@ import {
   Back,
   CatalogueCrop,
   CropPhoto,
+  CropThumb,
   Undecided,
   cropName,
   errorText,
@@ -70,11 +71,14 @@ export function AddCropSearch() {
         const onFarm = farmCrops.find((farmCrop) => farmCrop.crop_id === crop.crop_id);
         return (
           <div key={crop.crop_id} className={styles.cardRow}>
-            <div>
-              <div className={styles.cardTitle}>{catalogueName(crop)}</div>
-              <div className={styles.caption}>
-                {lifecycleText(crop.lifecycle)} · {crop.crop_group ?? 'no group'}
-                {crop.farm_id && ' · custom crop'}
+            <div className={styles.rowMain}>
+              <CropThumb src={crop.crop_photo_url} name={catalogueName(crop)} />
+              <div>
+                <div className={styles.cardTitle}>{catalogueName(crop)}</div>
+                <div className={styles.caption}>
+                  {lifecycleText(crop.lifecycle)} · {crop.crop_group ?? 'no group'}
+                  {crop.farm_id && ' · custom crop'}
+                </div>
               </div>
             </div>
             {onFarm ? (
@@ -96,14 +100,39 @@ export function AddCropSearch() {
           </div>
         );
       })}
-      <p style={{ marginTop: 24, marginBottom: 0 }}>Not in the catalogue?</p>
-      <Link
-        to={`${BASE}/add/new?custom=${encodeURIComponent(search.trim())}`}
-        className={styles.link}
-        style={{ fontWeight: 600, fontSize: 16 }}
-      >
-        + Create a custom crop
-      </Link>
+      {search.trim() && matches.length === 0 ? (
+        <>
+          <p className={styles.caption} style={{ margin: '20px 0 8px' }}>
+            Not in the catalogue
+          </p>
+          <div className={styles.cardRow}>
+            <div className={styles.rowMain}>
+              <CropThumb name={search} />
+              <div>
+                <div className={styles.cardTitle}>{search.trim()}</div>
+                <div className={styles.caption}>Add it as a custom crop</div>
+              </div>
+            </div>
+            <Link
+              to={`${BASE}/add/new?custom=${encodeURIComponent(search.trim())}`}
+              className={styles.smallLink}
+            >
+              Add ›
+            </Link>
+          </div>
+        </>
+      ) : (
+        <>
+          <p style={{ marginTop: 24, marginBottom: 0 }}>Not in the catalogue?</p>
+          <Link
+            to={`${BASE}/add/new?custom=${encodeURIComponent(search.trim())}`}
+            className={styles.link}
+            style={{ fontWeight: 600, fontSize: 16 }}
+          >
+            + Create a custom crop
+          </Link>
+        </>
+      )}
       <div style={{ marginTop: 16 }}>
         <Undecided>
           catalogue = today&apos;s GET /crop/farm/:farm_id; &quot;already on your farm&quot; = same crop_id as a

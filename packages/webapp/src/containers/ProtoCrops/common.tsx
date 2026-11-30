@@ -13,7 +13,7 @@
  *  GNU General Public License for more details, see <https://www.gnu.org/licenses/>.
  */
 
-import { ReactNode, useEffect, useMemo } from 'react';
+import { ReactNode, useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 import clsx from 'clsx';
@@ -60,6 +60,14 @@ export const CropPhoto = ({ src, className }: { src?: string | null; className?:
     }}
   />
 );
+
+export const CropThumb = ({ src, name }: { src?: string | null; name: string }) => {
+  const [failed, setFailed] = useState(false);
+  if (!src || failed) {
+    return <span className={styles.thumb}>{name.trim().charAt(0).toUpperCase()}</span>;
+  }
+  return <img src={src} alt="" className={styles.thumb} onError={() => setFailed(true)} />;
+};
 
 export interface CatalogueCrop {
   crop_id: number;

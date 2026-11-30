@@ -670,7 +670,10 @@ describe('CropVariety Tests', () => {
       delete cropVariety.nutrient_credits;
       await postCropVarietyRequest(cropVariety, {}, async (_err, res) => {
         expect(res.status).toBe(201);
-        const cropVarietys = await knex('crop_variety').where('farm_id', farm.farm_id);
+        const cropVarietys = await knex('crop_variety').where({
+          farm_id: farm.farm_id,
+          represents_crop: false,
+        });
         expect(cropVarietys.length).toBe(1);
         expect(cropVarietys[0].crop_variety_name).toBe(cropVariety.crop_variety_name);
         expect(cropVarietys[0].nutrient_credits).toBe(crop.nutrient_credits);
@@ -687,7 +690,9 @@ describe('CropVariety Tests', () => {
       cropVariety.searched = null;
       await postCropVarietyRequest(cropVariety, {}, async (_err, res) => {
         expect(res.status).toBe(201);
-        const cropVarietys = await cropVarietyModel.query().where('farm_id', farm.farm_id);
+        const cropVarietys = await cropVarietyModel
+          .query()
+          .where({ farm_id: farm.farm_id, represents_crop: false });
         expect(cropVarietys.length).toBe(1);
         expect(cropVarietys[0].crop_variety_name).toBe(cropVariety.crop_variety_name);
         expect(cropVarietys[0].organic).toBe(null);
@@ -720,7 +725,9 @@ describe('CropVariety Tests', () => {
         cropVariety.crop_variety_name += ' - 1';
         await postCropVarietyRequest(cropVariety, {}, async (_err, res) => {
           expect(res.status).toBe(201);
-          const cropVarietys = await cropVarietyModel.query().where('farm_id', farm.farm_id);
+          const cropVarietys = await cropVarietyModel
+            .query()
+            .where({ farm_id: farm.farm_id, represents_crop: false });
           expect(cropVarietys.length).toBe(2);
           expect(cropVarietys[0].crop_variety_name).toBe(cropVariety1.crop_variety_name);
           expect(cropVarietys[1].crop_variety_name).toBe(cropVariety.crop_variety_name);
@@ -799,7 +806,9 @@ describe('CropVariety Tests', () => {
           { user_id: manager.user_id },
           async (_err, res) => {
             expect(res.status).toBe(201);
-            const cropVarietys = await cropVarietyModel.query().where('farm_id', farm.farm_id);
+            const cropVarietys = await cropVarietyModel
+              .query()
+              .where({ farm_id: farm.farm_id, represents_crop: false });
             expect(cropVarietys.length).toBe(1);
             expect(cropVarietys[0].crop_variety_name).toBe(cropVariety.crop_variety_name);
           },

@@ -14,7 +14,7 @@
  */
 
 import knex from '../../src/util/knex.js';
-import { createFarmCrop } from '../../src/services/cropPlan/farmCrop.js';
+import { createFarmCrop, findOrCreateFarmCrop } from '../../src/services/cropPlan/farmCrop.js';
 import { tableCleanup } from '../testEnvironment.js';
 import mocks from '../mock.factories.js';
 
@@ -100,5 +100,21 @@ describe('createFarmCrop', () => {
         mocks.fakeCropVariety({ represents_crop: true }),
       ),
     ).rejects.toThrow('crop_variety_represents_crop_unique');
+  });
+});
+
+describe('findOrCreateFarmCrop', () => {
+  test('returns the existing farm crop and adds no second one', async () => {
+    const [existing] = await mocks.farm_cropFactory({
+      promisedFarm: Promise.resolve([{ farm_id }]),
+      promisedCrop: Promise.resolve([{ ...crop, created_by_user_id: user_id }]),
+    });
+
+    const farmCrop = await knex.transaction((trx) =>
+      findOrCreateFarmCrop(trx, user_id, farm_id, crop.crop_id),
+    );
+
+    expect(farmCrop.id).toBe(existing.id);
+    expect(await knex('farm_crop').where({ farm_id })).toHaveLength(1);
   });
 });

@@ -58,7 +58,6 @@ const farmCrop: FarmCropRow = {
 
 const managementPlan = (overrides: Partial<ManagementPlanRow> = {}): ManagementPlanRow => ({
   management_plan_id: 812,
-  management_plan_group_id: null,
   name: 'Lettuce spring 1',
   start_date: null,
   complete_date: null,
@@ -162,7 +161,6 @@ describe('mapManagementPlansToPlantings', () => {
       termination_date: null,
       nursery: null,
       final: { location_id: 'garden-1', share_percent: 100, share_set_by_user: false, pin: null },
-      planned_together_with: [],
     });
   });
 
@@ -182,18 +180,5 @@ describe('mapManagementPlansToPlantings', () => {
     expect(planting.harvest_date).toBeNull();
     expect(planting.termination_date).toBe('2027-09-15');
     expect(planting.cover_crop).toBe(true);
-  });
-
-  test('lists the other plans in the same group as planned together', () => {
-    const plantings = mapManagementPlansToPlantings(
-      [
-        managementPlan({ management_plan_id: 812, management_plan_group_id: 'group' }),
-        managementPlan({ management_plan_id: 813, management_plan_group_id: 'group' }),
-        managementPlan({ management_plan_id: 820 }),
-      ],
-      [farmCrop],
-      TODAY,
-    );
-    expect(plantings.map((planting) => planting.planned_together_with)).toEqual([[813], [812], []]);
   });
 });

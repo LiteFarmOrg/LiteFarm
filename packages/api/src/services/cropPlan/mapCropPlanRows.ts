@@ -46,7 +46,6 @@ export interface FarmCropRow {
 
 export interface ManagementPlanRow {
   management_plan_id: number;
-  management_plan_group_id: string | null;
   name: string | null;
   start_date: DateValue;
   complete_date: DateValue;
@@ -101,7 +100,6 @@ export const formatFarmCrop = (
 const mapManagementPlanToPlanting = (
   managementPlan: ManagementPlanRow,
   farmCrop: FarmCropRow,
-  plannedTogetherWith: number[],
   today: string,
 ): Planting => {
   const { crop_management_plan: cropManagementPlan } = managementPlan;
@@ -121,7 +119,6 @@ const mapManagementPlanToPlanting = (
     termination_date: toDateString(cropManagementPlan.termination_date),
     nursery,
     final,
-    planned_together_with: plannedTogetherWith,
   };
 };
 
@@ -140,15 +137,6 @@ export const mapManagementPlansToPlantings = (
     mapManagementPlanToPlanting(
       managementPlan,
       findFarmCrop(farmCrops, managementPlan.crop_variety),
-      managementPlan.management_plan_group_id
-        ? managementPlans
-            .filter(
-              (other) =>
-                other.management_plan_group_id === managementPlan.management_plan_group_id &&
-                other.management_plan_id !== managementPlan.management_plan_id,
-            )
-            .map((other) => other.management_plan_id)
-        : [],
       today,
     ),
   );

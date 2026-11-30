@@ -19,10 +19,12 @@ import { AddCropSearch, NewCropForm, PlanOrLog } from './AddCrop';
 import PlanEssentials from './PlanEssentials';
 import CropPage from './CropPage';
 import PlantingPage from './PlantingPage';
+import { NoticeProvider } from './common';
 
 export default function ProtoCrops() {
   return (
-    <Routes>
+    <NoticeProvider>
+      <Routes>
       <Route index element={<CropsLanding />} />
       <Route path="add" element={<AddCropSearch />} />
       <Route path="add/new" element={<NewCropForm />} />
@@ -30,6 +32,7 @@ export default function ProtoCrops() {
       <Route path=":farmCropId" element={<CropPage />} />
       <Route path=":farmCropId/start" element={<PlanOrLog />} />
       <Route path=":farmCropId/plan" element={<PlanEssentials />} />
-    </Routes>
+      </Routes>
+    </NoticeProvider>
   );
 }

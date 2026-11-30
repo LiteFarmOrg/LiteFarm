@@ -23,6 +23,7 @@ import {
   createPlantings,
   CropPlanError,
   getFarmCrops,
+  getOccupancy,
   getPlantings,
   type FarmCropBody,
   type PlantingBody,
@@ -101,6 +102,22 @@ const cropPlanController = {
       try {
         const farm_crop_id = req.query.farm_crop_id ? Number(req.query.farm_crop_id) : undefined;
         return res.status(200).json(await getPlantings(req.headers.farm_id!, { farm_crop_id }));
+      } catch (error) {
+        return sendError(res, error);
+      }
+    };
+  },
+
+  getOccupancy() {
+    return async (req: LiteFarmRequest<{ from?: string; to?: string; exclude?: string }>, res: Response) => {
+      try {
+        if (!req.query.from) {
+          return res.status(400).json({ error: 'from is required' });
+        }
+        const exclude = req.query.exclude ? req.query.exclude.split(',').map(Number) : [];
+        return res
+          .status(200)
+          .json(await getOccupancy(req.headers.farm_id!, req.query.from, req.query.to || null, exclude));
       } catch (error) {
         return sendError(res, error);
       }

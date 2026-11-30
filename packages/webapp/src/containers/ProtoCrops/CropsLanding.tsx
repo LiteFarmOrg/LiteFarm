@@ -14,12 +14,39 @@
  */
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import Button from '../../components/Form/Button';
-import { useGetFarmCropsQuery } from '../../store/api/cropPlanProtoApi';
-import { BASE, CropPhoto, Undecided, cropName, photoOf, styles, useCatalogue } from './common';
+import clsx from 'clsx';
+import { ProtoFarmCrop, useGetFarmCropsQuery } from '../../store/api/cropPlanProtoApi';
+import {
+  BASE,
+  ChipStatus,
+  CropThumb,
+  FigmaVsUx,
+  PlusCircle,
+  StatusTag,
+  Undecided,
+  cropName,
+  photoOf,
+  styles,
+  useCatalogue,
+  useNotInPrototype,
+} from './common';
+
+const topStatus = (farmCrop: ProtoFarmCrop): ChipStatus =>
+  farmCrop.counts.active > 0 ? 'ACTIVE' : farmCrop.counts.planned > 0 ? 'PLANNED' : 'NEEDS';
+
+const ORDER: Record<string, number> = { ACTIVE: 0, PLANNED: 1, NEEDS: 2 };
+
+const varietiesText = (farmCrop: ProtoFarmCrop) => {
+  const names = farmCrop.varieties.map((variety) => variety.name ?? '');
+  if (!names.length) {
+    return 'No varieties';
+  }
+  return names.length > 2 ? `${names.slice(0, 2).join(', ')}, +${names.length - 2}` : names.join(', ');
+};
 
 export default function CropsLanding() {
   const navigate = useNavigate();
+  const notInPrototype = useNotInPrototype();
   const { data: farmCrops = [], isLoading } = useGetFarmCropsQuery();
   const catalogue = useCatalogue();
   const [search, setSearch] = useState('');
@@ -29,81 +56,110 @@ export default function CropsLanding() {
       active: sum.active + farmCrop.counts.active,
       planned: sum.planned + farmCrop.counts.planned,
       past: sum.past + farmCrop.counts.past,
-      withoutPlan:
-        sum.withoutPlan + (farmCrop.counts.active + farmCrop.counts.planned === 0 ? 1 : 0),
+      withoutPlan: sum.withoutPlan + (topStatus(farmCrop) === 'NEEDS' ? 1 : 0),
     }),
     { active: 0, planned: 0, past: 0, withoutPlan: 0 },
   );
 
-  const shown = farmCrops.filter((farmCrop) =>
-    cropName(farmCrop).toLowerCase().includes(search.toLowerCase()),
-  );
+  const term = search.trim().toLowerCase();
+  const shown = farmCrops
+    .filter((farmCrop) => cropName(farmCrop).toLowerCase().includes(term))
+    .sort(
+      (a, b) =>
+        ORDER[topStatus(a)] - ORDER[topStatus(b)] || cropName(a).localeCompare(cropName(b)),
+    );
+
+  const tiles: [string, string, number][] = [
+    ['var(--p-green700)', 'Active', totals.active],
+    ['var(--p-brown)', 'Planned', totals.planned],
+    ['var(--p-n400)', 'Past', totals.past],
+    ['var(--p-red)', 'Crops without a plan', totals.withoutPlan],
+  ];
 
   return (
     <div className={styles.page}>
-      <h2 className={styles.title} style={{ marginBottom: 16 }}>
-        Crops on your farm
-      </h2>
-      <input
-        className={styles.input}
-        placeholder="Search crops"
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
-      />
-      <Button color="primary" fullLength className={styles.primary} onClick={() => navigate(`${BASE}/add`)}>
-        + Add a crop
-      </Button>
-      <div className={styles.grid} style={{ marginTop: 12 }}>
-        <div className={styles.tile}>
-          <span className={styles.countActive}>{totals.active}</span> Active
-        </div>
-        <div className={styles.tile}>
-          <span className={styles.countPlanned}>{totals.planned}</span> Planned
-        </div>
-        <div className={styles.tile}>
-          <span className={styles.countPast}>{totals.past}</span> Past
-        </div>
-        <div className={styles.tile}>
-          <span className={styles.countNoPlan}>{totals.withoutPlan}</span> Crops without a plan
-        </div>
+      <div className={styles.head}>
+        <h1>Crops on your farm</h1>
+      </div>
+      <div className={styles.inp}>
+        <input
+          type="search"
+          placeholder="Search your crops"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          autoComplete="off"
+        />
+      </div>
+      <button
+        className={clsx(styles.btn, styles.primary, styles.block)}
+        onClick={() => navigate(`${BASE}/add`)}
+      >
+        <PlusCircle />
+        Add a crop
+      </button>
+      <div className={styles.filters}>
+        {tiles.map(([colour, label, count]) => (
+          <button
+            key={label}
+            className={styles.ftile}
+            onClick={() => notInPrototype(`filtering by ${label}`)}
+            data-testid={`count-${label}`}
+          >
+            <span className={styles.num} style={{ background: colour }}>
+              {count}
+            </span>
+            {label}
+          </button>
+        ))}
       </div>
       <Undecided>
         &quot;Crops without a plan&quot; is counted on the client: 0 Active and 0 Planned (Past only counts too)
       </Undecided>
-      <h4 className={styles.subheading} style={{ marginTop: 20 }}>
-        Your crops
-      </h4>
-      {isLoading && <p className={styles.caption}>Loading…</p>}
-      <div className={styles.grid}>
-        {shown.map((farmCrop) => (
-          <Link
-            key={farmCrop.id}
-            to={`${BASE}/${farmCrop.id}`}
-            data-testid={`crop-card-${farmCrop.id}`}
-            className={styles.cropCard}
-          >
-            <div className={styles.cropPhoto}>
-              <CropPhoto src={photoOf(farmCrop, catalogue)} />
-              <div className={styles.cropCounts}>
-                {farmCrop.counts.active > 0 && (
-                  <span className={styles.countActive}>{farmCrop.counts.active}</span>
-                )}
-                {farmCrop.counts.planned > 0 && (
-                  <span className={styles.countPlanned}>{farmCrop.counts.planned}</span>
-                )}
-                {farmCrop.counts.past > 0 && <span className={styles.countPast}>{farmCrop.counts.past}</span>}
-              </div>
+      <FigmaVsUx>Figma: count bubbles per status on each card; UX prototype: one status tag (the crop&apos;s top status)</FigmaVsUx>
+      <div className={styles.section}>
+        <div className={styles.sectionHead}>
+          <h2>Your crops</h2>
+        </div>
+        {isLoading && <div className={styles.sk} />}
+        {shown.length ? (
+          <div className={styles.grid}>
+            {shown.map((farmCrop) => (
+              <Link
+                key={farmCrop.id}
+                to={`${BASE}/${farmCrop.id}`}
+                data-testid={`crop-card-${farmCrop.id}`}
+                className={styles.tile}
+              >
+                <span className={styles.ph}>
+                  <CropThumb src={photoOf(farmCrop, catalogue)} name={cropName(farmCrop)} className="" />
+                </span>
+                <StatusTag status={topStatus(farmCrop)} />
+                <span className={styles.info}>
+                  <span className={styles.nm}>{cropName(farmCrop)}</span>
+                  <span className={styles.mt}>{varietiesText(farmCrop)}</span>
+                </span>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          !isLoading &&
+          (term ? (
+            <div className={styles.empty}>
+              <span>No crops on your farm match “{search}”.</span>
+              <button
+                className={clsx(styles.btn, styles.teal, styles.md)}
+                onClick={() => navigate(`${BASE}/add?q=${encodeURIComponent(search.trim())}`)}
+              >
+                Add {search.trim()} to your farm
+              </button>
+              <span className={styles.help}>Search covers your farm only.</span>
             </div>
-            <div className={styles.cropText}>
-              <div className={styles.cardTitle}>{cropName(farmCrop)}</div>
-              <div className={styles.caption}>
-                {farmCrop.varieties.length
-                  ? farmCrop.varieties.map((variety) => variety.name).join(', ')
-                  : 'No varieties'}
-              </div>
+          ) : (
+            <div className={styles.empty}>
+              <span>Nothing here.</span>
             </div>
-          </Link>
-        ))}
+          ))
+        )}
       </div>
     </div>
   );

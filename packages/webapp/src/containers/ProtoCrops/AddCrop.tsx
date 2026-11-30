@@ -14,137 +14,182 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import Button from '../../components/Form/Button';
-import { useAddFarmCropMutation, useGetFarmCropsQuery } from '../../store/api/cropPlanProtoApi';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import clsx from 'clsx';
+import {
+  ProtoFarmCrop,
+  useAddFarmCropMutation,
+  useGetFarmCropsQuery,
+} from '../../store/api/cropPlanProtoApi';
 import i18n from '../../locales/i18n';
 import {
   BASE,
   Back,
   CatalogueCrop,
-  CropPhoto,
+  ChevronRight,
   CropThumb,
+  CtaBar,
+  FigmaVsUx,
+  Seg,
   Undecided,
   cropName,
   errorText,
   lifecycleText,
+  photoOf,
   styles,
   useCatalogue,
+  useNotInPrototype,
 } from './common';
 
 const catalogueName = (crop: CatalogueCrop) => i18n.t(`crop:${crop.crop_translation_key}`);
 
+const onFarmStatus = (farmCrop: ProtoFarmCrop) =>
+  farmCrop.counts.active > 0 ? 'active' : farmCrop.counts.planned > 0 ? 'planned' : 'nothing planned';
+
 export function AddCropSearch() {
   const navigate = useNavigate();
+  const notInPrototype = useNotInPrototype();
+  const [params] = useSearchParams();
   const catalogue = useCatalogue();
   const { data: farmCrops = [] } = useGetFarmCropsQuery();
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(params.get('q') ?? '');
 
+  const term = search.trim().toLowerCase();
+  const onFarm = useMemo(
+    () => (term ? farmCrops.filter((farmCrop) => cropName(farmCrop).toLowerCase().includes(term)) : []),
+    [farmCrops, term],
+  );
   const matches = useMemo(() => {
-    const term = search.trim().toLowerCase();
     if (!term) {
       return [];
     }
     return catalogue
-      .filter((crop) => !crop.deleted && catalogueName(crop).toLowerCase().includes(term))
+      .filter(
+        (crop) =>
+          !crop.deleted &&
+          !farmCrops.some((farmCrop) => farmCrop.crop_id === crop.crop_id) &&
+          catalogueName(crop).toLowerCase().includes(term),
+      )
       .slice(0, 20);
-  }, [catalogue, search]);
+  }, [catalogue, farmCrops, term]);
 
   return (
     <div className={styles.page}>
       <Back to={BASE}>Crops</Back>
-      <h2 className={styles.title}>Add a crop</h2>
-      <p className={styles.subtitle}>Pick it from the catalogue.</p>
-      <input
-        className={styles.input}
-        placeholder="Search the catalogue"
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
-        autoFocus
-      />
-      {matches.length > 0 && (
-        <p className={styles.caption} style={{ margin: '20px 0 8px' }}>
-          From the LiteFarm catalogue
-        </p>
-      )}
-      {matches.map((crop) => {
-        const onFarm = farmCrops.find((farmCrop) => farmCrop.crop_id === crop.crop_id);
-        return (
-          <div key={crop.crop_id} className={styles.cardRow}>
-            <div className={styles.rowMain}>
-              <CropThumb src={crop.crop_photo_url} name={catalogueName(crop)} />
-              <div>
-                <div className={styles.cardTitle}>{catalogueName(crop)}</div>
-                <div className={styles.caption}>
-                  {lifecycleText(crop.lifecycle)} · {crop.crop_group ?? 'no group'}
-                  {crop.farm_id && ' · custom crop'}
-                </div>
-              </div>
-            </div>
-            {onFarm ? (
-              <Link to={`${BASE}/${onFarm.id}`} className={styles.smallLink}>
-                Already on your farm ›
-              </Link>
-            ) : (
-              <a
-                href="#"
-                className={styles.smallLink}
-                onClick={(event) => {
-                  event.preventDefault();
-                  navigate(`${BASE}/add/new?crop_id=${crop.crop_id}`);
-                }}
-              >
-                Add ›
-              </a>
-            )}
-          </div>
-        );
-      })}
-      {search.trim() && matches.length === 0 ? (
+      <div className={styles.head}>
+        <h1>Add a crop</h1>
+        <p className={styles.sub}>Pick it from the catalogue.</p>
+      </div>
+      <div className={styles.inp}>
+        <input
+          type="text"
+          placeholder="Type a crop name"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          autoComplete="off"
+          autoFocus
+          data-testid="catalogue-search"
+        />
+        {search && (
+          <button className={styles.clear} aria-label="Clear" onClick={() => setSearch('')}>
+            ×
+          </button>
+        )}
+      </div>
+      {onFarm.length > 0 && (
         <>
-          <p className={styles.caption} style={{ margin: '20px 0 8px' }}>
-            Not in the catalogue
-          </p>
-          <div className={styles.cardRow}>
-            <div className={styles.rowMain}>
-              <CropThumb name={search} />
-              <div>
-                <div className={styles.cardTitle}>{search.trim()}</div>
-                <div className={styles.caption}>Add it as a custom crop</div>
+          <p className={styles.grouplab}>Already on your farm</p>
+          <div className={styles.rows}>
+            {onFarm.map((farmCrop) => (
+              <div key={farmCrop.id} className={clsx(styles.row, styles.rowOnFarm)} data-testid={`on-farm-${farmCrop.id}`}>
+                <CropThumb src={photoOf(farmCrop, catalogue)} name={cropName(farmCrop)} />
+                <span className={styles.main}>
+                  <span className={styles.t}>{cropName(farmCrop)}</span>
+                  <span className={styles.m}>
+                    {farmCrop.varieties.length
+                      ? `${farmCrop.varieties.map((variety) => variety.name).join(', ')} · `
+                      : ''}
+                    {onFarmStatus(farmCrop)}
+                  </span>
+                </span>
+                <span className={styles.rowActions}>
+                  <button
+                    className={clsx(styles.btn, styles.teal, styles.md)}
+                    onClick={() => navigate(`${BASE}/${farmCrop.id}/plan`)}
+                  >
+                    Plan ahead
+                  </button>
+                  <button
+                    className={clsx(styles.btn, styles.teal, styles.md)}
+                    onClick={() => notInPrototype('Log now (the Log form is out of scope)')}
+                  >
+                    Log now
+                  </button>
+                </span>
               </div>
-            </div>
-            <Link
-              to={`${BASE}/add/new?custom=${encodeURIComponent(search.trim())}`}
-              className={styles.smallLink}
+            ))}
+          </div>
+          <Undecided>&quot;already on your farm&quot; = a farm crop whose name contains the search</Undecided>
+        </>
+      )}
+      {matches.length > 0 && (
+        <>
+          <p className={styles.grouplab}>From the LiteFarm catalogue</p>
+          <div className={styles.rows}>
+            {matches.map((crop) => (
+              <button
+                key={crop.crop_id}
+                className={styles.row}
+                onClick={() => navigate(`${BASE}/add/new?crop_id=${crop.crop_id}`)}
+              >
+                <CropThumb src={crop.crop_photo_url} name={catalogueName(crop)} />
+                <span className={styles.main}>
+                  <span className={styles.t}>{catalogueName(crop)}</span>
+                  <span className={styles.m}>
+                    {lifecycleText(crop.lifecycle)}
+                    {crop.can_be_cover_crop ? ' · can be a cover crop' : ''} · {crop.crop_group ?? 'no group'}
+                    {crop.farm_id && ' · custom crop'}
+                  </span>
+                </span>
+                <span className={styles.go}>Add ›</span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {term && !onFarm.length && !matches.length ? (
+        <>
+          <p className={styles.grouplab}>Not in the catalogue</p>
+          <div className={styles.rows}>
+            <button
+              className={styles.row}
+              onClick={() => navigate(`${BASE}/add/new?custom=${encodeURIComponent(search.trim())}`)}
             >
-              Add ›
-            </Link>
+              <CropThumb name={search} />
+              <span className={styles.main}>
+                <span className={styles.t}>{search.trim()}</span>
+                <span className={styles.m}>Add it as a custom crop</span>
+              </span>
+              <span className={styles.go}>Add ›</span>
+            </button>
           </div>
         </>
       ) : (
-        <>
-          <p style={{ marginTop: 24, marginBottom: 0 }}>Not in the catalogue?</p>
-          <Link
-            to={`${BASE}/add/new?custom=${encodeURIComponent(search.trim())}`}
-            className={styles.link}
-            style={{ fontWeight: 600, fontSize: 16 }}
-          >
-            + Create a custom crop
-          </Link>
-        </>
+        <button
+          className={styles.addrow}
+          onClick={() => navigate(`${BASE}/add/new?custom=${encodeURIComponent(search.trim())}`)}
+        >
+          + Not in the catalogue? Create a custom crop
+        </button>
       )}
-      <div style={{ marginTop: 16 }}>
-        <Undecided>
-          catalogue = today&apos;s GET /crop/farm/:farm_id; &quot;already on your farm&quot; = same crop_id as a
-          farm crop
-        </Undecided>
-      </div>
+      <Undecided>catalogue = today&apos;s GET /crop/farm/:farm_id; crops already on the farm are left out of it</Undecided>
     </div>
   );
 }
 
 export function NewCropForm() {
   const navigate = useNavigate();
+  const notInPrototype = useNotInPrototype();
   const [params] = useSearchParams();
   const catalogue = useCatalogue();
   const [addFarmCrop, { isLoading }] = useAddFarmCropMutation();
@@ -153,9 +198,9 @@ export function NewCropForm() {
   const catalogueCrop = catalogue.find((crop) => crop.crop_id === crop_id);
 
   const [name, setName] = useState(params.get('custom') ?? '');
-  const [lifecycle, setLifecycle] = useState<'ANNUAL' | 'PERENNIAL' | null>(null);
+  const [lifecycle, setLifecycle] = useState<'ANNUAL' | 'PERENNIAL' | null>(isCustom ? 'ANNUAL' : null);
   const [days, setDays] = useState('');
-  const [cover, setCover] = useState<boolean | null>(null);
+  const [cover, setCover] = useState<'yes' | 'no' | null>(null);
   const [error, setError] = useState('');
   const [prefilled, setPrefilled] = useState(false);
 
@@ -164,7 +209,7 @@ export function NewCropForm() {
       setName(catalogueName(catalogueCrop));
       setLifecycle(catalogueCrop.lifecycle);
       setDays(catalogueCrop.harvest_days ? String(catalogueCrop.harvest_days) : '');
-      setCover(Boolean(catalogueCrop.can_be_cover_crop));
+      setCover(catalogueCrop.can_be_cover_crop ? 'yes' : 'no');
       setPrefilled(true);
     }
   }, [catalogueCrop, prefilled]);
@@ -173,7 +218,7 @@ export function NewCropForm() {
     setError('');
     const values = {
       lifecycle,
-      can_be_cover_crop: Boolean(cover),
+      can_be_cover_crop: cover === 'yes',
       days_to_harvest: days ? Number(days) : null,
     };
     const body = isCustom
@@ -189,111 +234,194 @@ export function NewCropForm() {
       setError(errorText(result.error));
       return;
     }
-    navigate(`${BASE}/${result.data.id}/start`);
+    navigate(`${BASE}/${result.data.id}/start?from=new`);
   };
-
-  const choice = (selected: boolean) => (selected ? styles.choiceOn : styles.choice);
 
   return (
     <div className={styles.page}>
-      <Back to={`${BASE}/add`}>Crops</Back>
-      <h2 className={styles.title}>New crop{catalogueCrop ? ` · ${catalogueName(catalogueCrop)}` : ''}</h2>
-      <p className={styles.subtitle}>{isCustom ? 'A custom crop.' : 'From the LiteFarm catalogue.'}</p>
+      <Back to={`${BASE}/add`}>Add a crop</Back>
+      <div className={styles.head}>
+        <h1>{catalogueCrop ? `New crop · ${catalogueName(catalogueCrop)}` : 'New crop'}</h1>
+        {catalogueCrop && <p className={styles.sub}>From the LiteFarm catalogue.</p>}
+      </div>
       {isCustom ? (
         <Undecided>custom crop: same fields as a catalogue crop; no crop group, genus or species asked</Undecided>
       ) : (
-        <div className={styles.center}>
-          <CropPhoto src={catalogueCrop?.crop_photo_url} className={styles.circlePhoto} />
-          <span className={styles.caption}>Catalogue photo</span>
-        </div>
+        catalogueCrop && (
+          <>
+            <button
+              className={clsx(styles.row, styles.rowFlat)}
+              onClick={() => notInPrototype('changing the catalogue photo')}
+            >
+              <CropThumb src={catalogueCrop.crop_photo_url} name={catalogueName(catalogueCrop)} />
+              <span className={styles.main}>
+                <span className={styles.t}>{catalogueName(catalogueCrop)}</span>
+                <span className={styles.m}>
+                  {catalogueCrop.crop_group ?? 'no group'} ·{' '}
+                  {catalogueCrop.harvest_days
+                    ? `${catalogueCrop.harvest_days} days to harvest`
+                    : 'no harvest estimate'}
+                  , from the catalogue
+                </span>
+              </span>
+            </button>
+            <FigmaVsUx>Figma: round catalogue photo with &quot;change&quot;; UX prototype: a crop row, photo not changeable</FigmaVsUx>
+          </>
+        )
       )}
-      <label className={styles.label}>Crop name</label>
-      <input className={styles.input} value={name} onChange={(event) => setName(event.target.value)} />
+      <div className={styles.field}>
+        <label className={styles.lab}>Crop name</label>
+        <div className={styles.inp}>
+          <input placeholder="e.g. Fonio" value={name} onChange={(event) => setName(event.target.value)} />
+        </div>
+      </div>
       {!isCustom && (
         <Undecided>a changed name is saved as name_override; the catalogue crop stays the same</Undecided>
       )}
-      <label className={styles.label}>Lifecycle</label>
-      <div className={styles.choices}>
-        <button className={choice(lifecycle === 'ANNUAL')} onClick={() => setLifecycle('ANNUAL')}>
-          Annual
-        </button>
-        <button className={choice(lifecycle === 'PERENNIAL')} onClick={() => setLifecycle('PERENNIAL')}>
-          Perennial
-        </button>
-      </div>
-      {!isCustom && (
-        <p className={styles.hint}>
-          {lifecycleText(catalogueCrop?.lifecycle ?? null)}, from the catalogue. Change it if you grow it longer.
+      <div className={styles.field}>
+        <span className={styles.lab}>Lifecycle</span>
+        <Seg
+          value={lifecycle}
+          options={[
+            { v: 'ANNUAL', t: 'Annual' },
+            { v: 'PERENNIAL', t: 'Perennial' },
+          ]}
+          onChange={setLifecycle}
+        />
+        <p className={styles.help}>
+          {isCustom
+            ? 'Change it if this crop lives longer than a season.'
+            : 'From the catalogue. Change it if you grow it longer.'}
         </p>
-      )}
-      <label className={styles.label}>Days to harvest</label>
-      <input
-        className={styles.input}
-        type="number"
-        value={days}
-        onChange={(event) => setDays(event.target.value)}
-        placeholder="days"
-      />
-      {!isCustom && <p className={styles.hint}>From the catalogue. Change it if your seed says otherwise.</p>}
-      <label className={styles.label}>Can this be grown as a cover crop?</label>
-      <div className={styles.choices}>
-        <button className={choice(cover === true)} onClick={() => setCover(true)}>
-          Yes
-        </button>
-        <button className={choice(cover === false)} onClick={() => setCover(false)}>
-          No
-        </button>
       </div>
-      <p className={styles.hint}>If yes, each planting asks whether it is one. If no, plantings never ask.</p>
-      <hr className={styles.divider} />
-      {error && <p className={styles.error}>{error}</p>}
-      <Button color="primary" fullLength disabled={isLoading || !name.trim()} onClick={save}>
-        Save crop
-      </Button>
+      <div className={styles.field}>
+        <label className={styles.lab}>
+          Days to harvest
+          {lifecycle === 'PERENNIAL' && <span className={styles.opt}>Optional</span>}
+        </label>
+        <div className={styles.inp}>
+          <input
+            type="number"
+            min="1"
+            placeholder="e.g. 90"
+            value={days}
+            onChange={(event) => setDays(event.target.value)}
+            data-testid="crop-days"
+          />
+          <span className={styles.unit}>days</span>
+        </div>
+        <p className={styles.help}>
+          {catalogueCrop?.harvest_days
+            ? 'From the catalogue. Change it if your seed says otherwise.'
+            : 'From sowing, or from transplant if you transplant. A rough number is fine.'}
+        </p>
+      </div>
+      <div className={styles.field}>
+        <span className={styles.lab}>Can this be grown as a cover crop?</span>
+        <Seg
+          value={cover}
+          options={[
+            { v: 'yes', t: 'Yes' },
+            { v: 'no', t: 'No' },
+          ]}
+          onChange={setCover}
+        />
+        <p className={styles.help}>If yes, each planting asks whether it is one. If no, plantings never ask.</p>
+      </div>
+      {error && <p className={styles.errmsg}>{error}</p>}
+      <CtaBar>
+        <button className={clsx(styles.btn, styles.ghost, styles.sm)} onClick={() => navigate(-1)}>
+          Cancel
+        </button>
+        <button
+          className={clsx(styles.btn, styles.primary, styles.sm)}
+          disabled={isLoading || !name.trim()}
+          onClick={save}
+        >
+          Save crop
+        </button>
+      </CtaBar>
     </div>
   );
 }
 
 export function PlanOrLog() {
   const navigate = useNavigate();
+  const notInPrototype = useNotInPrototype();
   const { farmCropId } = useParams();
+  const [params] = useSearchParams();
+  const fromNew = params.get('from') === 'new';
   const { data: farmCrops = [] } = useGetFarmCropsQuery();
   const farmCrop = farmCrops.find((crop) => crop.id === Number(farmCropId));
   const [choice, setChoice] = useState<'plan' | 'log'>('plan');
+  const perennial = farmCrop?.lifecycle === 'PERENNIAL';
+  const name = cropName(farmCrop);
 
   const option = (value: 'plan' | 'log', title: string, text: string) => (
-    <div onClick={() => setChoice(value)} className={choice === value ? styles.optionOn : styles.option}>
-      <div>
-        <div className={styles.optionTitle}>{title}</div>
-        <div className={styles.optionText}>{text}</div>
-      </div>
-      <span className={choice === value ? styles.radioDotOn : styles.radioDot} />
-    </div>
+    <button
+      className={styles.choice}
+      role="radio"
+      aria-checked={choice === value}
+      onClick={() => {
+        setChoice(value);
+        if (value === 'log') {
+          notInPrototype('Log now (the Log form is out of scope)');
+        }
+      }}
+    >
+      <span className={styles.dot} />
+      <span>
+        <span className={styles.t}>{title}</span>
+        <span className={styles.d}>{text}</span>
+      </span>
+    </button>
   );
 
   return (
     <div className={styles.page}>
-      <Back to={BASE}>Crops</Back>
-      <h2 className={styles.title}>What would you like to do?</h2>
-      <p className={styles.subtitle}>How are you recording this {cropName(farmCrop)} planting?</p>
-      {option('plan', 'Plan ahead', "I'm planning to plant this soon.")}
-      {option('log', 'Log now', "It's already in the ground, or already happened.")}
-      {choice === 'log' && <p className={styles.error}>Log now is not in the prototype.</p>}
-      <Button
-        color="primary"
-        fullLength
-        className={styles.primary}
-        disabled={choice === 'log'}
-        onClick={() => navigate(`${BASE}/${farmCropId}/plan`)}
-      >
-        Continue
-      </Button>
-      <div style={{ marginTop: 24, paddingLeft: 8 }}>
-        <Link to={BASE} style={{ color: 'inherit', fontWeight: 600, textDecoration: 'none' }}>
-          Not ready? I&apos;ll decide later
-        </Link>
-        <div className={styles.caption}>The crop is saved without a plan.</div>
+      <Back to={fromNew ? BASE : `${BASE}/${farmCropId}`}>{fromNew ? 'Crops' : name}</Back>
+      {fromNew && (
+        <div className={styles.banner}>
+          <span>
+            <b>{name}</b> is on your farm now.
+          </span>
+        </div>
+      )}
+      <div className={styles.head}>
+        <h1>What would you like to do?</h1>
+        <p className={styles.sub}>How are you recording this {name} planting?</p>
       </div>
+      <div className={styles.rows} role="radiogroup">
+        {option('plan', 'Plan ahead', perennial ? 'New trees or plants, going in soon.' : "I'm planning to plant this soon.")}
+        {option(
+          'log',
+          'Log now',
+          perennial
+            ? 'Already growing here, even if they went in years ago.'
+            : "It's already in the ground, or already happened.",
+        )}
+      </div>
+      <FigmaVsUx>Figma: Plan ahead picked when the screen opens; UX prototype: nothing picked, Continue disabled until you pick</FigmaVsUx>
+      {fromNew && (
+        <div className={styles.section}>
+          <button className={styles.link} style={{ alignSelf: 'flex-start' }} onClick={() => navigate(BASE)}>
+            Not ready? I&apos;ll decide later
+          </button>
+          <p className={styles.help}>{name} stays on your farm under Crops without a plan.</p>
+        </div>
+      )}
+      <CtaBar>
+        <button className={clsx(styles.btn, styles.ghost, styles.sm)} onClick={() => navigate(-1)}>
+          Cancel
+        </button>
+        <button
+          className={clsx(styles.btn, styles.primary, styles.sm)}
+          disabled={choice === 'log'}
+          onClick={() => navigate(`${BASE}/${farmCropId}/plan`)}
+        >
+          Continue <ChevronRight />
+        </button>
+      </CtaBar>
     </div>
   );
 }

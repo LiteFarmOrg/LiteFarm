@@ -97,6 +97,22 @@ export interface PlantingBody {
   final_overrides?: { variety_id: string | null; location_id: string; share_percent?: number | null }[];
 }
 
+export interface OccupancyPlanting {
+  id: number;
+  farm_crop_id: number;
+  variety_id: string | null;
+  share_percent: number;
+  start: string | null;
+  end: string | null;
+}
+
+export interface LocationOccupancy {
+  location_id: string;
+  used: number;
+  free: number;
+  plantings: OccupancyPlanting[];
+}
+
 export type CompleteTaskPath = 'plant_task' | 'transplant_task' | 'harvest_task' | 'field_work_task';
 
 export const cropPlanProtoApi = api.injectEndpoints({
@@ -126,6 +142,10 @@ export const cropPlanProtoApi = api.injectEndpoints({
     }),
     getPlanting: build.query<ProtoPlanting, number>({
       query: (id) => `/planting/${id}`,
+      providesTags: ['Plantings'],
+    }),
+    getOccupancy: build.query<LocationOccupancy[], { from: string; to: string | null }>({
+      query: ({ from, to }) => `/planting/occupancy?from=${from}${to ? `&to=${to}` : ''}`,
       providesTags: ['Plantings'],
     }),
     addPlantings: build.mutation<ProtoPlanting[], PlantingBody>({
@@ -158,6 +178,7 @@ export const {
   useAddVarietyMutation,
   useGetPlantingsQuery,
   useGetPlantingQuery,
+  useGetOccupancyQuery,
   useAddPlantingsMutation,
   useAbandonPlantingMutation,
   useCompleteTaskMutation,

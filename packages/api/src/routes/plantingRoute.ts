@@ -20,6 +20,7 @@ import controller from '../controllers/cropPlanController.js';
 const router = express.Router();
 
 router.get('/', checkScope(['get:management_plan']), controller.getPlantings());
+router.get('/occupancy', checkScope(['get:management_plan']), controller.getOccupancy());
 router.get('/:id', checkScope(['get:management_plan']), controller.getPlanting());
 router.post('/', checkScope(['add:management_plan']), controller.addPlantings());
 router.patch('/:id/abandon', checkScope(['delete:management_plan']), controller.abandonPlanting());

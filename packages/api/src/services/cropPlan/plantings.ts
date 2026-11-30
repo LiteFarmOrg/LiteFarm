@@ -709,3 +709,101 @@ export const isTerminationTask = async (task_id: number) =>
       .where('field_work_type.field_work_type_translation_key', 'TERMINATION')
       .first(),
   );
+
+export interface OccupancyItem {
+  id: number;
+  farm_crop_id: number;
+  variety_id: string | null;
+  share_percent: number;
+  start: string | null;
+  end: string | null;
+}
+
+export interface LocationOccupancy {
+  location_id: string;
+  used: number;
+  free: number;
+  plantings: OccupancyItem[];
+}
+
+const NEG = '0000-01-01';
+const POS = '9999-12-31';
+
+const spanOf = (planting: PlantingWithTasks, today: string): [string, string] => {
+  const start =
+    planting.starting_from === 'SEED_TRANSPLANT' ? planting.transplant_date : planting.sowing_date;
+  let end = planting.cover_crop ? planting.termination_date : planting.harvest_date;
+  if (planting.status === 'ACTIVE' && end && end < today) {
+    end = null;
+  }
+  return [start?.slice(0, 10) ?? NEG, end?.slice(0, 10) ?? POS];
+};
+
+const peakOf = (items: { share: number; s: string; e: string }[], from: string, to: string) => {
+  const points = new Set([from]);
+  items.forEach((item) => {
+    if (item.s >= from && item.s <= to) {
+      points.add(item.s);
+    }
+  });
+  let best = 0;
+  points.forEach((point) => {
+    const sum = items
+      .filter((item) => item.s <= point && item.e >= point)
+      .reduce((total, item) => total + item.share, 0);
+    best = Math.max(best, sum);
+  });
+  return Math.round(best * 100) / 100;
+};
+
+export const getOccupancy = async (
+  farm_id: string,
+  from: string,
+  to: string | null,
+  excludeIds: number[] = [],
+): Promise<LocationOccupancy[]> => {
+  const today = await getFarmToday(farm_id);
+  const farmCropIds = (await getFarmCropRows(farm_id)).map((row) => row.id);
+  const all = (
+    await Promise.all(farmCropIds.map((farm_crop_id) => getPlantings(farm_id, { farm_crop_id })))
+  )
+    .flat()
+    .filter((planting, index, list) => list.findIndex((other) => other.id === planting.id) === index);
+  const plantings = all.filter(
+    (planting) =>
+      (planting.status === 'PLANNED' || planting.status === 'ACTIVE') &&
+      planting.final.location_id &&
+      !excludeIds.includes(planting.id),
+  );
+  const windowEnd = to ?? POS;
+  const byLocation = new Map<string, { planting: PlantingWithTasks; s: string; e: string }[]>();
+  for (const planting of plantings) {
+    const [s, e] = spanOf(planting, today);
+    if (s > windowEnd || e < from) {
+      continue;
+    }
+    const list = byLocation.get(planting.final.location_id!) ?? [];
+    list.push({ planting, s, e });
+    byLocation.set(planting.final.location_id!, list);
+  }
+  return [...byLocation.entries()].map(([location_id, list]) => {
+    const used = peakOf(
+      list.map(({ planting, s, e }) => ({ share: Number(planting.final.share_percent ?? 0), s, e })),
+      from,
+      windowEnd,
+    );
+    return {
+      location_id,
+      used,
+      free: Math.max(0, Math.round((100 - used) * 100) / 100),
+      plantings: list.map(({ planting, s, e }) => ({
+        id: planting.id,
+        farm_crop_id: planting.farm_crop_id,
+        variety_id: planting.variety_id,
+        share_percent: Number(planting.final.share_percent ?? 0),
+        start: s === NEG ? null : s,
+        end: e === POS ? null : e,
+      })),
+    };
+  });
+};

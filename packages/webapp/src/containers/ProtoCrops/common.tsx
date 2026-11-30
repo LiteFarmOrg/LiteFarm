@@ -13,7 +13,16 @@
  *  GNU General Public License for more details, see <https://www.gnu.org/licenses/>.
  */
 
-import { ReactNode, useEffect, useMemo, useState } from 'react';
+import {
+  ReactNode,
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 import clsx from 'clsx';
@@ -30,44 +39,195 @@ export { styles };
 
 export const Undecided = ({ children }: { children: ReactNode }) => (
   <span data-undecided className={styles.undecided}>
-    Undecided: {children}
+    <b>Undecided:</b> {children}
   </span>
+);
+
+export const FigmaVsUx = ({ children }: { children: ReactNode }) => (
+  <div data-figma-vs-ux className={styles.figmaVsUx}>
+    <b>Figma vs UX prototype:</b> {children}
+  </div>
+);
+
+export const ChevronLeft = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+    <path d="M15 18l-6-6 6-6" />
+  </svg>
+);
+
+export const ChevronRight = ({ className }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+    <path d="M9 18l6-6-6-6" />
+  </svg>
+);
+
+export const ChevronDown = () => (
+  <svg className={styles.chev} viewBox="0 0 12 8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+    <path d="M1 1.5l5 5 5-5" />
+  </svg>
+);
+
+export const CalendarIcon = ({ className }: { className?: string }) => (
+  <svg className={className ?? styles.icon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
+    <rect x="3.5" y="5" width="17" height="15" rx="2" />
+    <path d="M3.5 10h17M8 3v4M16 3v4" strokeLinecap="round" />
+  </svg>
+);
+
+export const PlusCircle = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+    <rect x="3" y="3" width="18" height="18" rx="3" />
+    <path d="M12 8v8M8 12h8" />
+  </svg>
 );
 
 export const Back = ({ to, children }: { to: string; children: ReactNode }) => (
   <Link to={to} className={styles.back}>
-    ‹ {children}
+    <ChevronLeft />
+    {children}
   </Link>
 );
 
-export const StatusTag = ({ status }: { status: PlantingStatus | 'COMPLETED' }) => (
-  <span className={clsx(styles.status, styles[status])}>
-    {status.charAt(0) + status.slice(1).toLowerCase()}
-  </span>
+export type ChipStatus = PlantingStatus | 'COMPLETED' | 'NEEDS';
+
+const CHIP_TEXT: Record<ChipStatus, string> = {
+  PLANNED: 'Planned',
+  ACTIVE: 'Active',
+  HARVESTED: 'Past',
+  ABANDONED: 'Abandoned',
+  COMPLETED: 'Completed',
+  NEEDS: 'No plan',
+};
+
+export const StatusTag = ({ status }: { status: ChipStatus }) => (
+  <span className={clsx(styles.chip, styles[status])}>{CHIP_TEXT[status]}</span>
 );
 
-export const DEFAULT_CROP_PHOTO = '/crop-images/default.jpg';
-
-export const CropPhoto = ({ src, className }: { src?: string | null; className?: string }) => (
-  <img
-    src={src || DEFAULT_CROP_PHOTO}
-    alt=""
-    className={className}
-    onError={(event) => {
-      const image = event.currentTarget;
-      image.onerror = null;
-      image.src = DEFAULT_CROP_PHOTO;
-    }}
-  />
-);
-
-export const CropThumb = ({ src, name }: { src?: string | null; name: string }) => {
+export const CropThumb = ({
+  src,
+  name,
+  className,
+}: {
+  src?: string | null;
+  name: string;
+  className?: string;
+}) => {
   const [failed, setFailed] = useState(false);
   if (!src || failed) {
-    return <span className={styles.thumb}>{name.trim().charAt(0).toUpperCase()}</span>;
+    return <span className={className ?? styles.thumb}>{name.trim().charAt(0).toUpperCase()}</span>;
   }
-  return <img src={src} alt="" className={styles.thumb} onError={() => setFailed(true)} />;
+  return <img src={src} alt="" className={className ?? styles.thumb} onError={() => setFailed(true)} />;
 };
+
+export const Sheet = ({ onClose, children }: { onClose: () => void; children: ReactNode }) => (
+  <>
+    <div className={styles.scrim} onClick={onClose} />
+    <div className={styles.sheet} role="dialog" aria-modal="true">
+      {children}
+    </div>
+  </>
+);
+
+export const CtaBar = ({ info, children }: { info?: ReactNode; children: ReactNode }) => (
+  <div className={styles.ctabar}>
+    {info && <p className={styles.info}>{info}</p>}
+    <div className={styles.ctaRow}>{children}</div>
+  </div>
+);
+
+export const Seg = <T extends string>({
+  value,
+  options,
+  onChange,
+}: {
+  value: T | null;
+  options: { v: T; t: string }[];
+  onChange: (value: T) => void;
+}) => (
+  <div className={styles.seg} role="group">
+    {options.map((option) => (
+      <button key={option.v} type="button" aria-pressed={option.v === value} onClick={() => onChange(option.v)}>
+        {option.t}
+      </button>
+    ))}
+  </div>
+);
+
+export const DateInput = ({
+  value,
+  onChange,
+  testId,
+  error,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  testId?: string;
+  error?: boolean;
+}) => (
+  <div className={clsx(styles.inp, error && styles.inpErr)}>
+    <CalendarIcon />
+    <input type="date" value={value} onChange={(event) => onChange(event.target.value)} data-testid={testId} />
+  </div>
+);
+
+export const SelectInput = ({
+  value,
+  onChange,
+  options,
+  placeholder,
+  testId,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  options: { v: string; t: string }[];
+  placeholder: string;
+  testId?: string;
+}) => (
+  <div className={styles.inp}>
+    <select
+      value={value}
+      className={value ? undefined : styles.selectEmpty}
+      onChange={(event) => onChange(event.target.value)}
+      data-testid={testId}
+    >
+      <option value="">{placeholder}</option>
+      {options.map((option) => (
+        <option key={option.v} value={option.v}>
+          {option.t}
+        </option>
+      ))}
+    </select>
+    <ChevronDown />
+  </div>
+);
+
+type Notice = { text: string; undecided?: string } | null;
+const NoticeContext = createContext<(text: string, undecided?: string) => void>(() => undefined);
+
+export const NoticeProvider = ({ children }: { children: ReactNode }) => {
+  const [notice, setNotice] = useState<Notice>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const show = useCallback((text: string, undecided?: string) => {
+    setNotice({ text, undecided });
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setNotice(null), 4000);
+  }, []);
+  return (
+    <NoticeContext.Provider value={show}>
+      <div className={styles.root}>
+        {children}
+        {notice && (
+          <div className={styles.toast} role="status" data-testid="not-in-prototype">
+            Not in prototype: {notice.text}
+            {notice.undecided && <span className={styles.toastUndecided}>Undecided: {notice.undecided}</span>}
+          </div>
+        )}
+      </div>
+    </NoticeContext.Provider>
+  );
+};
+
+export const useNotInPrototype = () => useContext(NoticeContext);
 
 export interface CatalogueCrop {
   crop_id: number;
@@ -95,6 +255,9 @@ export const photoOf = (farmCrop: ProtoFarmCrop, catalogue: CatalogueCrop[]) =>
 export const lifecycleText = (lifecycle: string | null) =>
   lifecycle ? lifecycle.charAt(0) + lifecycle.slice(1).toLowerCase() : 'No lifecycle';
 
+export const lifeText = (farmCrop?: Pick<ProtoFarmCrop, 'lifecycle' | 'can_be_cover_crop'>) =>
+  `${lifecycleText(farmCrop?.lifecycle ?? null)}${farmCrop?.can_be_cover_crop ? ' · can be a cover crop' : ''}`;
+
 export const cropName = (farmCrop?: Pick<ProtoFarmCrop, 'name_override' | 'crop_translation_key'>) =>
   farmCrop
     ? (farmCrop.name_override ?? i18n.t(`crop:${farmCrop.crop_translation_key}`))
@@ -105,6 +268,9 @@ export const varietyName = (farmCrop: ProtoFarmCrop | undefined, variety_id: str
     ? 'No variety'
     : (farmCrop?.varieties.find((variety) => variety.id === variety_id)?.name ?? 'Unknown variety');
 
+export const plantingName = (farmCrop: ProtoFarmCrop | undefined, variety_id: string | null) =>
+  variety_id === null ? cropName(farmCrop) : `${cropName(farmCrop)} · ${varietyName(farmCrop, variety_id)}`;
+
 export const today = () => new Date().toLocaleDateString('en-CA');
 
 export const addDays = (date: string, days: number) => {
@@ -113,17 +279,37 @@ export const addDays = (date: string, days: number) => {
   return result.toISOString().split('T')[0];
 };
 
+export const daysBetween = (from: string, to: string) =>
+  Math.round((Date.parse(`${to.slice(0, 10)}T00:00:00Z`) - Date.parse(`${from.slice(0, 10)}T00:00:00Z`)) / 86400000);
+
 export const formatDate = (date: string | null | undefined) => {
   if (!date) {
     return '—';
   }
-  return new Date(`${date.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-CA', {
+  return new Date(`${date.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en', {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
     timeZone: 'UTC',
   });
 };
+
+export const formatShort = (date: string | null | undefined) => {
+  if (!date) {
+    return '—';
+  }
+  const value = new Date(`${date.slice(0, 10)}T00:00:00Z`);
+  const sameYear = value.getUTCFullYear() === new Date().getFullYear();
+  return value.toLocaleDateString('en', {
+    month: 'short',
+    day: 'numeric',
+    ...(sameYear ? {} : { year: 'numeric' }),
+    timeZone: 'UTC',
+  });
+};
+
+export const pct = (value: number | null | undefined) =>
+  value == null ? '—' : `${Math.round(value * 10) / 10}%`;
 
 const CROPLAND_TYPES = ['field', 'garden', 'greenhouse', 'buffer_zone', 'bed'];
 

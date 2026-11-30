@@ -84,6 +84,7 @@ const CropDetail = React.lazy(() => import('../containers/Crop/CropDetail/index'
 const AddSensorsForm = React.lazy(() => import('../containers/AddSensors'));
 
 const CropCatalogue = React.lazy(() => import('../containers/CropCatalogue'));
+const ProtoCrops = React.lazy(() => import('../containers/ProtoCrops'));
 const CropVarieties = React.lazy(() => import('../containers/CropVarieties'));
 const AddCropVariety = React.lazy(() => import('../containers/AddCropVariety/AddCropVariety'));
 const EditCropVariety = React.lazy(() => import('../containers/EditCropVariety'));
@@ -259,6 +260,7 @@ const AppRouteGate = ({ userFarm, isInvitationFlow, isCompactSideMenu }) => {
           <Route path="/home" element={<Home />} />
           <Route path="/profile" element={<Account />} />
           <Route path="/consent" element={<ConsentForm />} />
+          <Route path="/proto/crops/*" element={<ProtoCrops />} />
           <Route path="/crop_catalogue" element={<CropCatalogue />} />
           <Route path="/crop_varieties/crop/:crop_id" element={<CropVarieties />} />
           <Route path="/crop/:variety_id/detail" element={<CropDetail />} />

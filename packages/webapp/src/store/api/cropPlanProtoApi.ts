@@ -1,0 +1,163 @@
+/*
+ *  Copyright 2026 LiteFarm.org
+ *  This file is part of LiteFarm.
+ *
+ *  LiteFarm is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  LiteFarm is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ *  GNU General Public License for more details, see <https://www.gnu.org/licenses/>.
+ */
+
+import { api } from './apiSlice';
+
+export type PlantingStatus = 'PLANNED' | 'ACTIVE' | 'HARVESTED' | 'ABANDONED';
+export type StartingFrom = 'DIRECT_SEED' | 'SEED_TRANSPLANT' | 'SEEDLING';
+
+export interface ProtoVariety {
+  id: string;
+  name: string | null;
+  days_to_harvest: number | null;
+}
+
+export interface ProtoFarmCrop {
+  id: number;
+  crop_id: number;
+  crop_translation_key: string;
+  name_override: string | null;
+  lifecycle: 'ANNUAL' | 'PERENNIAL' | null;
+  can_be_cover_crop: boolean;
+  days_to_harvest: number | null;
+  needs_transplant: boolean | null;
+  transplant_days: number | null;
+  archived: boolean;
+  varieties: ProtoVariety[];
+  counts: { active: number; planned: number; past: number };
+}
+
+export interface ProtoPlantingLocation {
+  location_id: string | null;
+  share_percent: number | null;
+  share_set_by_user: boolean;
+}
+
+export interface ProtoPlantingTask {
+  task_id: number;
+  type: string;
+  due_date: string | null;
+  completed: boolean;
+  complete_date: string | null;
+  abandoned: boolean;
+  assignee: { user_id: string; first_name: string } | null;
+}
+
+export interface ProtoPlanting {
+  id: number;
+  farm_crop_id: number;
+  variety_id: string | null;
+  name: string | null;
+  status: PlantingStatus;
+  cover_crop: boolean;
+  sowing_date: string | null;
+  harvest_date: string | null;
+  termination_date: string | null;
+  transplant_date: string | null;
+  starting_from: StartingFrom;
+  nursery: ProtoPlantingLocation | null;
+  final: ProtoPlantingLocation;
+  planted_together_with: number[];
+  tasks: ProtoPlantingTask[];
+}
+
+export interface FarmCropBody {
+  crop_id?: number;
+  new_crop?: { crop_common_name: string; crop_group?: string | null };
+  lifecycle?: 'ANNUAL' | 'PERENNIAL' | null;
+  can_be_cover_crop?: boolean;
+  days_to_harvest?: number | null;
+  name_override?: string | null;
+}
+
+export interface PlantingBody {
+  farm_crop_id: number;
+  variety_ids: (string | null)[];
+  starting_from: StartingFrom;
+  cover_crop?: boolean;
+  sowing_date: string;
+  transplant_date?: string | null;
+  harvest_date?: string | null;
+  termination_date?: string | null;
+  nursery?: { location_id: string } | null;
+  final: { location_id: string; share_percent?: number | null };
+  final_overrides?: { variety_id: string | null; location_id: string; share_percent?: number | null }[];
+}
+
+export type CompleteTaskPath = 'plant_task' | 'transplant_task' | 'harvest_task' | 'field_work_task';
+
+export const cropPlanProtoApi = api.injectEndpoints({
+  endpoints: (build) => ({
+    getFarmCrops: build.query<ProtoFarmCrop[], void>({
+      query: () => '/farm_crop',
+      providesTags: ['FarmCrops'],
+    }),
+    addFarmCrop: build.mutation<ProtoFarmCrop, FarmCropBody>({
+      query: (body) => ({ url: '/farm_crop', method: 'POST', body }),
+      invalidatesTags: ['FarmCrops'],
+    }),
+    addVariety: build.mutation<
+      ProtoVariety,
+      { farm_crop_id: number; name: string; days_to_harvest?: number | null }
+    >({
+      query: ({ farm_crop_id, ...body }) => ({
+        url: `/farm_crop/${farm_crop_id}/variety`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['FarmCrops'],
+    }),
+    getPlantings: build.query<ProtoPlanting[], number>({
+      query: (farm_crop_id) => `/planting?farm_crop_id=${farm_crop_id}`,
+      providesTags: ['Plantings'],
+    }),
+    getPlanting: build.query<ProtoPlanting, number>({
+      query: (id) => `/planting/${id}`,
+      providesTags: ['Plantings'],
+    }),
+    addPlantings: build.mutation<ProtoPlanting[], PlantingBody>({
+      query: (body) => ({ url: '/planting', method: 'POST', body }),
+      invalidatesTags: ['Plantings', 'FarmCrops'],
+    }),
+    abandonPlanting: build.mutation<
+      ProtoPlanting,
+      { id: number; abandon_date: string; abandon_reason: string | null }
+    >({
+      query: ({ id, ...body }) => ({ url: `/planting/${id}/abandon`, method: 'PATCH', body }),
+      invalidatesTags: ['Plantings', 'FarmCrops'],
+    }),
+    completeTask: build.mutation<unknown, { path: CompleteTaskPath; task_id: number; body: object }>(
+      {
+        query: ({ path, task_id, body }) => ({
+          url: `/task/complete/${path}/${task_id}`,
+          method: 'PATCH',
+          body,
+        }),
+        invalidatesTags: ['Plantings', 'FarmCrops'],
+      },
+    ),
+  }),
+});
+
+export const {
+  useGetFarmCropsQuery,
+  useAddFarmCropMutation,
+  useAddVarietyMutation,
+  useGetPlantingsQuery,
+  useGetPlantingQuery,
+  useAddPlantingsMutation,
+  useAbandonPlantingMutation,
+  useCompleteTaskMutation,
+} = cropPlanProtoApi;

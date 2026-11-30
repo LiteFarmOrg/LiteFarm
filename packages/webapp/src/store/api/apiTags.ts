@@ -62,6 +62,8 @@ export const FarmTags = [
   'FarmNotesRead',
   'Certifications',
   'SupportedCertifiers',
+  'FarmCrops',
+  'Plantings',
 ] as const;
 
 /**

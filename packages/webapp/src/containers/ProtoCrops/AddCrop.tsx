@@ -14,49 +14,24 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { getCrops } from '../saga';
-import { cropsSelector } from '../cropSlice';
+import Button from '../../components/Form/Button';
 import { useAddFarmCropMutation, useGetFarmCropsQuery } from '../../store/api/cropPlanProtoApi';
 import i18n from '../../locales/i18n';
 import {
   BASE,
   Back,
+  CatalogueCrop,
+  CropPhoto,
   Undecided,
-  card,
   cropName,
   errorText,
-  input,
-  label,
-  page,
-  primaryButton,
-  secondaryButton,
+  lifecycleText,
+  styles,
+  useCatalogue,
 } from './common';
 
-interface CatalogueCrop {
-  crop_id: number;
-  crop_translation_key: string;
-  crop_group: string | null;
-  lifecycle: 'ANNUAL' | 'PERENNIAL' | null;
-  harvest_days: number | null;
-  can_be_cover_crop: boolean | null;
-  farm_id: string | null;
-  deleted: boolean;
-}
-
 const catalogueName = (crop: CatalogueCrop) => i18n.t(`crop:${crop.crop_translation_key}`);
-
-const lifecycleText = (lifecycle: string | null) =>
-  lifecycle ? lifecycle.charAt(0) + lifecycle.slice(1).toLowerCase() : 'No lifecycle';
-
-const useCatalogue = () => {
-  const dispatch = useDispatch();
-  useEffect(() => {
-    dispatch(getCrops());
-  }, []);
-  return useSelector(cropsSelector) as CatalogueCrop[];
-};
 
 export function AddCropSearch() {
   const navigate = useNavigate();
@@ -75,40 +50,41 @@ export function AddCropSearch() {
   }, [catalogue, search]);
 
   return (
-    <div style={page}>
+    <div className={styles.page}>
       <Back to={BASE}>Crops</Back>
-      <h2>Add a crop</h2>
-      <p style={{ color: '#667' }}>Pick it from the catalogue.</p>
+      <h2 className={styles.title}>Add a crop</h2>
+      <p className={styles.subtitle}>Pick it from the catalogue.</p>
       <input
-        style={input}
+        className={styles.input}
         placeholder="Search the catalogue"
         value={search}
         onChange={(event) => setSearch(event.target.value)}
         autoFocus
       />
-      {matches.length > 0 && <p style={{ color: '#667', fontSize: 12 }}>From the LiteFarm catalogue</p>}
+      {matches.length > 0 && (
+        <p className={styles.caption} style={{ margin: '20px 0 8px' }}>
+          From the LiteFarm catalogue
+        </p>
+      )}
       {matches.map((crop) => {
         const onFarm = farmCrops.find((farmCrop) => farmCrop.crop_id === crop.crop_id);
         return (
-          <div
-            key={crop.crop_id}
-            style={{ ...card, display: 'flex', justifyContent: 'space-between' }}
-          >
+          <div key={crop.crop_id} className={styles.cardRow}>
             <div>
-              <strong>{catalogueName(crop)}</strong>
-              <div style={{ color: '#667', fontSize: 12 }}>
+              <div className={styles.cardTitle}>{catalogueName(crop)}</div>
+              <div className={styles.caption}>
                 {lifecycleText(crop.lifecycle)} · {crop.crop_group ?? 'no group'}
                 {crop.farm_id && ' · custom crop'}
               </div>
             </div>
             {onFarm ? (
-              <Link to={`${BASE}/${onFarm.id}`} style={{ color: '#2f7a4f' }}>
+              <Link to={`${BASE}/${onFarm.id}`} className={styles.smallLink}>
                 Already on your farm ›
               </Link>
             ) : (
               <a
                 href="#"
-                style={{ color: '#2f7a4f' }}
+                className={styles.smallLink}
                 onClick={(event) => {
                   event.preventDefault();
                   navigate(`${BASE}/add/new?crop_id=${crop.crop_id}`);
@@ -120,20 +96,20 @@ export function AddCropSearch() {
           </div>
         );
       })}
-      <p style={{ marginTop: 16 }}>
-        Not in the catalogue?
-        <br />
-        <Link
-          to={`${BASE}/add/new?custom=${encodeURIComponent(search.trim())}`}
-          style={{ color: '#2f7a4f', fontWeight: 700 }}
-        >
-          + Create a custom crop
-        </Link>
-      </p>
-      <Undecided>
-        catalogue = today&apos;s GET /crop/farm/:farm_id; &quot;already on your farm&quot; = same crop_id as a
-        farm crop
-      </Undecided>
+      <p style={{ marginTop: 24, marginBottom: 0 }}>Not in the catalogue?</p>
+      <Link
+        to={`${BASE}/add/new?custom=${encodeURIComponent(search.trim())}`}
+        className={styles.link}
+        style={{ fontWeight: 600, fontSize: 16 }}
+      >
+        + Create a custom crop
+      </Link>
+      <div style={{ marginTop: 16 }}>
+        <Undecided>
+          catalogue = today&apos;s GET /crop/farm/:farm_id; &quot;already on your farm&quot; = same crop_id as a
+          farm crop
+        </Undecided>
+      </div>
     </div>
   );
 }
@@ -187,53 +163,64 @@ export function NewCropForm() {
     navigate(`${BASE}/${result.data.id}/start`);
   };
 
-  const choice = (selected: boolean) => ({
-    ...secondaryButton,
-    marginRight: 8,
-    background: selected ? '#d7eee0' : '#f0f1f3',
-    fontWeight: selected ? 700 : 400,
-  });
+  const choice = (selected: boolean) => (selected ? styles.choiceOn : styles.choice);
 
   return (
-    <div style={page}>
+    <div className={styles.page}>
       <Back to={`${BASE}/add`}>Crops</Back>
-      <h2>New crop{catalogueCrop ? ` · ${catalogueName(catalogueCrop)}` : ''}</h2>
-      <p style={{ color: '#667' }}>{isCustom ? 'A custom crop.' : 'From the LiteFarm catalogue.'}</p>
-      {isCustom && (
+      <h2 className={styles.title}>New crop{catalogueCrop ? ` · ${catalogueName(catalogueCrop)}` : ''}</h2>
+      <p className={styles.subtitle}>{isCustom ? 'A custom crop.' : 'From the LiteFarm catalogue.'}</p>
+      {isCustom ? (
         <Undecided>custom crop: same fields as a catalogue crop; no crop group, genus or species asked</Undecided>
+      ) : (
+        <div className={styles.center}>
+          <CropPhoto src={catalogueCrop?.crop_photo_url} className={styles.circlePhoto} />
+          <span className={styles.caption}>Catalogue photo</span>
+        </div>
       )}
-      <label style={label}>Crop name</label>
-      <input style={input} value={name} onChange={(event) => setName(event.target.value)} />
+      <label className={styles.label}>Crop name</label>
+      <input className={styles.input} value={name} onChange={(event) => setName(event.target.value)} />
       {!isCustom && (
         <Undecided>a changed name is saved as name_override; the catalogue crop stays the same</Undecided>
       )}
-      <label style={label}>Lifecycle</label>
-      <button style={choice(lifecycle === 'ANNUAL')} onClick={() => setLifecycle('ANNUAL')}>
-        Annual
-      </button>
-      <button style={choice(lifecycle === 'PERENNIAL')} onClick={() => setLifecycle('PERENNIAL')}>
-        Perennial
-      </button>
-      <label style={label}>Days to harvest</label>
+      <label className={styles.label}>Lifecycle</label>
+      <div className={styles.choices}>
+        <button className={choice(lifecycle === 'ANNUAL')} onClick={() => setLifecycle('ANNUAL')}>
+          Annual
+        </button>
+        <button className={choice(lifecycle === 'PERENNIAL')} onClick={() => setLifecycle('PERENNIAL')}>
+          Perennial
+        </button>
+      </div>
+      {!isCustom && (
+        <p className={styles.hint}>
+          {lifecycleText(catalogueCrop?.lifecycle ?? null)}, from the catalogue. Change it if you grow it longer.
+        </p>
+      )}
+      <label className={styles.label}>Days to harvest</label>
       <input
-        style={input}
+        className={styles.input}
         type="number"
         value={days}
         onChange={(event) => setDays(event.target.value)}
         placeholder="days"
       />
-      <label style={label}>Can this be grown as a cover crop?</label>
-      <button style={choice(cover === true)} onClick={() => setCover(true)}>
-        Yes
-      </button>
-      <button style={choice(cover === false)} onClick={() => setCover(false)}>
-        No
-      </button>
-      <p style={{ color: '#667', fontSize: 12 }}>If yes, each planting asks whether it is one. If no, plantings never ask.</p>
-      {error && <p style={{ color: '#b3261e' }}>{error}</p>}
-      <button style={primaryButton} disabled={isLoading || !name.trim()} onClick={save}>
+      {!isCustom && <p className={styles.hint}>From the catalogue. Change it if your seed says otherwise.</p>}
+      <label className={styles.label}>Can this be grown as a cover crop?</label>
+      <div className={styles.choices}>
+        <button className={choice(cover === true)} onClick={() => setCover(true)}>
+          Yes
+        </button>
+        <button className={choice(cover === false)} onClick={() => setCover(false)}>
+          No
+        </button>
+      </div>
+      <p className={styles.hint}>If yes, each planting asks whether it is one. If no, plantings never ask.</p>
+      <hr className={styles.divider} />
+      {error && <p className={styles.error}>{error}</p>}
+      <Button color="primary" fullLength disabled={isLoading || !name.trim()} onClick={save}>
         Save crop
-      </button>
+      </Button>
     </div>
   );
 }
@@ -246,42 +233,38 @@ export function PlanOrLog() {
   const [choice, setChoice] = useState<'plan' | 'log'>('plan');
 
   const option = (value: 'plan' | 'log', title: string, text: string) => (
-    <div
-      onClick={() => setChoice(value)}
-      style={{
-        ...card,
-        cursor: 'pointer',
-        border: choice === value ? '2px solid #2f7a4f' : '2px solid transparent',
-        background: choice === value ? '#d7eee0' : '#f7f7f8',
-      }}
-    >
-      <strong>{title}</strong>
-      <div style={{ color: '#667' }}>{text}</div>
+    <div onClick={() => setChoice(value)} className={choice === value ? styles.optionOn : styles.option}>
+      <div>
+        <div className={styles.optionTitle}>{title}</div>
+        <div className={styles.optionText}>{text}</div>
+      </div>
+      <span className={choice === value ? styles.radioDotOn : styles.radioDot} />
     </div>
   );
 
   return (
-    <div style={page}>
+    <div className={styles.page}>
       <Back to={BASE}>Crops</Back>
-      <h2>What would you like to do?</h2>
-      <p style={{ color: '#667' }}>How are you recording this {cropName(farmCrop)} planting?</p>
+      <h2 className={styles.title}>What would you like to do?</h2>
+      <p className={styles.subtitle}>How are you recording this {cropName(farmCrop)} planting?</p>
       {option('plan', 'Plan ahead', "I'm planning to plant this soon.")}
       {option('log', 'Log now', "It's already in the ground, or already happened.")}
-      {choice === 'log' && <p style={{ color: '#b3261e' }}>Log now is not in the prototype.</p>}
-      <button
-        style={primaryButton}
+      {choice === 'log' && <p className={styles.error}>Log now is not in the prototype.</p>}
+      <Button
+        color="primary"
+        fullLength
+        className={styles.primary}
         disabled={choice === 'log'}
         onClick={() => navigate(`${BASE}/${farmCropId}/plan`)}
       >
         Continue
-      </button>
-      <p>
-        <Link to={BASE} style={{ color: '#222', fontWeight: 700 }}>
+      </Button>
+      <div style={{ marginTop: 24, paddingLeft: 8 }}>
+        <Link to={BASE} style={{ color: 'inherit', fontWeight: 600, textDecoration: 'none' }}>
           Not ready? I&apos;ll decide later
         </Link>
-        <br />
-        <span style={{ color: '#667', fontSize: 12 }}>The crop is saved without a plan.</span>
-      </p>
+        <div className={styles.caption}>The crop is saved without a plan.</div>
+      </div>
     </div>
   );
 }

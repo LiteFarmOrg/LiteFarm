@@ -12,9 +12,9 @@
  *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
  *  GNU General Public License for more details, see <https://www.gnu.org/licenses/>.
  */
-
-import { CSSProperties, ReactNode, useState } from 'react';
+import { ReactNode, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import Button from '../../components/Form/Button';
 import {
   CompleteTaskPath,
   ProtoPlantingTask,
@@ -29,15 +29,10 @@ import {
   Back,
   StatusTag,
   Undecided,
-  card,
   cropName,
   errorText,
   formatDate,
-  input,
-  label,
-  page,
-  primaryButton,
-  secondaryButton,
+  styles,
   today,
   useCroplandLocations,
   varietyName,
@@ -52,30 +47,24 @@ const TASK_WORDS: Record<string, string> = {
 
 const ABANDON_REASONS = ['FLOODED', 'PESTS', 'DROUGHT', 'FROST', 'OTHER'];
 
-const overlay: CSSProperties = {
-  position: 'fixed',
-  inset: 0,
-  background: 'rgba(0,0,0,0.4)',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  zIndex: 2000,
-};
-
 const Dialog = ({ children }: { children: ReactNode }) => (
-  <div style={overlay}>
-    <div style={{ background: 'white', borderRadius: 8, padding: 20, width: 400, maxWidth: '90%' }}>
-      {children}
-    </div>
+  <div className={styles.overlay}>
+    <div className={styles.dialog}>{children}</div>
   </div>
 );
 
 const Detail = ({ title, children }: { title: string; children: ReactNode }) => (
-  <div style={{ marginBottom: 10 }}>
-    <div style={{ color: '#667', fontSize: 12 }}>{title}</div>
-    <div>{children}</div>
+  <div className={styles.detail}>
+    <div className={styles.detailLabel}>{title}</div>
+    <div className={styles.detailValue}>{children}</div>
   </div>
 );
+
+const STARTING_FROM_TEXT: Record<string, string> = {
+  DIRECT_SEED: 'Direct seed',
+  SEED_TRANSPLANT: 'Seed → transplant',
+  SEEDLING: 'Seedling',
+};
 
 type NextStep = {
   text: string;
@@ -106,7 +95,7 @@ export default function PlantingPage() {
   const [error, setError] = useState('');
 
   if (isLoading || !planting) {
-    return <div style={page}>Loading…</div>;
+    return <div className={styles.page}>Loading…</div>;
   }
 
   const taskOf = (type: string) => planting.tasks.find((task) => task.type === type);
@@ -197,29 +186,41 @@ export default function PlantingPage() {
   const finalText = `${nameOf(planting.final.location_id)} · ${planting.final.share_percent ?? '—'}%`;
 
   return (
-    <div style={page}>
+    <div className={styles.page}>
       <Back to={`${BASE}/${planting.farm_crop_id}`}>{cropName(farmCrop)}</Back>
-      <h2 style={{ marginBottom: 4 }}>{title}</h2>
-      <div style={{ color: '#667' }}>{finalText}</div>
-      <div style={{ margin: '6px 0' }} data-testid="planting-status">
+      <div className={styles.titleRow}>
+        <h2 className={styles.title}>{title}</h2>
+        <span style={{ fontSize: 20, letterSpacing: 1, color: 'var(--Colors-Neutral-Neutral-900)' }}>•••</span>
+      </div>
+      <div className={styles.subtitle} style={{ marginBottom: 8 }}>
+        {finalText}
+      </div>
+      <div style={{ marginBottom: 12 }} data-testid="planting-status">
         <StatusTag status={planting.status} />
-        {isFetching && <span style={{ color: '#999', fontSize: 11 }}> refreshing…</span>}
+        {isFetching && <span className={styles.muted}> refreshing…</span>}
       </div>
 
       {next && (
-        <button style={primaryButton} onClick={onPrimary} disabled={completing} data-testid="primary-action">
+        <Button
+          color="primary"
+          fullLength
+          className={styles.primary}
+          onClick={onPrimary}
+          disabled={completing}
+          data-testid="primary-action"
+        >
           {next.text}
-        </button>
+        </Button>
       )}
       {next?.text === 'Mark as planted' && (
         <Undecided>no date asked; sends the device&apos;s today as complete_date (the API works out status with the farm&apos;s today). Seeding task assigned to you if unassigned</Undecided>
       )}
       {next?.text === 'Mark as transplanted' && (
         <>
-          <div style={{ color: '#667', fontSize: 12 }}>
+          <p className={styles.hint} style={{ fontSize: 12 }}>
             Seedlings are in {nameOf(planting.nursery?.location_id)}. Transplant into{' '}
             {nameOf(planting.final.location_id)} planned for {formatDate(planting.transplant_date)}.
-          </div>
+          </p>
           <Undecided>no date asked; sends today. Done before the planned date, the transplant date and harvest estimate stay as planned</Undecided>
         </>
       )}
@@ -228,22 +229,24 @@ export default function PlantingPage() {
       )}
       {!ended && !next && harvest?.completed && (
         <>
-          <button style={{ ...primaryButton, opacity: 0.5 }} disabled>
+          <Button color="primary" fullLength className={styles.primary} disabled>
             Log a harvest
-          </button>
+          </Button>
           <Undecided>a second harvest is not built: the only Harvest task is already complete</Undecided>
         </>
       )}
       {!ended && !next && !harvest?.completed && (
         <Undecided>no next step: every task is closed but the planting is still {planting.status}</Undecided>
       )}
-      {error && <p style={{ color: '#b3261e' }}>{error}</p>}
+      {error && <p className={styles.error}>{error}</p>}
 
-      <h3>Details</h3>
+      <div className={styles.sectionRow}>
+        <h3 className={styles.section}>Details</h3>
+      </div>
       <Detail title="Variety">{varietyName(farmCrop, planting.variety_id)}</Detail>
-      <Detail title="Starting from">{planting.starting_from}</Detail>
+      <Detail title="Starting from">{STARTING_FROM_TEXT[planting.starting_from] ?? planting.starting_from}</Detail>
       {planting.cover_crop && <Detail title="Cover crop">Yes</Detail>}
-      <Detail title={planting.starting_from === 'SEEDLING' ? 'Planting date' : 'Sowing date'}>
+      <Detail title={planting.starting_from === 'SEEDLING' ? 'Planting date' : planting.status === 'PLANNED' ? 'Sowing date' : 'Sown'}>
         {formatDate(planting.sowing_date)}
       </Detail>
       {planting.starting_from === 'SEED_TRANSPLANT' && (
@@ -257,7 +260,7 @@ export default function PlantingPage() {
       )}
       <Detail title="Location">
         {finalText}
-        {planting.final.share_set_by_user ? ' (set by you)' : ' (even split)'}
+        <span className={styles.caption}>{planting.final.share_set_by_user ? ' · set by you' : ' · even split'}</span>
       </Detail>
       {!planting.cover_crop && (
         <>
@@ -272,7 +275,8 @@ export default function PlantingPage() {
               <Link
                 key={other.id}
                 to={`${BASE}/planting/${other.id}`}
-                style={{ color: '#2f7a4f', marginRight: 8 }}
+                className={styles.link}
+                style={{ marginRight: 12, fontSize: 16 }}
               >
                 {varietyName(farmCrop, other.variety_id)} #{other.id}
               </Link>
@@ -280,52 +284,52 @@ export default function PlantingPage() {
           : 'nothing'}
       </Detail>
 
-      <h3>Tasks</h3>
+      <h3 className={styles.section}>Tasks</h3>
       {planting.tasks.map((task) => (
-        <div key={task.task_id} style={{ ...card, display: 'flex', justifyContent: 'space-between' }}>
+        <div key={task.task_id} className={styles.cardRow}>
           <div>
-            <strong>
+            <div className={styles.cardTitle}>
               {TASK_WORDS[task.type] ?? task.type} ·{' '}
               {task.completed
                 ? `completed ${formatDate(task.complete_date)}`
                 : `due ${formatDate(task.due_date)}`}
-            </strong>
-            <div style={{ fontSize: 12, color: '#667' }}>
-              #{task.task_id} · {task.assignee ? task.assignee.first_name : 'Unassigned'}
+            </div>
+            <div className={styles.caption}>
+              {task.assignee ? task.assignee.first_name : 'Unassigned'} · #{task.task_id}
             </div>
           </div>
-          <span style={{ fontSize: 12, fontWeight: 700 }}>
-            {task.completed ? 'Completed' : task.abandoned ? 'Abandoned' : 'Planned'}
-          </span>
+          {task.completed ? (
+            <StatusTag status="COMPLETED" />
+          ) : task.abandoned ? (
+            <StatusTag status="ABANDONED" />
+          ) : (
+            <StatusTag status="PLANNED" />
+          )}
         </div>
       ))}
 
       {!ended && (
-        <button
-          style={{ ...secondaryButton, marginTop: 16, color: '#b3261e' }}
-          onClick={() => setDialog('abandon')}
-          data-testid="abandon"
-        >
+        <button className={styles.danger} onClick={() => setDialog('abandon')} data-testid="abandon">
           Abandon planting
         </button>
       )}
 
       {dialog === 'harvest' && (
         <Dialog>
-          <h3 style={{ marginTop: 0 }}>Log a harvest</h3>
-          <div style={{ color: '#667' }}>
+          <h3 className={styles.dialogTitle}>Log a harvest</h3>
+          <div className={styles.subtitle} style={{ marginBottom: 0 }}>
             {title} · {nameOf(planting.final.location_id)}
           </div>
-          <label style={label}>Date</label>
+          <label className={styles.label}>Date</label>
           <input
-            style={input}
+            className={styles.input}
             type="date"
             value={harvestDate}
             onChange={(event) => setHarvestDate(event.target.value)}
           />
-          <label style={label}>Amount (optional)</label>
+          <label className={styles.label}>Amount (optional)</label>
           <input
-            style={input}
+            className={styles.input}
             type="number"
             placeholder="kg"
             value={amount}
@@ -333,74 +337,71 @@ export default function PlantingPage() {
             data-testid="harvest-amount"
           />
           <Undecided>unit fixed to kg; Figma shows a unit but no picker</Undecided>
-          <label style={{ display: 'block', marginTop: 12 }}>
+          <label className={styles.checkRow} style={{ marginTop: 8 }}>
             <input
               type="checkbox"
               checked={lastHarvest}
               onChange={(event) => setLastHarvest(event.target.checked)}
               data-testid="last-harvest"
-            />{' '}
-            Last harvest of the season
+            />
+            <span>Last harvest of the season</span>
           </label>
-          <div style={{ color: '#667', fontSize: 12 }}>
-            Ticked, the planting moves to Past and its open tasks close. Left empty, it stays Active for the
-            next picking.
-          </div>
+          <p className={styles.hint} style={{ marginTop: 0 }}>
+            Ticked, the planting moves to Past and its open tasks close. Left empty, it stays Active for the next
+            picking.
+          </p>
           <Undecided>open tasks do not close; only the planting ends</Undecided>
           {!lastHarvest && (
-            <div>
-              <Undecided>left empty: the Harvest task completes, and a next picking cannot be logged</Undecided>
-            </div>
+            <Undecided>left empty: the Harvest task completes, and a next picking cannot be logged</Undecided>
           )}
-          {error && <p style={{ color: '#b3261e' }}>{error}</p>}
-          <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-            <button style={{ ...primaryButton, margin: 0 }} onClick={saveHarvest} data-testid="save-harvest">
+          {error && <p className={styles.error}>{error}</p>}
+          <div className={styles.dialogButtons}>
+            <Button color="primary" onClick={saveHarvest} data-testid="save-harvest">
               Save harvest
-            </button>
-            <button style={secondaryButton} onClick={() => setDialog(null)}>
+            </Button>
+            <Button color="secondary" onClick={() => setDialog(null)}>
               Cancel
-            </button>
+            </Button>
           </div>
         </Dialog>
       )}
 
       {dialog === 'abandon' && (
         <Dialog>
-          <h3 style={{ marginTop: 0 }}>Abandon this planting?</h3>
-          <div style={{ color: '#667' }}>{title}</div>
-          <label style={label}>Date</label>
+          <h3 className={styles.dialogTitle}>Abandon this planting?</h3>
+          <div className={styles.subtitle} style={{ marginBottom: 0 }}>
+            {title}
+          </div>
+          <label className={styles.label}>Date</label>
           <input
-            style={input}
+            className={styles.input}
             type="date"
             value={abandonDate}
             onChange={(event) => setAbandonDate(event.target.value)}
           />
-          <label style={label}>Reason (optional)</label>
+          <label className={styles.label}>Reason (optional)</label>
           {ABANDON_REASONS.map((value) => (
-            <label key={value} style={{ display: 'block' }}>
+            <label key={value} className={styles.checkRow}>
               <input
                 type="radio"
                 name="reason"
                 checked={reason === value}
                 onChange={() => setReason(value)}
                 data-testid={`reason-${value}`}
-              />{' '}
-              {value.charAt(0) + value.slice(1).toLowerCase()}
+              />
+              <span>{value.charAt(0) + value.slice(1).toLowerCase()}</span>
             </label>
           ))}
           <Undecided>reason stored as sent; open tasks abandoned with reason OTHER</Undecided>
-          {error && <p style={{ color: '#b3261e' }}>{error}</p>}
-          <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-            <button
-              style={{ ...primaryButton, margin: 0, background: '#f4b0aa' }}
-              onClick={saveAbandon}
-              data-testid="confirm-abandon"
-            >
+          <Undecided>Figma S3.5 not compared; dialog styled like the harvest dialog</Undecided>
+          {error && <p className={styles.error}>{error}</p>}
+          <div className={styles.dialogButtons}>
+            <Button color="error" onClick={saveAbandon} data-testid="confirm-abandon">
               Abandon
-            </button>
-            <button style={secondaryButton} onClick={() => setDialog(null)}>
+            </Button>
+            <Button color="secondary" onClick={() => setDialog(null)}>
               Cancel
-            </button>
+            </Button>
           </div>
         </Dialog>
       )}

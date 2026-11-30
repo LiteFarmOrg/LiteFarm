@@ -269,7 +269,15 @@ const countStatuses = (statuses: PlantingStatus[]) => ({
 });
 
 export type FarmCropWithCounts = FarmCrop & {
+  photo_url: string | null;
   counts: { active: number; planned: number; past: number };
+};
+
+type FarmCropPhotoRow = { photo_override?: string | null; crop: { crop_photo_url?: string | null } };
+
+const photoUrlOf = (farmCrop: FarmCropRow) => {
+  const row = farmCrop as unknown as FarmCropPhotoRow;
+  return row.photo_override ?? row.crop.crop_photo_url ?? null;
 };
 
 export const getFarmCrops = async (
@@ -285,6 +293,7 @@ export const getFarmCrops = async (
       farmCrop,
       varieties.filter((variety) => variety.crop_id === farmCrop.crop_id),
     ),
+    photo_url: photoUrlOf(farmCrop),
     counts: countStatuses(
       plans
         .filter((plan) => plan.crop_variety.crop_id === farmCrop.crop_id)

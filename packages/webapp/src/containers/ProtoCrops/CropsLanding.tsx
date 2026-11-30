@@ -12,31 +12,16 @@
  *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
  *  GNU General Public License for more details, see <https://www.gnu.org/licenses/>.
  */
-
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import Button from '../../components/Form/Button';
 import { useGetFarmCropsQuery } from '../../store/api/cropPlanProtoApi';
-import { BASE, Undecided, card, cropName, input, page, primaryButton } from './common';
-
-const Badge = ({ count, colour }: { count: number; colour: string }) => (
-  <span
-    style={{
-      background: colour,
-      color: 'white',
-      borderRadius: 10,
-      padding: '1px 7px',
-      fontSize: 12,
-      fontWeight: 700,
-      marginLeft: 4,
-    }}
-  >
-    {count}
-  </span>
-);
+import { BASE, CropPhoto, Undecided, cropName, photoOf, styles, useCatalogue } from './common';
 
 export default function CropsLanding() {
   const navigate = useNavigate();
   const { data: farmCrops = [], isLoading } = useGetFarmCropsQuery();
+  const catalogue = useCatalogue();
   const [search, setSearch] = useState('');
 
   const totals = farmCrops.reduce(
@@ -55,53 +40,67 @@ export default function CropsLanding() {
   );
 
   return (
-    <div style={page}>
-      <h2>Crops on your farm</h2>
+    <div className={styles.page}>
+      <h2 className={styles.title} style={{ marginBottom: 16 }}>
+        Crops on your farm
+      </h2>
       <input
-        style={input}
+        className={styles.input}
         placeholder="Search crops"
         value={search}
         onChange={(event) => setSearch(event.target.value)}
       />
-      <button style={primaryButton} onClick={() => navigate(`${BASE}/add`)}>
+      <Button color="primary" fullLength className={styles.primary} onClick={() => navigate(`${BASE}/add`)}>
         + Add a crop
-      </button>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-        <div style={card}>
-          <Badge count={totals.active} colour="#2f7a4f" /> Active
+      </Button>
+      <div className={styles.grid} style={{ marginTop: 12 }}>
+        <div className={styles.tile}>
+          <span className={styles.countActive}>{totals.active}</span> Active
         </div>
-        <div style={card}>
-          <Badge count={totals.planned} colour="#a35f00" /> Planned
+        <div className={styles.tile}>
+          <span className={styles.countPlanned}>{totals.planned}</span> Planned
         </div>
-        <div style={card}>
-          <Badge count={totals.past} colour="#7a7f8a" /> Past
+        <div className={styles.tile}>
+          <span className={styles.countPast}>{totals.past}</span> Past
         </div>
-        <div style={card}>
-          <Badge count={totals.withoutPlan} colour="#b3261e" /> Crops without a plan
-          <br />
-          <Undecided>counted on the client: 0 Active and 0 Planned (Past only counts too)</Undecided>
+        <div className={styles.tile}>
+          <span className={styles.countNoPlan}>{totals.withoutPlan}</span> Crops without a plan
         </div>
       </div>
-      <h4>Your crops</h4>
-      {isLoading && <p>Loading…</p>}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+      <Undecided>
+        &quot;Crops without a plan&quot; is counted on the client: 0 Active and 0 Planned (Past only counts too)
+      </Undecided>
+      <h4 className={styles.subheading} style={{ marginTop: 20 }}>
+        Your crops
+      </h4>
+      {isLoading && <p className={styles.caption}>Loading…</p>}
+      <div className={styles.grid}>
         {shown.map((farmCrop) => (
           <Link
             key={farmCrop.id}
             to={`${BASE}/${farmCrop.id}`}
             data-testid={`crop-card-${farmCrop.id}`}
-            style={{ ...card, textDecoration: 'none', color: 'inherit', display: 'block' }}
+            className={styles.cropCard}
           >
-            <div style={{ textAlign: 'right', minHeight: 20 }}>
-              {farmCrop.counts.active > 0 && <Badge count={farmCrop.counts.active} colour="#2f7a4f" />}
-              {farmCrop.counts.planned > 0 && <Badge count={farmCrop.counts.planned} colour="#a35f00" />}
-              {farmCrop.counts.past > 0 && <Badge count={farmCrop.counts.past} colour="#7a7f8a" />}
+            <div className={styles.cropPhoto}>
+              <CropPhoto src={photoOf(farmCrop, catalogue)} />
+              <div className={styles.cropCounts}>
+                {farmCrop.counts.active > 0 && (
+                  <span className={styles.countActive}>{farmCrop.counts.active}</span>
+                )}
+                {farmCrop.counts.planned > 0 && (
+                  <span className={styles.countPlanned}>{farmCrop.counts.planned}</span>
+                )}
+                {farmCrop.counts.past > 0 && <span className={styles.countPast}>{farmCrop.counts.past}</span>}
+              </div>
             </div>
-            <strong>{cropName(farmCrop)}</strong>
-            <div style={{ color: '#667', fontSize: 12 }}>
-              {farmCrop.varieties.length
-                ? farmCrop.varieties.map((variety) => variety.name).join(', ')
-                : 'No varieties'}
+            <div className={styles.cropText}>
+              <div className={styles.cardTitle}>{cropName(farmCrop)}</div>
+              <div className={styles.caption}>
+                {farmCrop.varieties.length
+                  ? farmCrop.varieties.map((variety) => variety.name).join(', ')
+                  : 'No varieties'}
+              </div>
             </div>
           </Link>
         ))}

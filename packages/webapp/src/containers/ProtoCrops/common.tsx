@@ -13,105 +13,79 @@
  *  GNU General Public License for more details, see <https://www.gnu.org/licenses/>.
  */
 
-import { CSSProperties, ReactNode, useMemo } from 'react';
+import { ReactNode, useEffect, useMemo } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
+import clsx from 'clsx';
+import { getCrops } from '../saga';
+import { cropsSelector } from '../cropSlice';
+import styles from './proto.module.scss';
 import i18n from '../../locales/i18n';
 import { useGetLocationsQuery } from '../../store/api/locationApi';
 import type { ProtoFarmCrop, PlantingStatus } from '../../store/api/cropPlanProtoApi';
 
 export const BASE = '/proto/crops';
 
-export const page: CSSProperties = {
-  maxWidth: 480,
-  margin: '0 auto',
-  padding: 24,
-  fontFamily: 'sans-serif',
-  fontSize: 14,
-  color: '#222',
-};
-
-export const card: CSSProperties = {
-  background: '#f0f1f3',
-  borderRadius: 8,
-  padding: 12,
-  marginBottom: 8,
-};
-
-export const primaryButton: CSSProperties = {
-  width: '100%',
-  padding: 12,
-  background: '#ffd05b',
-  border: 'none',
-  borderRadius: 8,
-  fontWeight: 600,
-  fontSize: 15,
-  cursor: 'pointer',
-  margin: '8px 0',
-};
-
-export const secondaryButton: CSSProperties = {
-  padding: '8px 12px',
-  background: '#f0f1f3',
-  border: '1px solid #ccc',
-  borderRadius: 8,
-  cursor: 'pointer',
-};
-
-export const label: CSSProperties = { display: 'block', marginTop: 14, marginBottom: 4, color: '#555' };
-
-export const input: CSSProperties = {
-  width: '100%',
-  padding: 8,
-  borderRadius: 6,
-  border: '1px solid #ccc',
-  boxSizing: 'border-box',
-};
+export { styles };
 
 export const Undecided = ({ children }: { children: ReactNode }) => (
-  <span
-    data-undecided
-    style={{
-      display: 'inline-block',
-      background: '#fff3a0',
-      border: '1px solid #e0c200',
-      color: '#5a4a00',
-      borderRadius: 4,
-      padding: '1px 6px',
-      fontSize: 11,
-      margin: '2px 0',
-    }}
-  >
+  <span data-undecided className={styles.undecided}>
     Undecided: {children}
   </span>
 );
 
 export const Back = ({ to, children }: { to: string; children: ReactNode }) => (
-  <Link to={to} style={{ color: '#667', textDecoration: 'none' }}>
+  <Link to={to} className={styles.back}>
     ‹ {children}
   </Link>
 );
 
-const STATUS_COLOURS: Record<PlantingStatus, string> = {
-  PLANNED: '#a35f00',
-  ACTIVE: '#2f7a4f',
-  HARVESTED: '#7a7f8a',
-  ABANDONED: '#b3261e',
-};
-
-export const StatusTag = ({ status }: { status: PlantingStatus }) => (
-  <span
-    style={{
-      background: STATUS_COLOURS[status],
-      color: 'white',
-      fontSize: 11,
-      fontWeight: 700,
-      padding: '2px 6px',
-      borderRadius: 3,
-    }}
-  >
+export const StatusTag = ({ status }: { status: PlantingStatus | 'COMPLETED' }) => (
+  <span className={clsx(styles.status, styles[status])}>
     {status.charAt(0) + status.slice(1).toLowerCase()}
   </span>
 );
+
+export const DEFAULT_CROP_PHOTO = '/crop-images/default.jpg';
+
+export const CropPhoto = ({ src, className }: { src?: string | null; className?: string }) => (
+  <img
+    src={src || DEFAULT_CROP_PHOTO}
+    alt=""
+    className={className}
+    onError={(event) => {
+      const image = event.currentTarget;
+      image.onerror = null;
+      image.src = DEFAULT_CROP_PHOTO;
+    }}
+  />
+);
+
+export interface CatalogueCrop {
+  crop_id: number;
+  crop_translation_key: string;
+  crop_group: string | null;
+  crop_photo_url: string | null;
+  lifecycle: 'ANNUAL' | 'PERENNIAL' | null;
+  harvest_days: number | null;
+  can_be_cover_crop: boolean | null;
+  farm_id: string | null;
+  deleted: boolean;
+}
+
+export const useCatalogue = () => {
+  const dispatch = useDispatch();
+  useEffect(() => {
+    dispatch(getCrops());
+  }, []);
+  return useSelector(cropsSelector) as CatalogueCrop[];
+};
+
+export const photoOf = (farmCrop: ProtoFarmCrop, catalogue: CatalogueCrop[]) =>
+  farmCrop.photo_url ?? catalogue.find((crop) => crop.crop_id === farmCrop.crop_id)?.crop_photo_url;
+
+export const lifecycleText = (lifecycle: string | null) =>
+  lifecycle ? lifecycle.charAt(0) + lifecycle.slice(1).toLowerCase() : 'No lifecycle';
 
 export const cropName = (farmCrop?: Pick<ProtoFarmCrop, 'name_override' | 'crop_translation_key'>) =>
   farmCrop

@@ -36,6 +36,7 @@ export interface ProtoFarmCrop {
   transplant_days: number | null;
   archived: boolean;
   varieties: ProtoVariety[];
+  photo_url?: string | null;
   counts: { active: number; planned: number; past: number };
 }
 

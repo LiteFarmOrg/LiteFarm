@@ -21,20 +21,17 @@ import {
   useAddVarietyMutation,
   useGetFarmCropsQuery,
 } from '../../store/api/cropPlanProtoApi';
+import Button from '../../components/Form/Button';
 import {
   BASE,
   Back,
   Undecided,
   addDays,
-  card,
   cropName,
   errorText,
   formatDate,
-  input,
-  label,
-  page,
-  primaryButton,
-  secondaryButton,
+  lifecycleText,
+  styles,
   today,
   useCroplandLocations,
   varietyName,
@@ -75,7 +72,7 @@ export default function PlanEssentials() {
   const [error, setError] = useState('');
 
   if (!farmCrop) {
-    return <div style={page}>Loading…</div>;
+    return <div className={styles.page}>Loading…</div>;
   }
 
   const toggle = (id: VarietyId) =>
@@ -157,12 +154,7 @@ export default function PlanEssentials() {
     navigate(`${BASE}/${farm_crop_id}`);
   };
 
-  const choiceStyle = (on: boolean) => ({
-    ...secondaryButton,
-    marginRight: 6,
-    background: on ? '#d7eee0' : '#f0f1f3',
-    fontWeight: on ? 700 : 400,
-  });
+  const choiceStyle = (on: boolean) => (on ? styles.choiceOn : styles.choice);
 
   const taskWords = [
     startingFrom === 'SEEDLING' ? 'Planting' : 'Seeding',
@@ -170,61 +162,71 @@ export default function PlanEssentials() {
     cover ? 'Termination' : 'Harvest',
   ];
 
+  const changingId = plantingIds.find((id) => keyOf(id) === changing);
+
   return (
-    <div style={page}>
+    <div className={styles.page}>
       <Back to={`${BASE}/${farm_crop_id}/start`}>Plan or Log</Back>
-      <h2>Plan essentials</h2>
+      <h2 className={styles.title} style={{ marginBottom: 8 }}>
+        Plan essentials
+      </h2>
 
-      <label style={label}>Crop</label>
-      <div style={{ ...card, fontWeight: 700 }}>{cropName(farmCrop)}</div>
-      <div style={{ color: '#2f7a4f', fontSize: 12 }}>
-        {farmCrop.lifecycle ? farmCrop.lifecycle.toLowerCase() : 'no lifecycle'} · set on the crop
+      <label className={styles.label}>Crop</label>
+      <div className={styles.input} style={{ display: 'inline-flex', alignItems: 'center', width: 'auto', minWidth: '50%', fontWeight: 600, borderRadius: 20 }}>
+        {cropName(farmCrop)}
       </div>
+      <p className={styles.tealHint}>{lifecycleText(farmCrop.lifecycle)} · set on the crop</p>
 
-      <label style={label}>
-        Variety <span style={{ float: 'right', fontSize: 12 }}>Optional</span>
+      <label className={styles.label}>
+        <span>Variety</span>
+        <span>Optional</span>
       </label>
-      <div style={card} data-testid="variety-list">
+      <div className={styles.card} data-testid="variety-list">
         {farmCrop.varieties.map((variety) => (
-          <label key={variety.id} style={{ display: 'block' }}>
+          <label key={variety.id} className={styles.checkRow}>
             <input
               type="checkbox"
               checked={selected.includes(variety.id)}
               onChange={() => toggle(variety.id)}
-            />{' '}
-            {variety.name}
-            {variety.days_to_harvest != null && (
-              <span style={{ color: '#667' }}> · {variety.days_to_harvest} days</span>
-            )}
+            />
+            <span>
+              {variety.name}
+              {variety.days_to_harvest != null && (
+                <span className={styles.caption}> · {variety.days_to_harvest} days</span>
+              )}
+            </span>
           </label>
         ))}
-        <label style={{ display: 'block' }}>
-          <input type="checkbox" checked={selected.includes(null)} onChange={() => toggle(null)} />{' '}
-          No variety
+        <label className={styles.checkRow}>
+          <input type="checkbox" checked={selected.includes(null)} onChange={() => toggle(null)} />
+          <span>No variety</span>
         </label>
         {newVariety ? (
-          <div style={{ marginTop: 8 }}>
+          <div className={styles.inlineFields}>
             <input
-              style={{ ...input, width: '55%' }}
+              className={styles.input}
+              style={{ background: 'var(--White)', flex: 3 }}
               placeholder="Variety name"
               value={newVariety.name}
               onChange={(event) => setNewVariety({ ...newVariety, name: event.target.value })}
-            />{' '}
+            />
             <input
-              style={{ ...input, width: '25%' }}
+              className={styles.input}
+              style={{ background: 'var(--White)', flex: 1.4 }}
               placeholder="days"
               type="number"
               value={newVariety.days}
               onChange={(event) => setNewVariety({ ...newVariety, days: event.target.value })}
-            />{' '}
-            <button style={secondaryButton} onClick={saveVariety}>
+            />
+            <Button color="secondary-2" sm onClick={saveVariety}>
               Add
-            </button>
+            </Button>
           </div>
         ) : (
           <a
             href="#"
-            style={{ color: '#2f7a4f', display: 'block', marginTop: 6 }}
+            className={styles.smallLink}
+            style={{ display: 'block', marginTop: 6, fontWeight: 600 }}
             onClick={(event) => {
               event.preventDefault();
               setNewVariety({ name: '', days: '' });
@@ -239,51 +241,54 @@ export default function PlanEssentials() {
         <Undecided>+ New variety saves the variety at once (POST), even if this form is cancelled</Undecided>
       )}
 
-      <label style={label}>Starting from</label>
-      {STARTING_FROM.map((option) => (
-        <button
-          key={option.value}
-          style={choiceStyle(startingFrom === option.value)}
-          onClick={() => setStartingFrom(option.value)}
-        >
-          {option.text}
-        </button>
-      ))}
-      {startingFrom === 'SEEDLING' && (
-        <div>
-          <Undecided>Seedling: Figma draws no fields; one Planting task, straight into the final location</Undecided>
-        </div>
-      )}
+      <label className={styles.label}>{transplant ? 'Final location' : 'Location'}</label>
+      <select
+        className={styles.input}
+        value={finalId}
+        onChange={(event) => setFinalId(event.target.value)}
+        data-testid="final-location"
+      >
+        <option value="">Pick a field</option>
+        {cropland.map((location) => (
+          <option key={location.location_id} value={location.location_id}>
+            {location.name}
+          </option>
+        ))}
+      </select>
 
-      {farmCrop.can_be_cover_crop && (
-        <>
-          <label style={label}>Is this planting a cover crop?</label>
-          <button style={choiceStyle(cover)} onClick={() => setCover(true)}>
-            Yes
-          </button>
-          <button style={choiceStyle(!cover)} onClick={() => setCover(false)}>
-            No
-          </button>
-          <div>
-            <Undecided>where the cover crop question sits; Figma S2.8 not read for this prototype</Undecided>
-          </div>
-        </>
-      )}
-
-      <label style={label}>{startingFrom === 'SEEDLING' ? 'Planting date' : 'Sowing date'}</label>
+      <label className={styles.label}>{startingFrom === 'SEEDLING' ? 'Planting date' : 'Sowing date'}</label>
       <input
-        style={input}
+        className={styles.input}
         type="date"
         value={sowingDate}
         onChange={(event) => setSowingDate(event.target.value)}
         data-testid="sowing-date"
       />
 
+      <label className={styles.label}>Starting from</label>
+      <div className={styles.choices}>
+        {STARTING_FROM.map((option) => (
+          <button
+            key={option.value}
+            className={choiceStyle(startingFrom === option.value)}
+            onClick={() => setStartingFrom(option.value)}
+          >
+            {option.text}
+          </button>
+        ))}
+      </div>
+      {startingFrom === 'SEEDLING' && (
+        <Undecided>Seedling: Figma draws no fields; one Planting task, straight into the final location</Undecided>
+      )}
+
       {transplant && (
         <>
-          <label style={label}>Seedling location (nursery)</label>
+          <label className={styles.label}>
+            <span>Seedling location (nursery)</span>
+            <span>Optional</span>
+          </label>
           <select
-            style={input}
+            className={styles.input}
             value={nurseryId}
             onChange={(event) => setNurseryId(event.target.value)}
             data-testid="nursery"
@@ -299,9 +304,9 @@ export default function PlanEssentials() {
           {nurseryId && plantingIds.length > 1 && (
             <Undecided>nursery share split evenly too ({Math.floor((100 / plantingIds.length) * 100) / 100}% each); Figma shows none</Undecided>
           )}
-          <label style={label}>Transplant date</label>
+          <label className={styles.label}>Transplant date</label>
           <input
-            style={input}
+            className={styles.input}
             type="date"
             value={transplantDate}
             onChange={(event) => setTransplantDate(event.target.value)}
@@ -310,26 +315,26 @@ export default function PlanEssentials() {
         </>
       )}
 
-      <label style={label}>{transplant ? 'Final location' : 'Location'}</label>
-      <select
-        style={input}
-        value={finalId}
-        onChange={(event) => setFinalId(event.target.value)}
-        data-testid="final-location"
-      >
-        <option value="">Pick a field</option>
-        {cropland.map((location) => (
-          <option key={location.location_id} value={location.location_id}>
-            {location.name}
-          </option>
-        ))}
-      </select>
+      {farmCrop.can_be_cover_crop && (
+        <>
+          <label className={styles.label}>Is this planting a cover crop?</label>
+          <div className={styles.choices}>
+            <button className={choiceStyle(cover)} onClick={() => setCover(true)}>
+              Yes
+            </button>
+            <button className={choiceStyle(!cover)} onClick={() => setCover(false)}>
+              No
+            </button>
+          </div>
+          <Undecided>where the cover crop question sits; Figma S2.8 not read for this prototype</Undecided>
+        </>
+      )}
 
       {cover ? (
         <>
-          <label style={label}>Termination date</label>
+          <label className={styles.label}>Termination date</label>
           <input
-            style={input}
+            className={styles.input}
             type="date"
             value={terminationDate}
             onChange={(event) => setTerminationDate(event.target.value)}
@@ -338,9 +343,9 @@ export default function PlanEssentials() {
       ) : (
         missingDays && (
           <>
-            <label style={label}>Harvest date</label>
+            <label className={styles.label}>Harvest date</label>
             <input
-              style={input}
+              className={styles.input}
               type="date"
               value={harvestDate}
               onChange={(event) => setHarvestDate(event.target.value)}
@@ -352,9 +357,11 @@ export default function PlanEssentials() {
 
       {finalId && (
         <>
-          <label style={label}>
-            Share of {nameOf(finalId)}
-            <span style={{ float: 'right', color: '#2f7a4f', fontSize: 12 }}>Even split · edit</span>
+          <label className={styles.label}>
+            <span>Share of {nameOf(finalId)}</span>
+            <span className={styles.tealHint} style={{ margin: 0, fontSize: 11 }}>
+              Even split · edit
+            </span>
           </label>
           {plantingIds.map((id) => {
             const { days, from } = daysFor(id);
@@ -362,101 +369,128 @@ export default function PlanEssentials() {
               ? terminationDate
               : harvestDate || (days != null && sowingDate ? addDays(sowingDate, days) : '');
             return (
-              <div key={keyOf(id)} style={{ ...card, background: 'white', border: '1px solid #ddd' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <strong>{varietyName(farmCrop, id)}</strong>
-                  <span>
-                    <input
-                      style={{ ...input, width: 70, textAlign: 'right' }}
-                      placeholder={String(shareOf(id))}
-                      value={shares[keyOf(id)] ?? ''}
-                      onChange={(event) => setShares({ ...shares, [keyOf(id)]: event.target.value })}
-                      data-testid={`share-${keyOf(id)}`}
-                    />{' '}
-                    %
-                  </span>
-                </div>
-                <div style={{ fontSize: 12, color: '#667' }}>
-                  {nameOf(locationOf(id))} ·{' '}
-                  <a
-                    href="#"
-                    style={{ color: '#2f7a4f' }}
-                    onClick={(event) => {
-                      event.preventDefault();
-                      setChanging(changing === keyOf(id) ? null : keyOf(id));
-                    }}
-                  >
-                    change
-                  </a>
-                </div>
-                {changing === keyOf(id) && (
-                  <div style={{ marginTop: 6 }} data-testid="move-options">
-                    <div>Where does {varietyName(farmCrop, id)} go?</div>
-                    {cropland.map((location) => (
-                      <label key={location.location_id} style={{ display: 'block' }}>
-                        <input
-                          type="radio"
-                          checked={locationOf(id) === location.location_id}
-                          onChange={() => {
-                            setOverrides({
-                              ...overrides,
-                              [keyOf(id)]: location.location_id === finalId ? '' : location.location_id,
-                            });
-                            setChanging(null);
-                          }}
-                        />{' '}
-                        {location.name}
-                      </label>
-                    ))}
-                    <div style={{ fontSize: 12, color: '#667' }}>
-                      Only {varietyName(farmCrop, id)} moves. Dates and the nursery stay shared.
-                    </div>
-                    <Undecided>F2.10 lists what else is in each location; not built (no free-space query)</Undecided>
+              <div key={keyOf(id)} className={styles.shareRow}>
+                <div>
+                  <div style={{ fontSize: 16, lineHeight: '24px' }}>{varietyName(farmCrop, id)}</div>
+                  <div className={styles.caption}>
+                    {nameOf(locationOf(id))} ·{' '}
+                    <a
+                      href="#"
+                      className={styles.smallLink}
+                      style={{ fontSize: 11 }}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        setChanging(changing === keyOf(id) ? null : keyOf(id));
+                      }}
+                    >
+                      change
+                    </a>
                   </div>
-                )}
-                <div style={{ fontSize: 12, color: '#667' }}>
-                  {formatDate(sowingDate)} → {cover ? 'terminate' : 'harvest'} around {formatDate(end)}
-                  {!cover && !harvestDate && days != null && ` (${days} days from ${from}, counted from sowing)`}
+                  <div className={styles.caption}>
+                    {formatDate(sowingDate)} → {cover ? 'terminate' : 'harvest'} around {formatDate(end)}
+                    {!cover && !harvestDate && days != null && ` (${days} days from ${from}, counted from sowing)`}
+                  </div>
                 </div>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 'none' }}>
+                  <input
+                    className={styles.shareInput}
+                    placeholder={String(shareOf(id))}
+                    value={shares[keyOf(id)] ?? ''}
+                    onChange={(event) => setShares({ ...shares, [keyOf(id)]: event.target.value })}
+                    data-testid={`share-${keyOf(id)}`}
+                  />
+                  %
+                </span>
               </div>
             );
           })}
           {plantingIds.length > 1 && (
             <Undecided>even split: {shareOf(plantingIds[0])}% each (floor to 2 decimals); Figma shows 34/33/33</Undecided>
           )}
-          <div>
-            <Undecided>
-              default is an even split of this form&apos;s plantings; &quot;What&apos;s free&quot; (other plantings in
-              the location) not built
-            </Undecided>
-          </div>
+          <Undecided>
+            default is an even split of this form&apos;s plantings; &quot;What&apos;s free&quot; (other plantings in the
+            location) not built
+          </Undecided>
           {!cover && !harvestDate && (
-            <div>
-              <Undecided>days to harvest counted from sowing; F2.3 says from transplant</Undecided>
-            </div>
+            <Undecided>days to harvest counted from sowing; F2.3 says from transplant</Undecided>
           )}
+          <Undecided>Figma&apos;s timeline preview bar is not built</Undecided>
         </>
       )}
 
-      {error && <p style={{ color: '#b3261e' }}>{error}</p>}
-      <button
-        style={primaryButton}
-        disabled={isLoading || !finalId || !sowingDate}
-        onClick={create}
-        data-testid="create-plantings"
-      >
-        {plantingIds.length > 1 ? `Create ${plantingIds.length} plantings` : 'Create planting'}
-      </button>
-      <p style={{ textAlign: 'center', color: '#2f7a4f', fontSize: 12 }}>
-        Creates {taskWords.slice(0, -1).join(', ')} and {taskWords[taskWords.length - 1]} tasks
-        {plantingIds.length > 1 ? ' for each planting' : ''}.
-      </p>
-      {plantingIds.length > 1 && (
-        <Undecided>
-          the {plantingIds.length} plantings are &quot;planned together&quot; (one management_plan_group); no name asked,
-          each is named after its variety
-        </Undecided>
+      {changing !== null && changingId !== undefined && (
+        <div className={styles.sheetOverlay} onClick={() => setChanging(null)}>
+          <div className={styles.sheet} data-testid="move-options" onClick={(event) => event.stopPropagation()}>
+            <div className={styles.sheetHandle} />
+            <h3 className={styles.dialogTitle}>Where does {varietyName(farmCrop, changingId)} go?</h3>
+            <p className={styles.subtitle}>
+              In the ground {formatDate(sowingDate)} onwards.
+            </p>
+            {cropland.map((location) => (
+              <label
+                key={location.location_id}
+                className={locationOf(changingId) === location.location_id ? styles.moveOptionOn : styles.moveOption}
+              >
+                <input
+                  type="radio"
+                  checked={locationOf(changingId) === location.location_id}
+                  onChange={() => {
+                    setOverrides({
+                      ...overrides,
+                      [keyOf(changingId)]: location.location_id === finalId ? '' : location.location_id,
+                    });
+                    setChanging(null);
+                  }}
+                />
+                <span>
+                  {location.name}
+                  {location.location_id === finalId && <div className={styles.caption}>Now</div>}
+                </span>
+              </label>
+            ))}
+            <p className={styles.caption} style={{ marginTop: 12 }}>
+              Only {varietyName(farmCrop, changingId)} moves. Dates and the nursery stay shared.
+            </p>
+            <Undecided>F2.10 lists what else is in each location; not built (no free-space query)</Undecided>
+            <div className={styles.sheetButtons}>
+              <a
+                href="#"
+                className={styles.link}
+                style={{ color: 'var(--Colors-Neutral-Neutral-500)' }}
+                onClick={(event) => {
+                  event.preventDefault();
+                  setChanging(null);
+                }}
+              >
+                Cancel
+              </a>
+            </div>
+          </div>
+        </div>
       )}
+
+      <div style={{ marginTop: 32 }}>
+        {error && <p className={styles.error}>{error}</p>}
+        <Button
+          color="primary"
+          fullLength
+          disabled={isLoading || !finalId || !sowingDate}
+          onClick={create}
+          data-testid="create-plantings"
+        >
+          {plantingIds.length > 1 ? `Create ${plantingIds.length} plantings` : 'Create planting'}
+        </Button>
+        <p className={styles.tealHint} style={{ textAlign: 'center', marginTop: 8 }}>
+          Creates {taskWords.slice(0, -1).join(', ')} and {taskWords[taskWords.length - 1]} tasks
+          {plantingIds.length > 1 ? ' for each planting' : ''}.
+        </p>
+        {plantingIds.length > 1 && (
+          <Undecided>
+            the {plantingIds.length} plantings are &quot;planned together&quot; (one management_plan_group); no name
+            asked, each is named after its variety
+          </Undecided>
+        )}
+      </div>
     </div>
   );
 }

@@ -20,7 +20,7 @@ import {
   ProtoVariety,
   useAddVarietyMutation,
 } from '../../store/api/cropPlanProtoApi';
-import { ForDevs, ForUx, Sheet, cropName, errorText, styles } from './common';
+import { Sheet, cropName, errorText, styles } from './common';
 
 export default function NewVarietySheet({
   farmCrop,
@@ -102,17 +102,6 @@ export default function NewVarietySheet({
             : `${crop} has no days to harvest, so a blank gives no harvest estimate.`}
         </p>
       </div>
-      {fromPlan && (
-        <>
-          <ForUx>
-            the new variety stays on the farm even if the plan form is then left without creating
-            plantings
-          </ForUx>
-          <ForDevs>
-            the variety is saved at once (POST) when the farmer taps Save in this New variety pop-up
-          </ForDevs>
-        </>
-      )}
       <div className={styles.acts}>
         <button className={clsx(styles.btn, styles.secondary, styles.md)} onClick={onClose}>
           Cancel

@@ -119,10 +119,6 @@ export default function CropPage() {
           Restore {crop}
         </button>
         {deleteError && <p className={styles.errmsg}>{deleteError}</p>}
-        <ForDevs>
-          Should farm_crop get an archive date column? The page shows the farm crop&apos;s last
-          update instead
-        </ForDevs>
         <ForUx>
           When a crop with Planned or Active plantings is archived, do those plantings keep running?
         </ForUx>

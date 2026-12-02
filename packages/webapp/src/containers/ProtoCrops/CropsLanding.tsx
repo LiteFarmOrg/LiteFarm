@@ -20,9 +20,6 @@ import {
   BASE,
   ChipStatus,
   CropThumb,
-  FigmaVsUx,
-  FigmaLink,
-  UxLink,
   PlusCircle,
   StatusTag,
   ForUx,
@@ -117,16 +114,6 @@ export default function CropsLanding() {
           </button>
         ))}
       </div>
-      <ForUx>
-        Should a crop whose plantings are all Past (harvested or abandoned) count under &quot;Crops
-        without a plan&quot;? Does the tile mean &quot;nothing coming up&quot; or &quot;never
-        planted&quot;?
-      </ForUx>
-      <FigmaVsUx>
-        <FigmaLink node="85809:86627" />: each crop card shows a count for each status. <UxLink />:
-        each card shows one tag: Active if the crop has an Active planting, else Planned, else No
-        plan
-      </FigmaVsUx>
       <div className={styles.section}>
         <div className={styles.sectionHead}>
           <h2>Your crops</h2>

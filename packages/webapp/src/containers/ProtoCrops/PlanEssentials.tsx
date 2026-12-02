@@ -445,20 +445,13 @@ export default function PlanEssentials() {
               </p>
             </>
           )}
-          <ForUx>
-            Does a planting that&apos;s past its harvest date and never closed still take up room in
-            its location?
-          </ForUx>
-          <ForUx>
-            Plantings from before the release have no share. Should they show as filling their
-            location (100%), as taking no room (0%), or something else?
-          </ForUx>
-          <ForDevs>
-            A never-closed planting past its harvest date keeps counting toward its location
-            forever. Old plans have no share, so each counts as whatever an empty share is read as:
-            100% fills the location, 0% makes it look free. Should the backfill write shares for old
-            plans?
-          </ForDevs>
+          {!(mainOcc.free > 0) && (
+            <ForUx>
+              When the location is already full, should the share start with a suggested number
+              instead of being empty? For example 100%, or an even split with what&apos;s already
+              there.
+            </ForUx>
+          )}
         </div>
         <FigmaVsUx>
           <FigmaLink node="85809:87651" /> has an &quot;edit&quot; link; the <UxLink /> has two
@@ -768,37 +761,6 @@ export default function PlanEssentials() {
               testId="nursery"
             />
           </div>
-          {!nurseryId && (
-            <>
-              <ForUx>
-                The seedling location is optional, but no screen lets the farmer add it later: Edit
-                details (<FigmaLink node="86732:9056">S3.11</FigmaLink>) and Mark as transplanted (
-                <FigmaLink node="87162:9104">S3.4c</FigmaLink>) don&apos;t ask for it. Should one of
-                them? If it&apos;s never filled in, the organic certification export can&apos;t say
-                where the seedlings grew.
-              </ForUx>
-              <ForDevs>
-                saved as a seedling row with no location. Adding it later fills in that row, and the
-                Seeding task moves with it. Today&apos;s task screens don&apos;t expect an empty
-                seedling location. The Transplant task&apos;s page crashes. Until the transplant is
-                done, the Seeding task shows &quot;Multiple locations&quot;, and the planting
-                can&apos;t be picked when adding a task. The crash needs a fix before beta has a
-                planting like this
-              </ForDevs>
-            </>
-          )}
-          {nurseryId && plantingIds.length > 1 && (
-            <>
-              <ForUx>
-                Do seedlings get a share of their seedling location: none, an equal split, or a
-                share the farmer enters?
-              </ForUx>
-              <ForDevs>
-                The mapping module currently reads an empty share as 100% for nursery rows as well
-                as final rows. Should nursery rows be handled differently?
-              </ForDevs>
-            </>
-          )}
           <div className={styles.field}>
             <label className={styles.lab}>Transplant date</label>
             <DateInput

@@ -200,12 +200,6 @@ export function AddCropSearch() {
           + Not in the catalogue? Create a custom crop
         </button>
       )}
-      <ForDevs>
-        The catalogue list comes from today&apos;s GET /crop/farm/:farm_id: LiteFarm&apos;s crops
-        plus this farm&apos;s custom crops. None of the planned new endpoints returns the catalogue.
-        So either this endpoint stays when the old /crop endpoints are removed (recommended), or a
-        new catalogue endpoint is added
-      </ForDevs>
     </div>
   );
 }

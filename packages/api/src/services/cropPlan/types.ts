@@ -23,6 +23,8 @@ export type Lifecycle = 'ANNUAL' | 'PERENNIAL';
 
 export type SowingDatePrecision = 'DAY' | 'MONTH';
 
+export type Treated = 'YES' | 'NO' | 'NOT_SURE';
+
 export interface Pin {
   lat: number;
   lng: number;
@@ -46,12 +48,15 @@ export interface FarmCrop {
   crop_id: number;
   crop_translation_key: string;
   name_override: string | null;
+  crop_photo_url: string;
+  photo_override: string | null;
   lifecycle: Lifecycle | null;
   can_be_cover_crop: boolean;
   days_to_harvest: number | null;
   needs_transplant: boolean | null;
   transplant_days: number | null;
   archived: boolean;
+  archived_at: string | null;
   varieties: Variety[];
 }
 
@@ -67,7 +72,11 @@ export interface Planting {
   approximate_age: string | null;
   harvest_date: string | null;
   termination_date: string | null;
+  seed_supplier: string | null;
+  organic: boolean | null;
+  treated: Treated | null;
+  genetically_engineered: boolean | null;
+  searched: boolean | null;
   nursery: PlantingLocation | null;
   final: PlantingLocation;
-  planted_together_with: number[];
 }

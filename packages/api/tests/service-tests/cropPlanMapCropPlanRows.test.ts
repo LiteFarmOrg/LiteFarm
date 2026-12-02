@@ -21,6 +21,7 @@ import {
   formatFarmCrop,
   mapManagementPlansToPlantings,
 } from '../../src/services/cropPlan/mapCropPlanRows.js';
+import { PlantingManagementPlanRow } from '../../src/services/cropPlan/locations.js';
 
 const TODAY = '2026-11-24';
 
@@ -52,19 +53,33 @@ const farmCrop: FarmCropRow = {
   needs_transplant: false,
   transplant_days: null,
   name_override: null,
-  archived: false,
-  crop: { crop_translation_key: 'LETTUCE' },
+  photo_override: null,
+  archived_at: null,
+  crop: { crop_translation_key: 'LETTUCE', crop_photo_url: 'https://example.com/lettuce.webp' },
+};
+
+const gardenRow: PlantingManagementPlanRow = {
+  is_final_planting_management_plan: true,
+  location_id: 'garden-1',
+  pin_coordinate: null,
+  share_percent: 100,
+  share_set_by_user: false,
+  transplant_task: null,
 };
 
 const managementPlan = (overrides: Partial<ManagementPlanRow> = {}): ManagementPlanRow => ({
   management_plan_id: 812,
-  management_plan_group_id: null,
   name: 'Lettuce spring 1',
   start_date: null,
   complete_date: null,
   abandon_date: null,
   sowing_date_precision: 'DAY',
   approximate_age: null,
+  seed_supplier: null,
+  organic: null,
+  treated: null,
+  genetically_engineered: null,
+  searched: null,
   crop_variety: hiddenVariety,
   crop_management_plan: {
     already_in_ground: false,
@@ -73,17 +88,8 @@ const managementPlan = (overrides: Partial<ManagementPlanRow> = {}): ManagementP
     plant_date: null,
     harvest_date: new Date('2027-06-20'),
     termination_date: null,
+    planting_management_plans: [gardenRow],
   },
-  planting_management_plans: [
-    {
-      is_final_planting_management_plan: true,
-      location_id: 'garden-1',
-      pin_coordinate: null,
-      share_percent: 100,
-      share_set_by_user: false,
-      transplant_task: null,
-    },
-  ],
   ...overrides,
 });
 
@@ -116,6 +122,30 @@ describe('formatFarmCrop', () => {
     const result = formatFarmCrop({ ...farmCrop, name_override: 'Wild lettuce' }, []);
     expect(result.crop_translation_key).toBe('LETTUCE');
     expect(result.name_override).toBe('Wild lettuce');
+  });
+
+  test('is not archived when archived_at is empty', () => {
+    const result = formatFarmCrop(farmCrop, []);
+    expect(result.archived).toBe(false);
+    expect(result.archived_at).toBeNull();
+  });
+
+  test('is archived when archived_at is set, and sends it as an ISO timestamp', () => {
+    const result = formatFarmCrop(
+      { ...farmCrop, archived_at: new Date('2026-10-20T17:30:00.000Z') },
+      [],
+    );
+    expect(result.archived).toBe(true);
+    expect(result.archived_at).toBe('2026-10-20T17:30:00.000Z');
+  });
+
+  test('passes the crop photo and the photo override', () => {
+    const result = formatFarmCrop(
+      { ...farmCrop, photo_override: 'https://example.com/my-lettuce.webp' },
+      [],
+    );
+    expect(result.crop_photo_url).toBe('https://example.com/lettuce.webp');
+    expect(result.photo_override).toBe('https://example.com/my-lettuce.webp');
   });
 });
 
@@ -160,9 +190,13 @@ describe('mapManagementPlansToPlantings', () => {
       approximate_age: null,
       harvest_date: '2027-06-20',
       termination_date: null,
+      seed_supplier: null,
+      organic: null,
+      treated: null,
+      genetically_engineered: null,
+      searched: null,
       nursery: null,
       final: { location_id: 'garden-1', share_percent: 100, share_set_by_user: false, pin: null },
-      planted_together_with: [],
     });
   });
 
@@ -175,6 +209,7 @@ describe('mapManagementPlansToPlantings', () => {
         plant_date: new Date('2027-05-10'),
         harvest_date: null,
         termination_date: new Date('2027-09-15'),
+        planting_management_plans: [gardenRow],
       },
     });
     const [planting] = mapManagementPlansToPlantings([plan], [farmCrop], TODAY);
@@ -184,16 +219,53 @@ describe('mapManagementPlansToPlantings', () => {
     expect(planting.cover_crop).toBe(true);
   });
 
-  test('lists the other plans in the same group as planted together', () => {
-    const plantings = mapManagementPlansToPlantings(
+  test('passes the seed supplier and certification answers from the plan', () => {
+    const [planting] = mapManagementPlansToPlantings(
       [
-        managementPlan({ management_plan_id: 812, management_plan_group_id: 'group' }),
-        managementPlan({ management_plan_id: 813, management_plan_group_id: 'group' }),
-        managementPlan({ management_plan_id: 820 }),
+        managementPlan({
+          seed_supplier: 'West Coast Seeds',
+          organic: true,
+          treated: 'NOT_SURE',
+          genetically_engineered: false,
+          searched: true,
+        }),
       ],
       [farmCrop],
       TODAY,
     );
-    expect(plantings.map((planting) => planting.planted_together_with)).toEqual([[813], [812], []]);
+    expect(planting).toMatchObject({
+      seed_supplier: 'West Coast Seeds',
+      organic: true,
+      treated: 'NOT_SURE',
+      genetically_engineered: false,
+      searched: true,
+    });
+  });
+
+  test('reads the planting rows from under crop_management_plan', () => {
+    const plan = managementPlan();
+    const [planting] = mapManagementPlansToPlantings(
+      [
+        {
+          ...plan,
+          crop_management_plan: {
+            ...plan.crop_management_plan,
+            planting_management_plans: [
+              {
+                ...gardenRow,
+                is_final_planting_management_plan: false,
+                location_id: 'greenhouse-1',
+                share_percent: null,
+              },
+              { ...gardenRow, location_id: 'field-3' },
+            ],
+          },
+        },
+      ],
+      [farmCrop],
+      TODAY,
+    );
+    expect(planting.nursery?.location_id).toBe('greenhouse-1');
+    expect(planting.final.location_id).toBe('field-3');
   });
 });

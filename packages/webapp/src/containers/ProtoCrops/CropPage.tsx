@@ -107,8 +107,8 @@ export default function CropPage() {
           </div>
         </div>
         <div className={styles.archivedNote}>
-          Archived {formatShort(farmCrop.archived_on)}. Hidden from your crop lists and pickers.
-          Every planting and past season is kept.
+          Archived {formatShort(new Date(farmCrop.archived_at!).toLocaleDateString('en-CA'))}.
+          Hidden from your crop lists and pickers. Every planting and past season is kept.
         </div>
         <button
           className={clsx(styles.btn, styles.primary, styles.block)}

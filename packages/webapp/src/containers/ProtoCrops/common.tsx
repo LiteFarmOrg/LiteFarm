@@ -326,7 +326,9 @@ export const useCatalogue = () => {
 };
 
 export const photoOf = (farmCrop: ProtoFarmCrop, catalogue: CatalogueCrop[]) =>
-  farmCrop.photo_url ?? catalogue.find((crop) => crop.crop_id === farmCrop.crop_id)?.crop_photo_url;
+  farmCrop.photo_override ??
+  farmCrop.crop_photo_url ??
+  catalogue.find((crop) => crop.crop_id === farmCrop.crop_id)?.crop_photo_url;
 
 export const lifecycleText = (lifecycle: string | null) =>
   lifecycle ? lifecycle.charAt(0) + lifecycle.slice(1).toLowerCase() : 'No lifecycle';

@@ -35,9 +35,10 @@ export interface ProtoFarmCrop {
   needs_transplant: boolean | null;
   transplant_days: number | null;
   archived: boolean;
-  archived_on: string | null;
+  archived_at: string | null;
+  crop_photo_url: string;
+  photo_override: string | null;
   varieties: ProtoVariety[];
-  photo_url?: string | null;
   counts: { active: number; planned: number; past: number };
 }
 

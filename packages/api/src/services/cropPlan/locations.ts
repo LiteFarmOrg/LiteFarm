@@ -37,9 +37,22 @@ export interface NurseryAndFinal {
   final: PlantingLocation;
 }
 
-const mapPlantingManagementPlanToLocation = (row: PlantingManagementPlanRow): PlantingLocation => ({
+enum LocationRole {
+  NURSERY = 'NURSERY',
+  FINAL = 'FINAL',
+}
+
+const EMPTY_SHARE_PERCENT: Record<LocationRole, number> = {
+  [LocationRole.NURSERY]: 0,
+  [LocationRole.FINAL]: 100,
+};
+
+const mapPlantingManagementPlanToLocation = (
+  row: PlantingManagementPlanRow,
+  role: LocationRole,
+): PlantingLocation => ({
   location_id: row.location_id,
-  share_percent: row.share_percent ?? 100,
+  share_percent: row.share_percent ?? EMPTY_SHARE_PERCENT[role],
   share_set_by_user: row.share_percent === null ? false : row.share_set_by_user,
   pin: row.pin_coordinate,
 });
@@ -63,7 +76,9 @@ const getFinalRow = (rows: PlantingManagementPlanRow[]): PlantingManagementPlanR
 export const getNurseryAndFinal = (rows: PlantingManagementPlanRow[]): NurseryAndFinal => {
   const nurseryRow = rows.find((row) => row.is_final_planting_management_plan === false);
   return {
-    nursery: nurseryRow ? mapPlantingManagementPlanToLocation(nurseryRow) : null,
-    final: mapPlantingManagementPlanToLocation(getFinalRow(rows)),
+    nursery: nurseryRow
+      ? mapPlantingManagementPlanToLocation(nurseryRow, LocationRole.NURSERY)
+      : null,
+    final: mapPlantingManagementPlanToLocation(getFinalRow(rows), LocationRole.FINAL),
   };
 };

@@ -15,7 +15,14 @@
 
 import { getNurseryAndFinal, PlantingManagementPlanRow } from './locations.js';
 import { getPlantingStatus } from './status.js';
-import type { FarmCrop, Lifecycle, Planting, SowingDatePrecision, Variety } from './types.js';
+import type {
+  FarmCrop,
+  Lifecycle,
+  Planting,
+  SowingDatePrecision,
+  Treated,
+  Variety,
+} from './types.js';
 
 type DateValue = Date | null | undefined;
 
@@ -38,21 +45,27 @@ export interface FarmCropRow {
   needs_transplant: boolean | null;
   transplant_days: number | null;
   name_override: string | null;
-  archived: boolean;
+  photo_override: string | null;
+  archived_at: Date | null;
   crop: {
     crop_translation_key: string;
+    crop_photo_url: string;
   };
 }
 
 export interface ManagementPlanRow {
   management_plan_id: number;
-  management_plan_group_id: string | null;
   name: string | null;
   start_date: DateValue;
   complete_date: DateValue;
   abandon_date: DateValue;
   sowing_date_precision: SowingDatePrecision;
   approximate_age: string | null;
+  seed_supplier: string | null;
+  organic: boolean | null;
+  treated: Treated | null;
+  genetically_engineered: boolean | null;
+  searched: boolean | null;
   crop_variety: CropVarietyRow;
   crop_management_plan: {
     already_in_ground: boolean;
@@ -61,8 +74,8 @@ export interface ManagementPlanRow {
     plant_date: DateValue;
     harvest_date: DateValue;
     termination_date: DateValue;
+    planting_management_plans: PlantingManagementPlanRow[];
   };
-  planting_management_plans: PlantingManagementPlanRow[];
 }
 
 const toDateString = (date: DateValue): string | null =>
@@ -104,6 +117,8 @@ export const formatFarmCrop = (
   crop_id: farmCrop.crop_id,
   crop_translation_key: farmCrop.crop.crop_translation_key,
   name_override: farmCrop.name_override,
+  crop_photo_url: farmCrop.crop.crop_photo_url,
+  photo_override: farmCrop.photo_override,
   lifecycle: farmCrop.lifecycle,
   can_be_cover_crop: farmCrop.can_be_cover_crop,
   days_to_harvest: mapStoredDaysToShownDays(
@@ -112,7 +127,8 @@ export const formatFarmCrop = (
   ),
   needs_transplant: farmCrop.needs_transplant,
   transplant_days: farmCrop.transplant_days,
-  archived: farmCrop.archived,
+  archived: farmCrop.archived_at !== null,
+  archived_at: farmCrop.archived_at?.toISOString() ?? null,
   varieties: cropVarieties
     .map((cropVariety) => mapCropVarietyToVariety(cropVariety, getTransplantOffset(farmCrop)))
     .filter((variety): variety is Variety => variety !== null),
@@ -121,11 +137,10 @@ export const formatFarmCrop = (
 const mapManagementPlanToPlanting = (
   managementPlan: ManagementPlanRow,
   farmCrop: FarmCropRow,
-  plantedTogetherWith: number[],
   today: string,
 ): Planting => {
   const { crop_management_plan: cropManagementPlan } = managementPlan;
-  const { nursery, final } = getNurseryAndFinal(managementPlan.planting_management_plans);
+  const { nursery, final } = getNurseryAndFinal(cropManagementPlan.planting_management_plans);
   return {
     id: managementPlan.management_plan_id,
     farm_crop_id: farmCrop.id,
@@ -139,9 +154,13 @@ const mapManagementPlanToPlanting = (
     approximate_age: managementPlan.approximate_age,
     harvest_date: toDateString(cropManagementPlan.harvest_date),
     termination_date: toDateString(cropManagementPlan.termination_date),
+    seed_supplier: managementPlan.seed_supplier,
+    organic: managementPlan.organic,
+    treated: managementPlan.treated,
+    genetically_engineered: managementPlan.genetically_engineered,
+    searched: managementPlan.searched,
     nursery,
     final,
-    planted_together_with: plantedTogetherWith,
   };
 };
 
@@ -160,15 +179,6 @@ export const mapManagementPlansToPlantings = (
     mapManagementPlanToPlanting(
       managementPlan,
       findFarmCrop(farmCrops, managementPlan.crop_variety),
-      managementPlan.management_plan_group_id
-        ? managementPlans
-            .filter(
-              (other) =>
-                other.management_plan_group_id === managementPlan.management_plan_group_id &&
-                other.management_plan_id !== managementPlan.management_plan_id,
-            )
-            .map((other) => other.management_plan_id)
-        : [],
       today,
     ),
   );

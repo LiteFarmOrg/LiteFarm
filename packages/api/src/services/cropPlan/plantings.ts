@@ -65,7 +65,7 @@ const getCropVarietyRows = async (farm_id: string): Promise<CropVarietyRow[]> =>
 const getPlanRows = async (
   farm_id: string,
   filter: { crop_id?: number; management_plan_ids?: number[]; group_ids?: string[] } = {},
-): Promise<ManagementPlanRow[]> => {
+): Promise<(ManagementPlanRow & { management_plan_group_id: string | null })[]> => {
   const varietyIds = knex('crop_variety')
     .select('crop_variety_id')
     .where({ farm_id, deleted: false })
@@ -89,13 +89,13 @@ const getPlanRows = async (
   }
   const rows = await query;
   return rows.map(
-    (row: ManagementPlanRow & { management_plan_group?: { repetition_count: number | null } }) => ({
+    (
+      row: ManagementPlanRow & {
+        management_plan_group_id: string | null;
+        management_plan_group?: { repetition_count: number | null };
+      },
+    ) => ({
       ...row,
-      planting_management_plans: (
-        row.crop_management_plan as unknown as {
-          planting_management_plans: ManagementPlanRow['planting_management_plans'];
-        }
-      ).planting_management_plans,
       management_plan_group_id:
         row.management_plan_group && row.management_plan_group.repetition_count === null
           ? row.management_plan_group_id
@@ -267,9 +267,23 @@ export const getPlantings = async (
     ),
   ];
   const today = await getFarmToday(farm_id);
-  const plantings = mapManagementPlansToPlantings(allRows, farmCrops, today).filter((planting) =>
-    rows.some((row) => row.management_plan_id === planting.id),
+  const groupOf = new Map(
+    allRows.map((row) => [row.management_plan_id, row.management_plan_group_id]),
   );
+  const plantings = mapManagementPlansToPlantings(allRows, farmCrops, today)
+    .filter((planting) => rows.some((row) => row.management_plan_id === planting.id))
+    .map((planting) => ({
+      ...planting,
+      planted_together_with: groupOf.get(planting.id)
+        ? allRows
+            .filter(
+              (other) =>
+                other.management_plan_group_id === groupOf.get(planting.id) &&
+                other.management_plan_id !== planting.id,
+            )
+            .map((other) => other.management_plan_id)
+        : [],
+    }));
   return withTasks(allRows, plantings);
 };
 
@@ -280,19 +294,7 @@ const countStatuses = (statuses: PlantingStatus[]) => ({
 });
 
 export type FarmCropWithCounts = FarmCrop & {
-  photo_url: string | null;
-  archived_on: string | null;
   counts: { active: number; planned: number; past: number };
-};
-
-type FarmCropPhotoRow = {
-  photo_override?: string | null;
-  crop: { crop_photo_url?: string | null };
-};
-
-const photoUrlOf = (farmCrop: FarmCropRow) => {
-  const row = farmCrop as unknown as FarmCropPhotoRow;
-  return row.photo_override ?? row.crop.crop_photo_url ?? null;
 };
 
 export const getFarmCrops = async (
@@ -302,21 +304,12 @@ export const getFarmCrops = async (
   const farmCrops = (await getFarmCropRows(farm_id)).filter((row) => !ids || ids.includes(row.id));
   const varieties = await getCropVarietyRows(farm_id);
   const plans = await getPlanRows(farm_id);
-  const updatedAt = new Map(
-    (await knex('farm_crop').select('id', 'updated_at').where({ farm_id })).map(
-      (row: { id: number; updated_at: Date }) => [row.id, row.updated_at],
-    ),
-  );
   const today = await getFarmToday(farm_id);
   return farmCrops.map((farmCrop) => ({
     ...formatFarmCrop(
       farmCrop,
       varieties.filter((variety) => variety.crop_id === farmCrop.crop_id),
     ),
-    photo_url: photoUrlOf(farmCrop),
-    archived_on: farmCrop.archived
-      ? new Date(updatedAt.get(farmCrop.id)!).toISOString().split('T')[0]
-      : null,
     counts: countStatuses(
       plans
         .filter((plan) => plan.crop_variety.crop_id === farmCrop.crop_id)
@@ -550,12 +543,6 @@ export const createPlantings = async (
     finals.map((final) => final.location_id),
     finals.map((final) => final.share_percent),
   );
-  const nurseryShares = needs_transplant
-    ? splitShares(
-        body.variety_ids.map(() => body.nursery?.location_id ?? 'none'),
-        body.variety_ids.map(() => body.nursery?.share_percent),
-      )
-    : [];
 
   let management_plan_group_id: string | null = null;
   if (body.variety_ids.length > 1) {
@@ -610,7 +597,6 @@ export const createPlantings = async (
           is_final_planting_management_plan: false,
           planting_task_type: 'PLANT_TASK',
           location_id: body.nursery?.location_id ?? null,
-          ...(body.nursery?.location_id ? nurseryShares[index] : {}),
         }
       : null;
 
@@ -1008,7 +994,7 @@ export const setFarmCropArchived = async (
   await getFarmCropRow(trx, farm_id, farm_crop_id);
   await trx('farm_crop')
     .where({ id: farm_crop_id })
-    .update({ archived, ...audit(user_id) });
+    .update({ archived_at: archived ? new Date() : null, ...audit(user_id) });
 };
 
 export const logHarvest = async (
@@ -1025,7 +1011,7 @@ export const logHarvest = async (
   if (plan.complete_date || plan.abandon_date) {
     throw new CropPlanError(409, 'This planting has ended');
   }
-  const finalPmp = plan.planting_management_plans.find(
+  const finalPmp = plan.crop_management_plan.planting_management_plans.find(
     (row) => row.is_final_planting_management_plan === true,
   )!;
   const finalRow = finalPmp as unknown as {

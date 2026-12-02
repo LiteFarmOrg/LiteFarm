@@ -631,8 +631,8 @@ export default function PlantingPage() {
             </p>
           </div>
           <ForDevs>
-            Figma says the last harvest closes the planting&apos;s open tasks: are they abandoned,
-            as Abandon does, or completed?
+            When the last harvest closes the planting&apos;s open tasks, are they abandoned, as
+            Abandon does, or completed?
           </ForDevs>
           {farmCrop?.lifecycle === 'PERENNIAL' && (
             <ForUx>

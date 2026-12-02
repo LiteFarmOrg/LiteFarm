@@ -13,6 +13,7 @@
  *  GNU General Public License for more details, see <https://www.gnu.org/licenses/>.
  */
 
+import type { Knex } from 'knex';
 import type { Transaction } from 'objection';
 import knex from '../../util/knex.js';
 import CropVarietyModel from '../../models/cropVarietyModel.js';
@@ -718,11 +719,81 @@ export const endPlantingsForTask = async (
       knex('crop_management_plan').select('management_plan_id').where('for_cover', true),
     );
   }
-  return query.update({
-    complete_date,
-    updated_by_user_id: user_id,
-    updated_at: new Date().toISOString(),
-  });
+  const ended: { management_plan_id: number }[] = await query
+    .update({
+      complete_date,
+      updated_by_user_id: user_id,
+      updated_at: new Date().toISOString(),
+    })
+    .returning('management_plan_id');
+  if (!onlyCoverCrops) {
+    await closeOpenTasks(
+      trx,
+      user_id,
+      ended.map((row) => row.management_plan_id),
+      complete_date,
+    );
+  }
+  return ended.length;
+};
+
+const closeOpenTasks = async (
+  trx: Transaction,
+  user_id: string,
+  management_plan_ids: number[],
+  date: string,
+) => {
+  for (const management_plan_id of management_plan_ids) {
+    const pmpIds = trx('planting_management_plan')
+      .select('planting_management_plan_id')
+      .where({ management_plan_id });
+    const openTask = (builder: Knex.QueryBuilder) =>
+      builder
+        .join('task', 'task.task_id', 'link.task_id')
+        .whereNull('task.complete_date')
+        .whereNull('task.abandon_date')
+        .where('task.deleted', false);
+    const managementTasks: { task_id: number; count: string }[] = await trx(
+      'management_tasks as link',
+    )
+      .modify(openTask)
+      .whereIn(
+        'link.task_id',
+        trx('management_tasks').select('task_id').whereIn('planting_management_plan_id', pmpIds),
+      )
+      .groupBy('link.task_id')
+      .select('link.task_id')
+      .count('link.planting_management_plan_id');
+    const ownTaskIds = [
+      ...managementTasks.filter((task) => Number(task.count) === 1),
+      ...(await trx('plant_task as link')
+        .modify(openTask)
+        .whereIn('link.planting_management_plan_id', pmpIds)
+        .select('link.task_id')),
+      ...(await trx('transplant_task as link')
+        .modify(openTask)
+        .whereIn('link.planting_management_plan_id', pmpIds)
+        .select('link.task_id')),
+    ].map((task) => task.task_id);
+    if (ownTaskIds.length) {
+      await trx('task').whereIn('task_id', ownTaskIds).update({
+        abandon_date: date,
+        abandonment_reason: 'OTHER',
+        other_abandonment_reason: 'Last harvest of the season',
+        updated_by_user_id: user_id,
+        updated_at: new Date().toISOString(),
+      });
+    }
+    const sharedTaskIds = managementTasks
+      .filter((task) => Number(task.count) > 1)
+      .map((task) => task.task_id);
+    if (sharedTaskIds.length) {
+      await trx('management_tasks')
+        .whereIn('task_id', sharedTaskIds)
+        .whereIn('planting_management_plan_id', pmpIds)
+        .delete();
+    }
+  }
 };
 
 export const assignToCompleterIfUnassigned = async (task_id: number | string, user_id: string) =>

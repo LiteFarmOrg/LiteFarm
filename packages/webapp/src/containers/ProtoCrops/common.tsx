@@ -257,7 +257,9 @@ export const SelectInput = ({
       onChange={(event) => onChange(event.target.value)}
       data-testid={testId}
     >
-      <option value="">{placeholder}</option>
+      <option value="" hidden>
+        {placeholder}
+      </option>
       {options.map((option) => (
         <option key={option.v} value={option.v}>
           {option.t}

@@ -321,6 +321,10 @@ export default function PlantingPage() {
           <FyiForDevs>
             each later picking adds a completed Harvest task linked to this planting
           </FyiForDevs>
+          <ForDevs>
+            Which permission does a later picking need? It creates a task (add:task), which workers
+            lack, so a worker can log the first harvest but not the next
+          </ForDevs>
         </>
       )}
       {!ended && !next && !harvest?.completed && (

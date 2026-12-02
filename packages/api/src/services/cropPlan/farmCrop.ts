@@ -41,7 +41,7 @@ export interface CreatedFarmCrop {
   transplant_days: number | null;
   name_override: string | null;
   photo_override: string | null;
-  archived: boolean;
+  archived_at: Date | null;
 }
 
 export const createFarmCrop = async (

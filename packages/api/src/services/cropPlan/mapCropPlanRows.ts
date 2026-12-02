@@ -46,7 +46,7 @@ export interface FarmCropRow {
   transplant_days: number | null;
   name_override: string | null;
   photo_override: string | null;
-  archived: boolean;
+  archived_at: Date | null;
   crop: {
     crop_translation_key: string;
     crop_photo_url: string;
@@ -107,7 +107,8 @@ export const formatFarmCrop = (
   days_to_harvest: farmCrop.days_to_harvest,
   needs_transplant: farmCrop.needs_transplant,
   transplant_days: farmCrop.transplant_days,
-  archived: farmCrop.archived,
+  archived: farmCrop.archived_at !== null,
+  archived_at: farmCrop.archived_at?.toISOString() ?? null,
   varieties: cropVarieties
     .map(mapCropVarietyToVariety)
     .filter((variety): variety is Variety => variety !== null),

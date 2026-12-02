@@ -54,7 +54,7 @@ const farmCrop: FarmCropRow = {
   transplant_days: null,
   name_override: null,
   photo_override: null,
-  archived: false,
+  archived_at: null,
   crop: { crop_translation_key: 'LETTUCE', crop_photo_url: 'https://example.com/lettuce.webp' },
 };
 
@@ -122,6 +122,21 @@ describe('formatFarmCrop', () => {
     const result = formatFarmCrop({ ...farmCrop, name_override: 'Wild lettuce' }, []);
     expect(result.crop_translation_key).toBe('LETTUCE');
     expect(result.name_override).toBe('Wild lettuce');
+  });
+
+  test('is not archived when archived_at is empty', () => {
+    const result = formatFarmCrop(farmCrop, []);
+    expect(result.archived).toBe(false);
+    expect(result.archived_at).toBeNull();
+  });
+
+  test('is archived when archived_at is set, and sends it as an ISO timestamp', () => {
+    const result = formatFarmCrop(
+      { ...farmCrop, archived_at: new Date('2026-10-20T17:30:00.000Z') },
+      [],
+    );
+    expect(result.archived).toBe(true);
+    expect(result.archived_at).toBe('2026-10-20T17:30:00.000Z');
   });
 
   test('passes the crop photo and the photo override', () => {

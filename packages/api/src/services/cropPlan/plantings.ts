@@ -1298,3 +1298,30 @@ export const logHarvest = async (
     await endPlantingsForTask(trx, user_id, task.task_id, body.date, false);
   }
 };
+
+export const setSeedlingLocation = async (
+  trx: Transaction,
+  farm_id: string,
+  planting_id: number,
+  location_id: string | null,
+) => {
+  const [planting] = await getPlantings(farm_id, { ids: [planting_id] });
+  if (!planting) {
+    throw new CropPlanError(404, 'Planting not found');
+  }
+  if (planting.starting_from !== 'SEED_TRANSPLANT' || !planting.nursery) {
+    throw new CropPlanError(409, 'This planting has no seedling location');
+  }
+  if (isTransplanted(planting)) {
+    throw new CropPlanError(409, 'The seedlings have been transplanted');
+  }
+  if (location_id) {
+    const location = await trx('location').where({ location_id, farm_id, deleted: false }).first();
+    if (!location) {
+      throw new CropPlanError(404, 'Location not found');
+    }
+  }
+  await trx('planting_management_plan')
+    .where({ management_plan_id: planting_id, is_final_planting_management_plan: false })
+    .update({ location_id });
+};

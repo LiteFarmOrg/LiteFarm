@@ -19,6 +19,7 @@ import {
   CompleteTaskPath,
   ProtoPlantingTask,
   useAbandonPlantingMutation,
+  useSetSeedlingLocationMutation,
   useCompleteTaskMutation,
   useGetFarmCropsQuery,
   useGetPlantingQuery,
@@ -53,6 +54,7 @@ import {
   useCroplandLocations,
   useNotInPrototype,
   varietyName,
+  SelectInput,
 } from './common';
 
 const TASK_WORDS: Record<string, string> = {
@@ -96,12 +98,14 @@ export default function PlantingPage() {
   const { data: siblings = [] } = useGetPlantingsQuery(planting?.farm_crop_id ?? 0, {
     skip: !planting,
   });
-  const { nameOf } = useCroplandLocations();
+  const { cropland, nameOf } = useCroplandLocations();
+  const [setSeedlingLocation, { isLoading: savingSeedling }] = useSetSeedlingLocationMutation();
   const [completeTask, { isLoading: completing }] = useCompleteTaskMutation();
   const [abandonPlanting, { isLoading: abandoning }] = useAbandonPlantingMutation();
   const [logHarvest, { isLoading: logging }] = useLogHarvestMutation();
 
-  const [dialog, setDialog] = useState<'harvest' | 'abandon' | 'menu' | null>(null);
+  const [dialog, setDialog] = useState<'harvest' | 'abandon' | 'menu' | 'seedling' | null>(null);
+  const [seedlingPick, setSeedlingPick] = useState('');
   const [harvestDate, setHarvestDate] = useState(today());
   const [amount, setAmount] = useState('');
   const [lastHarvest, setLastHarvest] = useState(false);
@@ -390,6 +394,19 @@ export default function PlantingPage() {
                 ) : (
                   'Not set'
                 )}
+                {!ended && (!transplantTask || open(transplantTask)) && (
+                  <button
+                    className={clsx(styles.link, styles.inlineLink)}
+                    onClick={() => {
+                      setError('');
+                      setSeedlingPick(planting.nursery?.location_id ?? '');
+                      setDialog('seedling');
+                    }}
+                    data-testid="edit-seedling-location"
+                  >
+                    {planting.nursery?.location_id ? 'change' : 'add'}
+                  </button>
+                )}
               </KV>
             </>
           )}
@@ -655,6 +672,57 @@ export default function PlantingPage() {
               data-testid="save-harvest"
             >
               Save harvest
+            </button>
+          </div>
+        </Sheet>
+      )}
+
+      {dialog === 'seedling' && (
+        <Sheet onClose={() => setDialog(null)}>
+          <h2>Seedling location</h2>
+          <p className={styles.sub} style={{ margin: 0 }}>
+            Where the seedlings grow until they go into {nameOf(planting.final.location_id)}.
+          </p>
+          <div className={styles.field}>
+            <SelectInput
+              value={seedlingPick}
+              onChange={setSeedlingPick}
+              options={cropland
+                .filter((location) => location.location_id !== planting.final.location_id)
+                .map((location) => ({ v: location.location_id, t: location.name }))}
+              placeholder="Greenhouse, nursery, or add it later"
+              testId="seedling-location-select"
+            />
+          </div>
+          {planting.nursery?.location_id && (
+            <FyiForDevs>
+              a change is saved as a correction: the nursery row&apos;s location changes and the
+              Seeding task moves with it. The Nov 26 choice, &quot;It was always there&quot; or
+              &quot;I moved it&quot;, is not asked
+            </FyiForDevs>
+          )}
+          {error && <p className={styles.errmsg}>{error}</p>}
+          <div className={styles.acts}>
+            <button
+              className={clsx(styles.btn, styles.secondary, styles.md)}
+              onClick={() => setDialog(null)}
+            >
+              Cancel
+            </button>
+            <button
+              className={clsx(styles.btn, styles.primary, styles.md)}
+              disabled={savingSeedling || !seedlingPick}
+              onClick={async () => {
+                const result = await setSeedlingLocation({ id, location_id: seedlingPick });
+                if ('error' in result) {
+                  setError(errorText(result.error));
+                  return;
+                }
+                setDialog(null);
+              }}
+              data-testid="save-seedling-location"
+            >
+              Save
             </button>
           </div>
         </Sheet>

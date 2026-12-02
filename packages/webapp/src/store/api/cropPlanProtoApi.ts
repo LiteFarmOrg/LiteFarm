@@ -212,6 +212,14 @@ export const cropPlanProtoApi = api.injectEndpoints({
       query: (body) => ({ url: '/planting', method: 'POST', body }),
       invalidatesTags: ['Plantings', 'FarmCrops'],
     }),
+    setSeedlingLocation: build.mutation<ProtoPlanting, { id: number; location_id: string | null }>({
+      query: ({ id, location_id }) => ({
+        url: `/planting/${id}/seedling_location`,
+        method: 'PATCH',
+        body: { location_id },
+      }),
+      invalidatesTags: ['Plantings'],
+    }),
     abandonPlanting: build.mutation<
       ProtoPlanting,
       { id: number; abandon_date: string; abandon_reason: string | null }
@@ -273,6 +281,7 @@ export const {
   useSetLocationSharesMutation,
   useAddPlantingsMutation,
   useAbandonPlantingMutation,
+  useSetSeedlingLocationMutation,
   useCompleteTaskMutation,
   useArchiveFarmCropMutation,
   useDeleteFarmCropMutation,

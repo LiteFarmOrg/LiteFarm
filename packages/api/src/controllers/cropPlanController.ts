@@ -31,6 +31,7 @@ import {
   logHarvest,
   setFarmCropArchived,
   setLocationShares,
+  setSeedlingLocation,
   type FarmCropBody,
   type PlantingBody,
   type ShareChange,
@@ -257,6 +258,25 @@ const cropPlanController = {
           setLocationShares(trx as never, farm_id, req.params.location_id, req.body.shares ?? []),
         );
         return res.status(200).json(await getLocationRecord(farm_id, req.params.location_id));
+      } catch (error) {
+        return sendError(res, error);
+      }
+    };
+  },
+
+  setSeedlingLocation() {
+    return async (
+      req: LiteFarmRequest<unknown, { id: string }, unknown, { location_id: string | null }>,
+      res: Response,
+    ) => {
+      try {
+        const farm_id = req.headers.farm_id!;
+        const id = Number(req.params.id);
+        await transaction(knex, (trx) =>
+          setSeedlingLocation(trx as never, farm_id, id, req.body.location_id ?? null),
+        );
+        const [planting] = await getPlantings(farm_id, { ids: [id] });
+        return res.status(200).json(planting);
       } catch (error) {
         return sendError(res, error);
       }

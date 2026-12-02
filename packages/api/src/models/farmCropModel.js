@@ -41,7 +41,7 @@ class FarmCropModel extends BaseModel {
         transplant_days: { type: ['integer', 'null'] },
         name_override: { type: ['string', 'null'] },
         photo_override: { type: ['string', 'null'] },
-        archived: { type: 'boolean' },
+        archived_at: { type: ['string', 'null'], format: 'date-time' },
         ...this.baseProperties,
       },
       additionalProperties: false,

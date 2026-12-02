@@ -28,7 +28,7 @@ export const up = async function (knex) {
     table.integer('transplant_days');
     table.text('name_override');
     table.text('photo_override');
-    table.boolean('archived').notNullable().defaultTo(false);
+    table.timestamp('archived_at');
     table.string('created_by_user_id').references('user_id').inTable('users');
     table.string('updated_by_user_id').references('user_id').inTable('users');
     table.dateTime('created_at').notNullable().defaultTo(knex.fn.now());

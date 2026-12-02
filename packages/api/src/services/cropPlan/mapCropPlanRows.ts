@@ -45,9 +45,11 @@ export interface FarmCropRow {
   needs_transplant: boolean | null;
   transplant_days: number | null;
   name_override: string | null;
+  photo_override: string | null;
   archived: boolean;
   crop: {
     crop_translation_key: string;
+    crop_photo_url: string;
   };
 }
 
@@ -98,6 +100,8 @@ export const formatFarmCrop = (
   crop_id: farmCrop.crop_id,
   crop_translation_key: farmCrop.crop.crop_translation_key,
   name_override: farmCrop.name_override,
+  crop_photo_url: farmCrop.crop.crop_photo_url,
+  photo_override: farmCrop.photo_override,
   lifecycle: farmCrop.lifecycle,
   can_be_cover_crop: farmCrop.can_be_cover_crop,
   days_to_harvest: farmCrop.days_to_harvest,

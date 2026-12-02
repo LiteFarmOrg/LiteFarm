@@ -53,8 +53,9 @@ const farmCrop: FarmCropRow = {
   needs_transplant: false,
   transplant_days: null,
   name_override: null,
+  photo_override: null,
   archived: false,
-  crop: { crop_translation_key: 'LETTUCE' },
+  crop: { crop_translation_key: 'LETTUCE', crop_photo_url: 'https://example.com/lettuce.webp' },
 };
 
 const gardenRow: PlantingManagementPlanRow = {
@@ -121,6 +122,15 @@ describe('formatFarmCrop', () => {
     const result = formatFarmCrop({ ...farmCrop, name_override: 'Wild lettuce' }, []);
     expect(result.crop_translation_key).toBe('LETTUCE');
     expect(result.name_override).toBe('Wild lettuce');
+  });
+
+  test('passes the crop photo and the photo override', () => {
+    const result = formatFarmCrop(
+      { ...farmCrop, photo_override: 'https://example.com/my-lettuce.webp' },
+      [],
+    );
+    expect(result.crop_photo_url).toBe('https://example.com/lettuce.webp');
+    expect(result.photo_override).toBe('https://example.com/my-lettuce.webp');
   });
 });
 

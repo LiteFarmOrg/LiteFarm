@@ -201,7 +201,7 @@ export default function CropPage() {
       </div>
       <button
         className={clsx(styles.btn, hasAny ? styles.teal : styles.primary, styles.block)}
-        onClick={() => navigate(`${BASE}/${farm_crop_id}/plan`)}
+        onClick={() => navigate(`${BASE}/${farm_crop_id}/start`)}
       >
         {!hasAny && <PlusCircle />}
         Add a planting

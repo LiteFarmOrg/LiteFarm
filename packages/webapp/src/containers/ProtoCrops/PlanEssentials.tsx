@@ -32,10 +32,14 @@ import {
   CtaBar,
   DateInput,
   FigmaVsUx,
+  FigmaLink,
+  UxLink,
   Seg,
   SelectInput,
   Sheet,
-  Undecided,
+  ForDevs,
+  ForUx,
+  FyiForDevs,
   addDays,
   cropName,
   daysBetween,
@@ -47,6 +51,7 @@ import {
   today,
   useCroplandLocations,
   varietyName,
+  transplantOffsetOf,
 } from './common';
 
 type VarietyId = string | null;
@@ -112,6 +117,7 @@ export default function PlanEssentials() {
   const [shares, setShares] = useState<Record<string, string>>({});
   const [splitEdit, setSplitEdit] = useState(false);
   const [error, setError] = useState('');
+  const [tried, setTried] = useState(false);
 
   const plantingIds: VarietyId[] = selected.length ? selected : [null];
   const transplant = startingFrom === 'SEED_TRANSPLANT';
@@ -137,17 +143,35 @@ export default function PlanEssentials() {
       return harvestDate;
     }
     const { days } = daysFor(id);
-    return days != null && sowingDate ? addDays(sowingDate, days) : null;
+    if (days == null) {
+      return null;
+    }
+    if (transplant) {
+      return transplantDate ? addDays(transplantDate, days) : null;
+    }
+    return sowingDate
+      ? addDays(sowingDate, days + (farmCrop ? transplantOffsetOf(farmCrop) : 0))
+      : null;
   };
   const spanStart = transplant && transplantDate ? transplantDate : sowingDate;
   const ends = plantingIds.map(endOf);
-  const windowEnd = ends.every(Boolean) ? (ends as string[]).reduce((max, end) => (end > max ? end : max)) : null;
+  const windowEnd = ends.every(Boolean)
+    ? (ends as string[]).reduce((max, end) => (end > max ? end : max))
+    : null;
 
   const { data: occupancy = [] } = useGetOccupancyQuery(
     { from: spanStart, to: windowEnd },
     { skip: !spanStart },
   );
   const occOf = (locationId: string) => occupancy.find((item) => item.location_id === locationId);
+  const changingEnd =
+    changing === null
+      ? null
+      : (ends[plantingIds.findIndex((id) => keyOf(id) === changing)] ?? null);
+  const { data: changingOccupancy = [] } = useGetOccupancyQuery(
+    { from: spanStart, to: changingEnd },
+    { skip: !spanStart || changing === null },
+  );
 
   if (!farmCrop) {
     return <div className={styles.page}>Loading…</div>;
@@ -196,23 +220,57 @@ export default function PlanEssentials() {
   const daysOfAll = plantingIds.map((id) => daysFor(id).days);
   const missingDays = !cover && daysOfAll.some((days) => days == null);
 
+  const validate = () => {
+    const found: Partial<
+      Record<'date' | 'tdate' | 'loc' | 'share' | 'harvest' | 'termination', string>
+    > = {};
+    if (!sowingDate) {
+      found.date = 'Pick a date.';
+    }
+    if (transplant) {
+      if (!transplantDate) {
+        found.tdate = 'Pick a transplant date.';
+      } else if (sowingDate && transplantDate < sowingDate) {
+        found.tdate = 'Transplanting comes after sowing.';
+      }
+    }
+    if (!finalId) {
+      found.loc = "Pick a location. A planting can't exist without one.";
+    } else if (mainOcc && mainIds.some((id) => !(Number(mainShare(id)) > 0))) {
+      found.share = `Set how much of ${nameOf(finalId)} ${crop} takes.`;
+    }
+    if (cover && !terminationDate) {
+      found.termination = 'Pick a termination date.';
+    }
+    if (!cover && missingDays && !harvestDate) {
+      found.harvest = 'Pick a harvest date. Neither the crop nor the variety has days to harvest.';
+    }
+    return found;
+  };
+  const errors = tried ? validate() : {};
+
   const create = async () => {
     setError('');
-    if (!finalId) {
-      setError("Pick a location. A planting can't exist without one.");
-      return;
-    }
-    if (mainOcc && mainIds.some((id) => !(Number(mainShare(id)) > 0))) {
-      setError(`Set how much of ${nameOf(finalId)} ${crop} takes.`);
+    setTried(true);
+    if (Object.keys(validate()).length) {
+      setTimeout(
+        () => document.querySelector(`.${styles.errmsg}`)?.scrollIntoView({ block: 'center' }),
+        0,
+      );
       return;
     }
     const explicitMain = Boolean(mainOcc) || splitEdit;
     const final_overrides = plantingIds
-      .filter((id) => overrides[keyOf(id)] || (explicitMain && locationOf(id) === finalId) || typed(id) !== null)
+      .filter(
+        (id) =>
+          overrides[keyOf(id)] ||
+          (explicitMain && locationOf(id) === finalId) ||
+          typed(id) !== null,
+      )
       .map((id) => {
         const moved = locationOf(id) !== finalId;
         const share = moved
-          ? typed(id) ?? (occOf(locationOf(id)) ? movedDefault(id) : null)
+          ? (typed(id) ?? (occOf(locationOf(id)) ? movedDefault(id) : null))
           : explicitMain
             ? mainShare(id)
             : typed(id);
@@ -242,7 +300,8 @@ export default function PlanEssentials() {
     navigate(`${BASE}/${farm_crop_id}`);
   };
 
-  const nameIn = (id: VarietyId) => (id === null ? (plantingIds.length > 1 ? 'No variety' : crop) : varietyName(farmCrop, id));
+  const nameIn = (id: VarietyId) =>
+    id === null ? (plantingIds.length > 1 ? 'No variety' : crop) : varietyName(farmCrop, id);
 
   const changeLink = (id: VarietyId) => (
     <span className={styles.vloc}>
@@ -285,12 +344,19 @@ export default function PlanEssentials() {
             {nameIn(id)}
             {changeLink(id)}
           </span>
-          {occ ? shareInput(id, movedDefault(id), `Share of ${nameOf(locationOf(id))}`) : <b>{pct(movedShare(id))}</b>}
+          {occ ? (
+            shareInput(id, movedDefault(id), `Share of ${nameOf(locationOf(id))}`)
+          ) : (
+            <b>{pct(movedShare(id))}</b>
+          )}
         </div>
         {occ && (
           <p className={styles.help} style={{ margin: '-2px 0 8px' }}>
-            {whoText(occ, farmCrops)} {occ.plantings.length > 1 ? 'are' : 'is'} in {nameOf(locationOf(id))} on these
-            dates. {occ.free > 0 ? `${pct(occ.free)} is free.` : `Nothing is free. Set how much ${nameIn(id)} takes.`}
+            {whoText(occ, farmCrops)} {occ.plantings.length > 1 ? 'are' : 'is'} in{' '}
+            {nameOf(locationOf(id))} on these dates.{' '}
+            {occ.free > 0
+              ? `${pct(occ.free)} is free.`
+              : `Nothing is free. Set how much ${nameIn(id)} takes.`}
           </p>
         )}
       </Fragment>
@@ -306,9 +372,18 @@ export default function PlanEssentials() {
         <span className={styles.lab}>{shareLabel}</span>
         <div className={styles.sharebox}>
           <p className={clsx(styles.help, styles.note)} data-testid="share-note">
-            {whoText(mainOcc, farmCrops)} {mainOcc.plantings.length > 1 ? 'are' : 'is'} in {nameOf(finalId)} on these
-            dates. {mainOcc.free > 0 ? `${pct(mainOcc.free)} is free.` : 'Nothing is free.'}
+            {whoText(mainOcc, farmCrops)} {mainOcc.plantings.length > 1 ? 'are' : 'is'} in{' '}
+            {nameOf(finalId)} on these dates.{' '}
+            {mainOcc.free > 0 ? `${pct(mainOcc.free)} is free.` : 'Nothing is free.'}
           </p>
+          <ForUx>
+            What does this line say when many plantings are in the location?{' '}
+            <FigmaLink node="85809:87651">Figma</FigmaLink> only ever shows two or three plantings
+          </ForUx>
+          <FigmaVsUx>
+            <FigmaLink node="85809:87651" /> names crops only (&quot;Carrot 50%&quot;); the{' '}
+            <UxLink /> names crops and varieties (&quot;Carrot Nantes 50%&quot;)
+          </FigmaVsUx>
           {mainOcc.free > 0 ? (
             <Seg
               value={mode}
@@ -370,14 +445,24 @@ export default function PlanEssentials() {
               </p>
             </>
           )}
-          <Undecided>
-            &quot;on these dates&quot; = Planned or Active plantings whose final location is {nameOf(finalId)} and whose
-            sowing (or transplant) to harvest overlaps this form&apos;s; the peak sum of their shares
-          </Undecided>
+          <ForUx>
+            Does a planting that&apos;s past its harvest date and never closed still take up room in
+            its location?
+          </ForUx>
+          <ForUx>
+            Plantings from before the release have no share. Should they show as filling their
+            location (100%), as taking no room (0%), or something else?
+          </ForUx>
+          <ForDevs>
+            A never-closed planting past its harvest date keeps counting toward its location
+            forever. Old plans have no share, so each counts as whatever an empty share is read as:
+            100% fills the location, 0% makes it look free. Should the backfill write shares for old
+            plans?
+          </ForDevs>
         </div>
         <FigmaVsUx>
-          Figma: one share field, &quot;Carrot 50% and Potato 35% are in Field 3&quot; under it; UX prototype: that line on top,
-          the free amount in the button, a row per variety and an &quot;at most&quot; total
+          <FigmaLink node="85809:87651" /> has an &quot;edit&quot; link; the <UxLink /> has two
+          buttons
         </FigmaVsUx>
       </div>
     );
@@ -401,7 +486,11 @@ export default function PlanEssentials() {
           ) : (
             <span className={styles.optReq}>
               Even split ·{' '}
-              <button className={styles.link} style={{ fontSize: 'inherit' }} onClick={() => setSplitEdit(true)}>
+              <button
+                className={styles.link}
+                style={{ fontSize: 'inherit' }}
+                onClick={() => setSplitEdit(true)}
+              >
                 edit
               </button>
             </span>
@@ -433,7 +522,10 @@ export default function PlanEssentials() {
           )}
           <p className={styles.tot}>Nothing else is in {nameOf(finalId)} on these dates.</p>
           {!splitEdit && n > 1 && (
-            <Undecided>even split: {evenEach}% each (floor to 2 decimals); Figma shows 34/33/33</Undecided>
+            <ForUx>
+              <FigmaLink node="85809:88640">Figma</FigmaLink> splits three varieties 34 / 33 / 33.
+              Which variety gets the extra 1%?
+            </ForUx>
           )}
         </div>
       </div>
@@ -455,12 +547,19 @@ export default function PlanEssentials() {
         const total = Math.max(1, daysBetween(sowingDate, last));
         return plantingIds.map((id, index) => {
           const end = ends[index];
-          const name = id === null ? (plantingIds.length > 1 ? 'No variety' : crop) : varietyName(farmCrop, id);
+          const name =
+            id === null
+              ? plantingIds.length > 1
+                ? 'No variety'
+                : crop
+              : varietyName(farmCrop, id);
           if (!end) {
             return (
               <div key={keyOf(id)} className={styles.r}>
                 <span className={styles.n}>{name}</span>
-                <span className={styles.help}>No {cover ? 'termination date' : 'harvest estimate'}</span>
+                <span className={styles.help}>
+                  No {cover ? 'termination date' : 'harvest estimate'}
+                </span>
               </div>
             );
           }
@@ -524,7 +623,18 @@ export default function PlanEssentials() {
         </div>
         <p className={styles.tealHelp}>{lifeText(farmCrop)} · set on the crop</p>
       </div>
-      <FigmaVsUx>Figma: &quot;change&quot; link beside the crop, and the fields in the order Location, Sowing date, Starting from; UX prototype: no change link, Starting from first and Location last</FigmaVsUx>
+      <FigmaVsUx>
+        Can the farmer change the crop on this form, with a &quot;change&quot; link beside it (
+        <FigmaLink node="85809:86772" />
+        ), or not (<UxLink />
+        )?
+      </FigmaVsUx>
+      <FigmaVsUx>
+        Which field order: Location, sowing date, then Starting from (
+        <FigmaLink node="85809:86772" />
+        ), or Starting from first and Location last (<UxLink />
+        )?
+      </FigmaVsUx>
 
       <div className={styles.field}>
         <span className={styles.lab}>
@@ -559,9 +669,16 @@ export default function PlanEssentials() {
           <ChevronDown />
         </div>
         {pickerOpen && (
-          <div className={styles.panel} role="listbox" aria-multiselectable="true" data-testid="variety-panel">
+          <div
+            className={styles.panel}
+            role="listbox"
+            aria-multiselectable="true"
+            data-testid="variety-panel"
+          >
             <span className={styles.plab}>
-              {farmCrop.varieties.length ? `${crop} varieties on your farm` : `No ${crop} varieties on your farm yet`}
+              {farmCrop.varieties.length
+                ? `${crop} varieties on your farm`
+                : `No ${crop} varieties on your farm yet`}
             </span>
             {farmCrop.varieties.map((variety) => (
               <button
@@ -599,7 +716,6 @@ export default function PlanEssentials() {
         )}
         <p className={styles.help}>Each variety becomes its own planting.</p>
       </div>
-      {!selected.length && <Undecided>nothing picked = one planting with No variety</Undecided>}
 
       {farmCrop.can_be_cover_crop && (
         <>
@@ -615,7 +731,6 @@ export default function PlanEssentials() {
             />
             <p className={styles.help}>A cover crop ends with termination, not a harvest.</p>
           </div>
-          <Undecided>where the cover crop question sits; Figma S2.8 not read for this prototype</Undecided>
         </>
       )}
 
@@ -623,14 +738,20 @@ export default function PlanEssentials() {
         <span className={styles.lab}>Starting from</span>
         <Seg value={startingFrom} options={STARTING_FROM} onChange={setStartingFrom} />
       </div>
-      {startingFrom === 'SEEDLING' && (
-        <Undecided>Seedling: Figma draws no fields; one Planting task, straight into the final location</Undecided>
-      )}
 
       <div className={styles.field}>
         <label className={styles.lab}>{dateLabelFor(startingFrom)}</label>
-        <DateInput value={sowingDate} onChange={setSowingDate} testId="sowing-date" />
-        <p className={styles.help}>Past dates are fine.</p>
+        <DateInput
+          value={sowingDate}
+          onChange={setSowingDate}
+          testId="sowing-date"
+          error={Boolean(errors.date)}
+        />
+        {errors.date ? (
+          <p className={styles.errmsg}>{errors.date}</p>
+        ) : (
+          <p className={styles.help}>Past dates are fine.</p>
+        )}
       </div>
 
       {transplant && (
@@ -647,17 +768,52 @@ export default function PlanEssentials() {
               testId="nursery"
             />
           </div>
-          {!nurseryId && <Undecided>no nursery: a nursery row with no location; Transplant task still made</Undecided>}
+          {!nurseryId && (
+            <>
+              <ForUx>
+                The seedling location is optional, but no screen lets the farmer add it later: Edit
+                details (<FigmaLink node="86732:9056">S3.11</FigmaLink>) and Mark as transplanted (
+                <FigmaLink node="87162:9104">S3.4c</FigmaLink>) don&apos;t ask for it. Should one of
+                them? If it&apos;s never filled in, the organic certification export can&apos;t say
+                where the seedlings grew.
+              </ForUx>
+              <ForDevs>
+                saved as a seedling row with no location. Adding it later fills in that row, and the
+                Seeding task moves with it. Today&apos;s task screens don&apos;t expect an empty
+                seedling location. The Transplant task&apos;s page crashes. Until the transplant is
+                done, the Seeding task shows &quot;Multiple locations&quot;, and the planting
+                can&apos;t be picked when adding a task. The crash needs a fix before beta has a
+                planting like this
+              </ForDevs>
+            </>
+          )}
           {nurseryId && plantingIds.length > 1 && (
-            <Undecided>
-              nursery share split evenly too ({floor2(100 / plantingIds.length)}% each); Figma shows none
-            </Undecided>
+            <>
+              <ForUx>
+                Do seedlings get a share of their seedling location: none, an equal split, or a
+                share the farmer enters?
+              </ForUx>
+              <ForDevs>
+                The mapping module currently reads an empty share as 100% for nursery rows as well
+                as final rows. Should nursery rows be handled differently?
+              </ForDevs>
+            </>
           )}
           <div className={styles.field}>
             <label className={styles.lab}>Transplant date</label>
-            <DateInput value={transplantDate} onChange={setTransplantDate} testId="transplant-date" />
+            <DateInput
+              value={transplantDate}
+              onChange={setTransplantDate}
+              testId="transplant-date"
+              error={Boolean(errors.tdate)}
+            />
+            {errors.tdate && <p className={styles.errmsg}>{errors.tdate}</p>}
           </div>
-          <FigmaVsUx>Figma: &quot;Transplant date / window&quot;; UX prototype: &quot;Transplant date&quot;, one date</FigmaVsUx>
+          <FigmaVsUx>
+            <FigmaLink node="85809:88640" /> labels this field &quot;Transplant date / window&quot;,
+            but fills it with one date; the <UxLink /> labels it &quot;Transplant date&quot;
+          </FigmaVsUx>
+          <ForUx>Can the transplant be a single date, as the database stores today?</ForUx>
         </>
       )}
 
@@ -672,8 +828,10 @@ export default function PlanEssentials() {
           options={cropland.map((location) => ({ v: location.location_id, t: location.name }))}
           placeholder="Pick a field or garden"
           testId="final-location"
+          error={Boolean(errors.loc)}
         />
-        {plantingIds.length > 1 && (
+        {errors.loc && <p className={styles.errmsg}>{errors.loc}</p>}
+        {!errors.loc && plantingIds.length > 1 && (
           <p className={styles.help}>For every variety, unless you change one in the share list.</p>
         )}
       </div>
@@ -681,23 +839,39 @@ export default function PlanEssentials() {
       {cover ? (
         <div className={styles.field}>
           <label className={styles.lab}>Termination date</label>
-          <DateInput value={terminationDate} onChange={setTerminationDate} testId="termination-date" />
+          <DateInput
+            value={terminationDate}
+            onChange={setTerminationDate}
+            testId="termination-date"
+            error={Boolean(errors.termination)}
+          />
+          {errors.termination && <p className={styles.errmsg}>{errors.termination}</p>}
         </div>
       ) : (
         missingDays && (
           <>
             <div className={styles.field}>
               <label className={styles.lab}>Harvest date</label>
-              <DateInput value={harvestDate} onChange={setHarvestDate} testId="harvest-date" />
+              <DateInput
+                value={harvestDate}
+                onChange={setHarvestDate}
+                testId="harvest-date"
+                error={Boolean(errors.harvest)}
+              />
+              {errors.harvest && <p className={styles.errmsg}>{errors.harvest}</p>}
             </div>
-            <Undecided>
-              no days to harvest on a picked variety or the crop: one harvest date for every planting in the form
-            </Undecided>
+            <ForUx>
+              When neither the crop nor a picked variety has days to harvest, does the form ask one
+              harvest date for all the plantings, or one per variety?{' '}
+              <FigmaLink node="85809:88640">Figma</FigmaLink> doesn&apos;t draw this case: every
+              Plan form frame has days to harvest from the crop or the variety
+            </ForUx>
           </>
         )
       )}
 
       {shareBlock}
+      {errors.share && <p className={styles.errmsg}>{errors.share}</p>}
 
       <div className={styles.section}>
         <span className={styles.lab}>Timeline preview</span>
@@ -711,15 +885,42 @@ export default function PlanEssentials() {
         )}
       </div>
       {!cover && !harvestDate && (
-        <Undecided>days to harvest counted from sowing; F2.3 and the UX prototype count from transplant</Undecided>
+        <>
+          <ForUx>
+            <FigmaLink node="85809:88576">Figma</FigmaLink> counts days to harvest from the
+            transplant date (its note says &quot;counted from transplant like seed
+            catalogues&quot;). Today&apos;s app counts them from the seeding date (&quot;Days from
+            seed to: Harvest&quot;). Is that change intended? For a transplanted planting, the
+            estimated harvest moves later than today&apos;s app by the seedlings&apos; time in the
+            nursery, for most crops
+          </ForUx>
+          <ForDevs>
+            Stored day counts (built-in crops, varieties) count from seeding. If UX keeps
+            Figma&apos;s count from transplant, what is subtracted to convert them: the crop&apos;s
+            default transplant days (96 built-in transplanted crops have none), or this
+            planting&apos;s own time from sowing to its transplant date?
+          </ForDevs>
+        </>
       )}
-      <FigmaVsUx>Figma S2.3: one bar in phases (Seed, Germinate, Harvest); Figma F2.5 and the UX prototype: one bar per variety</FigmaVsUx>
-      {plantingIds.length > 1 && (
-        <Undecided>
-          the {plantingIds.length} plantings are &quot;planned together&quot; (one management_plan_group); no name asked, each
-          is named after its variety
-        </Undecided>
-      )}
+      <FigmaVsUx>
+        With one planting, does the timeline show a bar in labelled phases (Seed, Germinate,
+        Harvest: <FigmaLink node="85809:87651">Figma S2.3</FigmaLink>) or a plain bar, as for
+        several plantings (<FigmaLink node="85809:88640">Figma F2.5</FigmaLink>, <UxLink />
+        )?
+      </FigmaVsUx>
+      <ForUx>
+        Does the timeline keep the Germinate phase (
+        <FigmaLink node="85809:87651">Figma S2.3</FigmaLink>)? No form asks for germination days
+      </ForUx>
+      <ForDevs>
+        If it stays, where do germination days come from: the built-in crop&apos;s, a new farm_crop
+        column, or the variety&apos;s?
+      </ForDevs>
+      <ForUx>
+        Where does the farmer give a planting its optional name, and where is the name shown? No
+        screen asks for it: not this form, not Edit details. Only the task list shows one
+        (&quot;Carrot · second sowing&quot;, <FigmaLink node="85809:87350">Figma S4.1</FigmaLink>)
+      </ForUx>
       {error && <p className={styles.errmsg}>{error}</p>}
 
       <CtaBar
@@ -740,7 +941,7 @@ export default function PlanEssentials() {
         </button>
         <button
           className={clsx(styles.btn, styles.primary, styles.sm)}
-          disabled={isLoading || !sowingDate}
+          disabled={isLoading}
           onClick={create}
           data-testid="create-plantings"
         >
@@ -764,7 +965,8 @@ export default function PlanEssentials() {
         <Sheet onClose={() => setChanging(null)}>
           <h2>Where does {nameIn(changingId)} go?</h2>
           <p className={styles.sub} style={{ margin: 0 }}>
-            In the ground {formatShort(spanStart)} to {endOf(changingId) ? formatShort(endOf(changingId)) : 'no end date'}.
+            In the ground {formatShort(spanStart)} to{' '}
+            {endOf(changingId) ? formatShort(endOf(changingId)) : 'no end date'}.
             {(() => {
               const others = plantingIds
                 .filter((id) => keyOf(id) !== changing && locationOf(id) === finalId)
@@ -782,7 +984,9 @@ export default function PlanEssentials() {
                 const others = plantingIds
                   .filter((id) => keyOf(id) !== changing && locationOf(id) === location.location_id)
                   .map(nameIn);
-                const occ = occOf(location.location_id);
+                const occ = changingOccupancy.find(
+                  (item) => item.location_id === location.location_id,
+                );
                 const meta = current
                   ? `Now${others.length ? ` · with ${others.join(' and ')}` : ''}`
                   : occ
@@ -805,10 +1009,14 @@ export default function PlanEssentials() {
                 );
               })}
           </div>
-          <p className={styles.help}>Only {nameIn(changingId)} moves. Dates and the nursery stay shared.</p>
-          <Undecided>what&apos;s free in each location uses the whole form&apos;s dates, not this variety&apos;s alone</Undecided>
+          <p className={styles.help}>
+            Only {nameIn(changingId)} moves. Dates and the nursery stay shared.
+          </p>
           <div className={styles.acts}>
-            <button className={clsx(styles.btn, styles.secondary, styles.md)} onClick={() => setChanging(null)}>
+            <button
+              className={clsx(styles.btn, styles.secondary, styles.md)}
+              onClick={() => setChanging(null)}
+            >
               Cancel
             </button>
             <button
@@ -817,7 +1025,9 @@ export default function PlanEssentials() {
               data-testid="move-confirm"
               onClick={() => {
                 setOverrides({ ...overrides, [changing]: sheetPick === finalId ? '' : sheetPick });
-                setShares(Object.fromEntries(Object.entries(shares).filter(([key]) => key !== changing)));
+                setShares(
+                  Object.fromEntries(Object.entries(shares).filter(([key]) => key !== changing)),
+                );
                 setChanging(null);
               }}
             >

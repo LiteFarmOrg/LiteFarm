@@ -26,7 +26,10 @@ import TaskTypeModel from '../../models/taskTypeModel.js';
 import { createFarmCrop } from './farmCrop.js';
 import {
   formatFarmCrop,
+  getTransplantOffset,
   mapManagementPlansToPlantings,
+  mapShownDaysToStoredDays,
+  mapStoredDaysToShownDays,
   type CropVarietyRow,
   type FarmCropRow,
   type ManagementPlanRow,
@@ -85,14 +88,20 @@ const getPlanRows = async (
     query.whereIn('management_plan.management_plan_group_id', filter.group_ids);
   }
   const rows = await query;
-  return rows.map((row: ManagementPlanRow & { management_plan_group?: { repetition_count: number | null } }) => ({
-    ...row,
-    planting_management_plans: (row.crop_management_plan as unknown as { planting_management_plans: ManagementPlanRow['planting_management_plans'] }).planting_management_plans,
-    management_plan_group_id:
-      row.management_plan_group && row.management_plan_group.repetition_count === null
-        ? row.management_plan_group_id
-        : null,
-  }));
+  return rows.map(
+    (row: ManagementPlanRow & { management_plan_group?: { repetition_count: number | null } }) => ({
+      ...row,
+      planting_management_plans: (
+        row.crop_management_plan as unknown as {
+          planting_management_plans: ManagementPlanRow['planting_management_plans'];
+        }
+      ).planting_management_plans,
+      management_plan_group_id:
+        row.management_plan_group && row.management_plan_group.repetition_count === null
+          ? row.management_plan_group_id
+          : null,
+    }),
+  );
 };
 
 export interface PlantingTask {
@@ -217,7 +226,9 @@ const withTasks = async (
 ): Promise<PlantingWithTasks[]> => {
   const tasksByPlan = await getTasksByPlan(plantings.map((planting) => planting.id));
   return plantings.map((planting) => {
-    const row = rows.find((plan) => plan.management_plan_id === planting.id) as PlanRowWithStartingFrom & {
+    const row = rows.find(
+      (plan) => plan.management_plan_id === planting.id,
+    ) as PlanRowWithStartingFrom & {
       crop_management_plan: { transplant_date: Date | null };
     };
     return {
@@ -270,10 +281,14 @@ const countStatuses = (statuses: PlantingStatus[]) => ({
 
 export type FarmCropWithCounts = FarmCrop & {
   photo_url: string | null;
+  archived_on: string | null;
   counts: { active: number; planned: number; past: number };
 };
 
-type FarmCropPhotoRow = { photo_override?: string | null; crop: { crop_photo_url?: string | null } };
+type FarmCropPhotoRow = {
+  photo_override?: string | null;
+  crop: { crop_photo_url?: string | null };
+};
 
 const photoUrlOf = (farmCrop: FarmCropRow) => {
   const row = farmCrop as unknown as FarmCropPhotoRow;
@@ -287,6 +302,11 @@ export const getFarmCrops = async (
   const farmCrops = (await getFarmCropRows(farm_id)).filter((row) => !ids || ids.includes(row.id));
   const varieties = await getCropVarietyRows(farm_id);
   const plans = await getPlanRows(farm_id);
+  const updatedAt = new Map(
+    (await knex('farm_crop').select('id', 'updated_at').where({ farm_id })).map(
+      (row: { id: number; updated_at: Date }) => [row.id, row.updated_at],
+    ),
+  );
   const today = await getFarmToday(farm_id);
   return farmCrops.map((farmCrop) => ({
     ...formatFarmCrop(
@@ -294,6 +314,9 @@ export const getFarmCrops = async (
       varieties.filter((variety) => variety.crop_id === farmCrop.crop_id),
     ),
     photo_url: photoUrlOf(farmCrop),
+    archived_on: farmCrop.archived
+      ? new Date(updatedAt.get(farmCrop.id)!).toISOString().split('T')[0]
+      : null,
     counts: countStatuses(
       plans
         .filter((plan) => plan.crop_variety.crop_id === farmCrop.crop_id)
@@ -318,6 +341,7 @@ export interface FarmCropBody {
   needs_transplant?: boolean | null;
   transplant_days?: number | null;
   name_override?: string | null;
+  photo_override?: string | null;
 }
 
 export const addFarmCrop = async (
@@ -363,10 +387,20 @@ export const addFarmCrop = async (
   const farmCrop = await createFarmCrop(trx, user_id, farm_id, crop_id, {
     lifecycle: values.lifecycle ?? catalogueCrop.lifecycle ?? null,
     can_be_cover_crop: values.can_be_cover_crop ?? catalogueCrop.can_be_cover_crop ?? false,
-    days_to_harvest: values.days_to_harvest ?? catalogueCrop.harvest_days ?? null,
+    days_to_harvest:
+      values.days_to_harvest != null
+        ? mapShownDaysToStoredDays(
+            values.days_to_harvest,
+            getTransplantOffset({
+              needs_transplant: values.needs_transplant ?? catalogueCrop.needs_transplant ?? null,
+              transplant_days: values.transplant_days ?? catalogueCrop.transplant_days ?? null,
+            }),
+          )
+        : (catalogueCrop.harvest_days ?? null),
     needs_transplant: values.needs_transplant ?? catalogueCrop.needs_transplant ?? null,
     transplant_days: values.transplant_days ?? catalogueCrop.transplant_days ?? null,
     name_override: values.name_override ?? null,
+    photo_override: values.photo_override ?? null,
   });
   return farmCrop.id;
 };
@@ -379,7 +413,11 @@ export const addVariety = async (
   body: { name: string; days_to_harvest?: number | null },
 ): Promise<string> => {
   /* @ts-expect-error known issue with models */
-  const farmCrop = await FarmCropModel.query(trx).findOne({ id: farm_crop_id, farm_id, deleted: false });
+  const farmCrop = await FarmCropModel.query(trx).findOne({
+    id: farm_crop_id,
+    farm_id,
+    deleted: false,
+  });
   if (!farmCrop) {
     throw new CropPlanError(404, 'Farm crop not found');
   }
@@ -390,7 +428,7 @@ export const addVariety = async (
       farm_id,
       crop_id: farmCrop.crop_id,
       crop_variety_name: body.name,
-      harvest_days: body.days_to_harvest ?? null,
+      harvest_days: mapShownDaysToStoredDays(body.days_to_harvest, getTransplantOffset(farmCrop)),
       ...(farmCrop.lifecycle && { lifecycle: farmCrop.lifecycle }),
       can_be_cover_crop: farmCrop.can_be_cover_crop,
       needs_transplant: farmCrop.needs_transplant,
@@ -544,7 +582,15 @@ export const createPlantings = async (
       : (cropVariety.harvest_days ?? farmCrop.days_to_harvest);
     const endDate = cover
       ? (body.termination_date ?? null)
-      : (body.harvest_date ?? (daysToHarvest != null ? addDays(body.sowing_date, daysToHarvest) : null));
+      : (body.harvest_date ??
+        (daysToHarvest != null
+          ? needs_transplant
+            ? addDays(
+                body.transplant_date!,
+                mapStoredDaysToShownDays(daysToHarvest, getTransplantOffset(farmCrop))!,
+              )
+            : addDays(body.sowing_date, daysToHarvest)
+          : null));
     if (!endDate) {
       throw new CropPlanError(
         400,
@@ -574,7 +620,7 @@ export const createPlantings = async (
       .upsertGraph(
         {
           crop_variety_id: cropVariety.crop_variety_id,
-          name: body.name || cropVariety.crop_variety_name || 'Planting',
+          name: body.name || null,
           notes: body.notes ?? null,
           management_plan_group_id,
           sowing_date_precision: body.sowing_date_precision ?? 'DAY',
@@ -600,10 +646,12 @@ export const createPlantings = async (
       );
     const rows = plan.crop_management_plan.planting_management_plans;
     const finalPmp = rows.find(
-      (row: { is_final_planting_management_plan: boolean }) => row.is_final_planting_management_plan,
+      (row: { is_final_planting_management_plan: boolean }) =>
+        row.is_final_planting_management_plan,
     );
     const nurseryPmp = rows.find(
-      (row: { is_final_planting_management_plan: boolean }) => !row.is_final_planting_management_plan,
+      (row: { is_final_planting_management_plan: boolean }) =>
+        !row.is_final_planting_management_plan,
     );
     const getTask = (due_date: string, task_type_id: number, extra: object) => ({
       due_date,
@@ -768,7 +816,9 @@ export const getOccupancy = async (
     await Promise.all(farmCropIds.map((farm_crop_id) => getPlantings(farm_id, { farm_crop_id })))
   )
     .flat()
-    .filter((planting, index, list) => list.findIndex((other) => other.id === planting.id) === index);
+    .filter(
+      (planting, index, list) => list.findIndex((other) => other.id === planting.id) === index,
+    );
   const plantings = all.filter(
     (planting) =>
       (planting.status === 'PLANNED' || planting.status === 'ACTIVE') &&
@@ -788,7 +838,11 @@ export const getOccupancy = async (
   }
   return [...byLocation.entries()].map(([location_id, list]) => {
     const used = peakOf(
-      list.map(({ planting, s, e }) => ({ share: Number(planting.final.share_percent ?? 0), s, e })),
+      list.map(({ planting, s, e }) => ({
+        share: Number(planting.final.share_percent ?? 0),
+        s,
+        e,
+      })),
       from,
       windowEnd,
     );
@@ -806,4 +860,198 @@ export const getOccupancy = async (
       })),
     };
   });
+};
+
+const getFarmCropRow = async (trx: Transaction, farm_id: string, farm_crop_id: number) => {
+  const farmCrop = await trx('farm_crop')
+    .where({ id: farm_crop_id, farm_id, deleted: false })
+    .first();
+  if (!farmCrop) {
+    throw new CropPlanError(404, 'Farm crop not found');
+  }
+  return farmCrop;
+};
+
+const audit = (user_id: string) => ({
+  updated_by_user_id: user_id,
+  updated_at: new Date().toISOString(),
+});
+
+const moveLinkRows = async (
+  trx: Transaction,
+  table: 'crop_variety_sale' | 'farm_expense_crop_variety',
+  key: 'sale_id' | 'farm_expense_id',
+  sums: string[],
+  from: string,
+  to: string,
+) => {
+  const lines = await trx(table).where({ crop_variety_id: from });
+  for (const line of lines) {
+    const existing = await trx(table)
+      .where({ [key]: line[key], crop_variety_id: to })
+      .first();
+    if (existing) {
+      await trx(table)
+        .where({ [key]: line[key], crop_variety_id: to })
+        .update(
+          Object.fromEntries(
+            sums.map((column) => [
+              column,
+              Number(existing[column] ?? 0) + Number(line[column] ?? 0),
+            ]),
+          ),
+        );
+      await trx(table)
+        .where({ [key]: line[key], crop_variety_id: from })
+        .delete();
+    } else {
+      await trx(table)
+        .where({ [key]: line[key], crop_variety_id: from })
+        .update({ crop_variety_id: to });
+    }
+  }
+  return lines.length;
+};
+
+export const deleteVariety = async (
+  trx: Transaction,
+  user_id: string,
+  farm_id: string,
+  farm_crop_id: number,
+  variety_id: string,
+) => {
+  const farmCrop = await getFarmCropRow(trx, farm_id, farm_crop_id);
+  const variety = await trx('crop_variety')
+    .where({
+      crop_variety_id: variety_id,
+      farm_id,
+      crop_id: farmCrop.crop_id,
+      deleted: false,
+      represents_crop: false,
+    })
+    .first();
+  if (!variety) {
+    throw new CropPlanError(404, 'Variety not found');
+  }
+  const noVariety = await trx('crop_variety')
+    .where({ farm_id, crop_id: farmCrop.crop_id, represents_crop: true, deleted: false })
+    .first();
+  if (!noVariety) {
+    throw new CropPlanError(409, 'This crop has no "No variety" row');
+  }
+  const plantings = await trx('management_plan')
+    .where({ crop_variety_id: variety_id })
+    .update({ crop_variety_id: noVariety.crop_variety_id, ...audit(user_id) });
+  const sale_lines = await moveLinkRows(
+    trx,
+    'crop_variety_sale',
+    'sale_id',
+    ['quantity', 'sale_value'],
+    variety_id,
+    noVariety.crop_variety_id,
+  );
+  const expense_allocations = await moveLinkRows(
+    trx,
+    'farm_expense_crop_variety',
+    'farm_expense_id',
+    ['allocated_value'],
+    variety_id,
+    noVariety.crop_variety_id,
+  );
+  await trx('crop_variety')
+    .where({ crop_variety_id: variety_id })
+    .update({ deleted: true, ...audit(user_id) });
+  return { plantings, sale_lines, expense_allocations };
+};
+
+export const deleteFarmCrop = async (
+  trx: Transaction,
+  user_id: string,
+  farm_id: string,
+  farm_crop_id: number,
+) => {
+  const farmCrop = await getFarmCropRow(trx, farm_id, farm_crop_id);
+  const varietyIds = trx('crop_variety')
+    .select('crop_variety_id')
+    .where({ farm_id, crop_id: farmCrop.crop_id });
+  const [{ count: plantings }] = await trx('management_plan')
+    .whereIn('crop_variety_id', varietyIds)
+    .where({ deleted: false })
+    .count();
+  const [{ count: saleLines }] = await trx('crop_variety_sale')
+    .whereIn('crop_variety_id', varietyIds)
+    .count();
+  const [{ count: expenses }] = await trx('farm_expense_crop_variety')
+    .whereIn('crop_variety_id', varietyIds)
+    .count();
+  if (Number(plantings) + Number(saleLines) + Number(expenses) > 0) {
+    throw new CropPlanError(
+      409,
+      `In use: ${plantings} plantings, ${saleLines} sale lines, ${expenses} expense allocations`,
+    );
+  }
+  await trx('crop_variety')
+    .where({ farm_id, crop_id: farmCrop.crop_id, deleted: false })
+    .update({ deleted: true, ...audit(user_id) });
+  await trx('farm_crop')
+    .where({ id: farm_crop_id })
+    .update({ deleted: true, ...audit(user_id) });
+};
+
+export const setFarmCropArchived = async (
+  trx: Transaction,
+  user_id: string,
+  farm_id: string,
+  farm_crop_id: number,
+  archived: boolean,
+) => {
+  await getFarmCropRow(trx, farm_id, farm_crop_id);
+  await trx('farm_crop')
+    .where({ id: farm_crop_id })
+    .update({ archived, ...audit(user_id) });
+};
+
+export const logHarvest = async (
+  trx: Transaction,
+  user_id: string,
+  farm_id: string,
+  planting_id: number,
+  body: { date: string; amount?: number | null; last_harvest?: boolean },
+) => {
+  const [plan] = await getPlanRows(farm_id, { management_plan_ids: [planting_id] });
+  if (!plan) {
+    throw new CropPlanError(404, 'Planting not found');
+  }
+  if (plan.complete_date || plan.abandon_date) {
+    throw new CropPlanError(409, 'This planting has ended');
+  }
+  const finalPmp = plan.planting_management_plans.find(
+    (row) => row.is_final_planting_management_plan === true,
+  )!;
+  const finalRow = finalPmp as unknown as {
+    planting_management_plan_id: string;
+    location_id: string | null;
+  };
+  const harvestTaskType = await getTaskType(trx, 'HARVEST_TASK');
+  /* @ts-expect-error known issue with models */
+  const task = await TaskModel.query(trx)
+    .context({ user_id })
+    .upsertGraph(
+      {
+        due_date: body.date,
+        complete_date: body.date,
+        task_type_id: harvestTaskType.task_type_id,
+        owner_user_id: user_id,
+        assignee_user_id: user_id,
+        harvest_task: body.amount
+          ? { actual_quantity: body.amount, actual_quantity_unit: 'kg' }
+          : { harvest_everything: false },
+        ...(finalRow.location_id && { locations: [{ location_id: finalRow.location_id }] }),
+        managementPlans: [{ planting_management_plan_id: finalRow.planting_management_plan_id }],
+      },
+      { relate: ['locations', 'managementPlans'] },
+    );
+  if (body.last_harvest) {
+    await endPlantingsForTask(trx, user_id, task.task_id, body.date, false);
+  }
 };

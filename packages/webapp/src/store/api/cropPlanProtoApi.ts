@@ -35,6 +35,7 @@ export interface ProtoFarmCrop {
   needs_transplant: boolean | null;
   transplant_days: number | null;
   archived: boolean;
+  archived_on: string | null;
   varieties: ProtoVariety[];
   photo_url?: string | null;
   counts: { active: number; planned: number; past: number };
@@ -81,6 +82,7 @@ export interface FarmCropBody {
   can_be_cover_crop?: boolean;
   days_to_harvest?: number | null;
   name_override?: string | null;
+  photo_override?: string | null;
 }
 
 export interface PlantingBody {
@@ -94,7 +96,11 @@ export interface PlantingBody {
   termination_date?: string | null;
   nursery?: { location_id: string } | null;
   final: { location_id: string; share_percent?: number | null };
-  final_overrides?: { variety_id: string | null; location_id: string; share_percent?: number | null }[];
+  final_overrides?: {
+    variety_id: string | null;
+    location_id: string;
+    share_percent?: number | null;
+  }[];
 }
 
 export interface OccupancyPlanting {
@@ -113,7 +119,11 @@ export interface LocationOccupancy {
   plantings: OccupancyPlanting[];
 }
 
-export type CompleteTaskPath = 'plant_task' | 'transplant_task' | 'harvest_task' | 'field_work_task';
+export type CompleteTaskPath =
+  | 'plant_task'
+  | 'transplant_task'
+  | 'harvest_task'
+  | 'field_work_task';
 
 export const cropPlanProtoApi = api.injectEndpoints({
   endpoints: (build) => ({
@@ -159,16 +169,46 @@ export const cropPlanProtoApi = api.injectEndpoints({
       query: ({ id, ...body }) => ({ url: `/planting/${id}/abandon`, method: 'PATCH', body }),
       invalidatesTags: ['Plantings', 'FarmCrops'],
     }),
-    completeTask: build.mutation<unknown, { path: CompleteTaskPath; task_id: number; body: object }>(
-      {
-        query: ({ path, task_id, body }) => ({
-          url: `/task/complete/${path}/${task_id}`,
-          method: 'PATCH',
-          body,
-        }),
-        invalidatesTags: ['Plantings', 'FarmCrops'],
-      },
-    ),
+    archiveFarmCrop: build.mutation<ProtoFarmCrop, { id: number; archived: boolean }>({
+      query: ({ id, archived }) => ({
+        url: `/farm_crop/${id}`,
+        method: 'PATCH',
+        body: { archived },
+      }),
+      invalidatesTags: ['FarmCrops'],
+    }),
+    deleteFarmCrop: build.mutation<void, number>({
+      query: (id) => ({ url: `/farm_crop/${id}`, method: 'DELETE' }),
+      invalidatesTags: ['FarmCrops', 'Plantings'],
+    }),
+    deleteVariety: build.mutation<
+      { plantings: number; sale_lines: number; expense_allocations: number },
+      { farm_crop_id: number; variety_id: string }
+    >({
+      query: ({ farm_crop_id, variety_id }) => ({
+        url: `/farm_crop/${farm_crop_id}/variety/${variety_id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['FarmCrops', 'Plantings'],
+    }),
+    logHarvest: build.mutation<
+      ProtoPlanting,
+      { id: number; date: string; amount: number | null; last_harvest: boolean }
+    >({
+      query: ({ id, ...body }) => ({ url: `/planting/${id}/harvest`, method: 'POST', body }),
+      invalidatesTags: ['Plantings', 'FarmCrops'],
+    }),
+    completeTask: build.mutation<
+      unknown,
+      { path: CompleteTaskPath; task_id: number; body: object }
+    >({
+      query: ({ path, task_id, body }) => ({
+        url: `/task/complete/${path}/${task_id}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['Plantings', 'FarmCrops'],
+    }),
   }),
 });
 
@@ -182,4 +222,8 @@ export const {
   useAddPlantingsMutation,
   useAbandonPlantingMutation,
   useCompleteTaskMutation,
+  useArchiveFarmCropMutation,
+  useDeleteFarmCropMutation,
+  useDeleteVarietyMutation,
+  useLogHarvestMutation,
 } = cropPlanProtoApi;

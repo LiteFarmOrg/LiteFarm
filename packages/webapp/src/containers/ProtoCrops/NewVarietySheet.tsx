@@ -15,8 +15,12 @@
 
 import { useState } from 'react';
 import clsx from 'clsx';
-import { ProtoFarmCrop, ProtoVariety, useAddVarietyMutation } from '../../store/api/cropPlanProtoApi';
-import { Sheet, Undecided, cropName, errorText, styles } from './common';
+import {
+  ProtoFarmCrop,
+  ProtoVariety,
+  useAddVarietyMutation,
+} from '../../store/api/cropPlanProtoApi';
+import { ForDevs, ForUx, Sheet, cropName, errorText, styles } from './common';
 
 export default function NewVarietySheet({
   farmCrop,
@@ -41,7 +45,9 @@ export default function NewVarietySheet({
       setError('Give the variety a name.');
       return;
     }
-    if (farmCrop.varieties.some((variety) => variety.name?.toLowerCase() === trimmed.toLowerCase())) {
+    if (
+      farmCrop.varieties.some((variety) => variety.name?.toLowerCase() === trimmed.toLowerCase())
+    ) {
       setError(`${trimmed} is already a ${crop} variety.`);
       return;
     }
@@ -81,7 +87,9 @@ export default function NewVarietySheet({
           <input
             type="number"
             min="1"
-            placeholder={farmCrop.days_to_harvest ? `${farmCrop.days_to_harvest} · from ${crop}` : ''}
+            placeholder={
+              farmCrop.days_to_harvest ? `${farmCrop.days_to_harvest} · from ${crop}` : ''
+            }
             value={days}
             onChange={(event) => setDays(event.target.value)}
             data-testid="new-variety-days"
@@ -91,10 +99,20 @@ export default function NewVarietySheet({
         <p className={styles.help}>
           {farmCrop.days_to_harvest
             ? `Blank uses ${crop}'s ${farmCrop.days_to_harvest} days.`
-            : `Blank uses ${crop}'s numbers.`}
+            : `${crop} has no days to harvest, so a blank gives no harvest estimate.`}
         </p>
       </div>
-      {fromPlan && <Undecided>the variety is saved at once (POST), even if the plan form is then left</Undecided>}
+      {fromPlan && (
+        <>
+          <ForUx>
+            the new variety stays on the farm even if the plan form is then left without creating
+            plantings
+          </ForUx>
+          <ForDevs>
+            the variety is saved at once (POST) when the farmer taps Save in this New variety pop-up
+          </ForDevs>
+        </>
+      )}
       <div className={styles.acts}>
         <button className={clsx(styles.btn, styles.secondary, styles.md)} onClick={onClose}>
           Cancel

@@ -24,5 +24,6 @@ router.get('/occupancy', checkScope(['get:management_plan']), controller.getOccu
 router.get('/:id', checkScope(['get:management_plan']), controller.getPlanting());
 router.post('/', checkScope(['add:management_plan']), controller.addPlantings());
 router.patch('/:id/abandon', checkScope(['delete:management_plan']), controller.abandonPlanting());
+router.post('/:id/harvest', checkScope(['add:task']), controller.logHarvest());
 
 export default router;

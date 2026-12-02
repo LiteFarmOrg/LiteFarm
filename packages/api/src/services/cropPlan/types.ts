@@ -30,7 +30,7 @@ export interface Pin {
 
 export interface PlantingLocation {
   location_id: string | null;
-  share_percent: number | null;
+  share_percent: number;
   share_set_by_user: boolean;
   pin: Pin | null;
 }

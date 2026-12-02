@@ -21,9 +21,11 @@ import {
   ChipStatus,
   CropThumb,
   FigmaVsUx,
+  FigmaLink,
+  UxLink,
   PlusCircle,
   StatusTag,
-  Undecided,
+  ForUx,
   cropName,
   photoOf,
   styles,
@@ -41,13 +43,17 @@ const varietiesText = (farmCrop: ProtoFarmCrop) => {
   if (!names.length) {
     return 'No varieties';
   }
-  return names.length > 2 ? `${names.slice(0, 2).join(', ')}, +${names.length - 2}` : names.join(', ');
+  return names.length > 2
+    ? `${names.slice(0, 2).join(', ')}, +${names.length - 2}`
+    : names.join(', ');
 };
 
 export default function CropsLanding() {
   const navigate = useNavigate();
   const notInPrototype = useNotInPrototype();
-  const { data: farmCrops = [], isLoading } = useGetFarmCropsQuery();
+  const { data: allFarmCrops = [], isLoading } = useGetFarmCropsQuery();
+  const farmCrops = allFarmCrops.filter((farmCrop) => !farmCrop.archived);
+  const archived = allFarmCrops.filter((farmCrop) => farmCrop.archived);
   const catalogue = useCatalogue();
   const [search, setSearch] = useState('');
 
@@ -65,8 +71,7 @@ export default function CropsLanding() {
   const shown = farmCrops
     .filter((farmCrop) => cropName(farmCrop).toLowerCase().includes(term))
     .sort(
-      (a, b) =>
-        ORDER[topStatus(a)] - ORDER[topStatus(b)] || cropName(a).localeCompare(cropName(b)),
+      (a, b) => ORDER[topStatus(a)] - ORDER[topStatus(b)] || cropName(a).localeCompare(cropName(b)),
     );
 
   const tiles: [string, string, number][] = [
@@ -112,10 +117,16 @@ export default function CropsLanding() {
           </button>
         ))}
       </div>
-      <Undecided>
-        &quot;Crops without a plan&quot; is counted on the client: 0 Active and 0 Planned (Past only counts too)
-      </Undecided>
-      <FigmaVsUx>Figma: count bubbles per status on each card; UX prototype: one status tag (the crop&apos;s top status)</FigmaVsUx>
+      <ForUx>
+        Should a crop whose plantings are all Past (harvested or abandoned) count under &quot;Crops
+        without a plan&quot;? Does the tile mean &quot;nothing coming up&quot; or &quot;never
+        planted&quot;?
+      </ForUx>
+      <FigmaVsUx>
+        <FigmaLink node="85809:86627" />: each crop card shows a count for each status. <UxLink />:
+        each card shows one tag: Active if the crop has an Active planting, else Planned, else No
+        plan
+      </FigmaVsUx>
       <div className={styles.section}>
         <div className={styles.sectionHead}>
           <h2>Your crops</h2>
@@ -131,7 +142,11 @@ export default function CropsLanding() {
                 className={styles.tile}
               >
                 <span className={styles.ph}>
-                  <CropThumb src={photoOf(farmCrop, catalogue)} name={cropName(farmCrop)} className="" />
+                  <CropThumb
+                    src={photoOf(farmCrop, catalogue)}
+                    name={cropName(farmCrop)}
+                    className=""
+                  />
                 </span>
                 <StatusTag status={topStatus(farmCrop)} />
                 <span className={styles.info}>
@@ -161,6 +176,32 @@ export default function CropsLanding() {
           ))
         )}
       </div>
+      {archived.length > 0 && (
+        <div className={styles.section}>
+          <div className={styles.sectionHead}>
+            <h2>Archived crops</h2>
+          </div>
+          <div className={styles.rows}>
+            {archived.map((farmCrop) => (
+              <Link
+                key={farmCrop.id}
+                to={`${BASE}/${farmCrop.id}`}
+                className={clsx(styles.row, styles.rowMuted)}
+                data-testid={`archived-crop-${farmCrop.id}`}
+              >
+                <span className={styles.main}>
+                  <span className={styles.t}>{cropName(farmCrop)}</span>
+                  <span className={styles.m}>{varietiesText(farmCrop)}</span>
+                </span>
+              </Link>
+            ))}
+          </div>
+          <ForUx>
+            where archived crops are found: Figma draws Restore (S1.5) but no way back to an
+            archived crop. The code prototype lists them here, out of the grid and the counts
+          </ForUx>
+        </div>
+      )}
     </div>
   );
 }

@@ -68,14 +68,31 @@ export interface ManagementPlanRow {
 const toDateString = (date: DateValue): string | null =>
   date ? date.toISOString().split('T')[0] : null;
 
-export const mapCropVarietyToVariety = (cropVariety: CropVarietyRow): Variety | null => {
+export const getTransplantOffset = (farmCrop: {
+  needs_transplant: boolean | null;
+  transplant_days: number | null;
+}): number =>
+  farmCrop.needs_transplant && farmCrop.transplant_days != null ? farmCrop.transplant_days : 0;
+
+export const mapStoredDaysToShownDays = (stored: number | null, offset: number): number | null =>
+  stored == null ? null : Math.max(stored - offset, 0);
+
+export const mapShownDaysToStoredDays = (
+  shown: number | null | undefined,
+  offset: number,
+): number | null => (shown == null ? null : shown + offset);
+
+export const mapCropVarietyToVariety = (
+  cropVariety: CropVarietyRow,
+  offset = 0,
+): Variety | null => {
   if (cropVariety.represents_crop) {
     return null;
   }
   return {
     id: cropVariety.crop_variety_id,
     name: cropVariety.crop_variety_name,
-    days_to_harvest: cropVariety.harvest_days,
+    days_to_harvest: mapStoredDaysToShownDays(cropVariety.harvest_days, offset),
   };
 };
 
@@ -89,12 +106,15 @@ export const formatFarmCrop = (
   name_override: farmCrop.name_override,
   lifecycle: farmCrop.lifecycle,
   can_be_cover_crop: farmCrop.can_be_cover_crop,
-  days_to_harvest: farmCrop.days_to_harvest,
+  days_to_harvest: mapStoredDaysToShownDays(
+    farmCrop.days_to_harvest,
+    getTransplantOffset(farmCrop),
+  ),
   needs_transplant: farmCrop.needs_transplant,
   transplant_days: farmCrop.transplant_days,
   archived: farmCrop.archived,
   varieties: cropVarieties
-    .map(mapCropVarietyToVariety)
+    .map((cropVariety) => mapCropVarietyToVariety(cropVariety, getTransplantOffset(farmCrop)))
     .filter((variety): variety is Variety => variety !== null),
 });
 

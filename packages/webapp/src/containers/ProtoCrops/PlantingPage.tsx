@@ -13,7 +13,7 @@
  *  GNU General Public License for more details, see <https://www.gnu.org/licenses/>.
  */
 import { ReactNode, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import clsx from 'clsx';
 import {
   CompleteTaskPath,
@@ -23,6 +23,7 @@ import {
   useGetFarmCropsQuery,
   useGetPlantingQuery,
   useGetPlantingsQuery,
+  useLogHarvestMutation,
 } from '../../store/api/cropPlanProtoApi';
 import PlantIcon from '../../assets/images/task/Plant.svg?react';
 import TransplantIcon from '../../assets/images/task/Transplant.svg?react';
@@ -34,9 +35,13 @@ import {
   CalendarIcon,
   DateInput,
   FigmaVsUx,
+  FigmaLink,
+  UxLink,
   Sheet,
   StatusTag,
-  Undecided,
+  ForDevs,
+  FyiForDevs,
+  ForUx,
   cropName,
   errorText,
   formatDate,
@@ -94,6 +99,7 @@ export default function PlantingPage() {
   const { nameOf } = useCroplandLocations();
   const [completeTask, { isLoading: completing }] = useCompleteTaskMutation();
   const [abandonPlanting, { isLoading: abandoning }] = useAbandonPlantingMutation();
+  const [logHarvest, { isLoading: logging }] = useLogHarvestMutation();
 
   const [dialog, setDialog] = useState<'harvest' | 'abandon' | 'menu' | null>(null);
   const [harvestDate, setHarvestDate] = useState(today());
@@ -162,9 +168,28 @@ export default function PlantingPage() {
   };
 
   const saveHarvest = async () => {
+    if (!open(harvest)) {
+      setError('');
+      const result = await logHarvest({
+        id,
+        date: harvestDate,
+        amount: amount ? Number(amount) : null,
+        last_harvest: lastHarvest,
+      });
+      if ('error' in result) {
+        setError(errorText(result.error));
+        return;
+      }
+      setDialog(null);
+      return;
+    }
     const task: Record<string, unknown> = { complete_date: harvestDate };
     if (amount) {
-      task.harvest_task = { task_id: harvest!.task_id, actual_quantity: Number(amount), actual_quantity_unit: 'kg' };
+      task.harvest_task = {
+        task_id: harvest!.task_id,
+        actual_quantity: Number(amount),
+        actual_quantity_unit: 'kg',
+      };
     }
     const ok = await run('harvest_task', harvest!.task_id, {
       task,
@@ -240,38 +265,64 @@ export default function PlantingPage() {
           {next.text}
         </button>
       )}
+      {next && (
+        <ForUx>
+          Who can tap Mark as …: anyone on the farm, workers included, or only some roles?
+        </ForUx>
+      )}
       {next?.text === 'Mark as planted' && (
-        <Undecided>
-          no date asked; sends the device&apos;s today as complete_date (the API works out status with the farm&apos;s today).
-          Seeding task assigned to you if unassigned
-        </Undecided>
+        <>
+          <ForUx>Does Mark as planted ask when it was planted, or use today?</ForUx>
+          <ForDevs>
+            Which today do the Mark as … buttons send: the device&apos;s date or the farm&apos;s?
+            The API works out status with the farm&apos;s
+          </ForDevs>
+        </>
       )}
       {next?.text === 'Mark as transplanted' && (
         <>
           <p className={styles.help} style={{ marginTop: -8 }}>
-            Seedlings are in {planting.nursery?.location_id ? nameOf(planting.nursery.location_id) : 'the nursery'}.
-            Transplant into {nameOf(planting.final.location_id)} planned for {formatShort(planting.transplant_date)}.
+            Seedlings are in{' '}
+            {planting.nursery?.location_id ? nameOf(planting.nursery.location_id) : 'the nursery'}.
+            Transplant into {nameOf(planting.final.location_id)} planned for{' '}
+            {formatShort(planting.transplant_date)}.
           </p>
-          <Undecided>
-            no date asked; sends today. Done before the planned date, the transplant date and harvest estimate stay as
-            planned
-          </Undecided>
-          <FigmaVsUx>Figma: nothing moves when transplanted early; UX prototype: the transplant date becomes today and draft tasks follow</FigmaVsUx>
+          <ForUx>
+            Does Mark as transplanted ask when it was transplanted? Done early, do the transplant
+            date and the harvest estimate move?
+          </ForUx>
+          <FigmaVsUx>
+            <FigmaLink node="87162:9104" />: nothing moves when transplanted early; <UxLink />: the
+            transplant date becomes today and draft tasks follow
+          </FigmaVsUx>
         </>
       )}
       {next?.text === 'Mark as terminated' && (
-        <Undecided>no Figma screen; completing the Termination task ends the planting</Undecided>
+        <ForUx>How does a cover crop planting end? No screen draws it</ForUx>
       )}
       {!ended && !next && harvest?.completed && (
         <>
-          <button className={clsx(styles.btn, styles.primary, styles.block)} disabled>
+          <button
+            className={clsx(styles.btn, styles.primary, styles.block)}
+            onClick={() => {
+              setHarvestDate(today());
+              setAmount('');
+              setLastHarvest(false);
+              setDialog('harvest');
+            }}
+            data-testid="log-another-harvest"
+          >
             Log a harvest
           </button>
-          <Undecided>a second harvest is not built: the only Harvest task is already complete</Undecided>
+          <FyiForDevs>
+            each later picking adds a completed Harvest task linked to this planting
+          </FyiForDevs>
         </>
       )}
       {!ended && !next && !harvest?.completed && (
-        <Undecided>no next step: every task is closed but the planting is still {planting.status}</Undecided>
+        <ForDevs>
+          no next step: every task is closed but the planting is still {planting.status}
+        </ForDevs>
       )}
       {planting.status === 'HARVESTED' && (
         <button
@@ -348,31 +399,19 @@ export default function PlantingPage() {
           ) : (
             <KV k="Estimated harvest">around {formatDate(planting.harvest_date)}</KV>
           )}
-          {together.length > 0 && (
-            <KV k="Planned together with">
-              {together.map((other) => (
-                <Link
-                  key={other.id}
-                  to={`${BASE}/planting/${other.id}`}
-                  className={styles.link}
-                  style={{ marginRight: 8, fontSize: 13 }}
-                >
-                  {varietyName(farmCrop, other.variety_id)}
-                </Link>
-              ))}
-            </KV>
-          )}
         </div>
         <span className={styles.help}>
-          {planting.final.share_set_by_user ? 'Share set by you' : 'Share: even split'} · planting #{planting.id}
+          {planting.final.share_set_by_user ? 'Share set by you' : 'Share: even split'} · planting #
+          {planting.id}
         </span>
       </div>
-
       <div className={styles.section}>
         <h2>Add details when they matter</h2>
         {[
           ['Planting method & seeding', 'Spacing, seed amount, seeding guidance'],
-          planting.cover_crop ? ['Termination', 'Method and notes'] : ['Harvest', 'Expected yield, harvest notes'],
+          planting.cover_crop
+            ? ['Termination', 'Method and notes']
+            : ['Harvest', 'Expected yield, harvest notes'],
         ].map(([label, detail]) => (
           <button key={label} className={styles.addrowTwo} onClick={() => notInPrototype(label)}>
             <span>+ {label}</span>
@@ -388,7 +427,15 @@ export default function PlantingPage() {
             <p className={styles.qaLab}>Plan ahead</p>
             <div className={styles.quickadd} aria-label="Plan ahead">
               {PREP.map((prep) => (
-                <button key={prep} onClick={() => notInPrototype(`+ ${prep} task`, 'due date offset from sowing (UX prototype: 2 weeks, 1 week, same day)')}>
+                <button
+                  key={prep}
+                  onClick={() =>
+                    notInPrototype(
+                      `+ ${prep} task`,
+                      'due date offset from sowing (UX prototype: 2 weeks, 1 week, same day)',
+                    )
+                  }
+                >
                   + {prep}
                 </button>
               ))}
@@ -424,13 +471,38 @@ export default function PlantingPage() {
                     </span>
                   </span>
                 </span>
-                <StatusTag status={task.completed ? 'COMPLETED' : task.abandoned ? 'ABANDONED' : 'PLANNED'} />
+                <StatusTag
+                  status={task.completed ? 'COMPLETED' : task.abandoned ? 'ABANDONED' : 'PLANNED'}
+                />
               </button>
             );
           })}
         </div>
-        <FigmaVsUx>Figma: plain task rows (&quot;Seeding · due May 3&quot;, &quot;no instructions yet&quot;); UX prototype: task cards with icon, assignee and date</FigmaVsUx>
+        <FigmaVsUx>
+          <FigmaLink node="85809:86963" />: plain task rows (&quot;Seeding · due May 3&quot;,
+          &quot;no instructions yet&quot;); <UxLink />: task cards with icon, assignee and date
+        </FigmaVsUx>
       </div>
+
+      {together.length > 0 && (
+        <>
+          <p className={styles.togetherNote}>
+            Planned together with{' '}
+            {new Intl.ListFormat('en', { type: 'conjunction' }).format(
+              together.map((other) => varietyName(farmCrop, other.variety_id)),
+            )}
+            . Edits here change this planting only.
+          </p>
+          <FigmaVsUx>
+            <FigmaLink node="85809:88782">Figma F2.7</FigmaLink> shows which plantings were planned
+            together; the <UxLink /> doesn&apos;t
+          </FigmaVsUx>
+          <ForUx>
+            Does the planting page show which plantings were planned together, and does the task
+            list group their tasks (<FigmaLink node="85809:88837">Figma F2.8</FigmaLink>)?
+          </ForUx>
+        </>
+      )}
 
       {dialog === 'menu' && (
         <Sheet onClose={() => setDialog(null)}>
@@ -445,7 +517,10 @@ export default function PlantingPage() {
               </span>
             </button>
             {!ended && (
-              <button className={styles.row} onClick={() => notInPrototype('Copy to another location')}>
+              <button
+                className={styles.row}
+                onClick={() => notInPrototype('Copy to another location')}
+              >
                 <span className={styles.main}>
                   <span className={styles.t}>Copy to another location</span>
                   <span className={styles.m}>Same crop, variety and dates. You pick where.</span>
@@ -463,7 +538,9 @@ export default function PlantingPage() {
               >
                 <span className={styles.main}>
                   <span className={styles.t}>Abandon this planting</span>
-                  <span className={styles.m}>Keeps the record and abandons its open tasks. Restore any time.</span>
+                  <span className={styles.m}>
+                    Keeps the record and abandons its open tasks. Restore any time.
+                  </span>
                 </span>
               </button>
             )}
@@ -475,7 +552,10 @@ export default function PlantingPage() {
               </span>
             </button>
           </div>
-          <button className={clsx(styles.btn, styles.ghost, styles.md)} onClick={() => setDialog(null)}>
+          <button
+            className={clsx(styles.btn, styles.ghost, styles.md)}
+            onClick={() => setDialog(null)}
+          >
             Cancel
           </button>
         </Sheet>
@@ -508,7 +588,9 @@ export default function PlantingPage() {
               <span className={styles.unit}>kg</span>
             </span>
           </div>
-          <Undecided>unit fixed to kg; Figma shows a unit but no picker</Undecided>
+          <ForUx>
+            Which unit does a harvest amount use? Figma shows &quot;220 kg&quot; but no unit picker
+          </ForUx>
           <div className={styles.field}>
             <button
               className={styles.check}
@@ -521,23 +603,32 @@ export default function PlantingPage() {
               Last harvest of the season
             </button>
             <p className={styles.help}>
-              Ticked, the planting moves to Past and its open tasks close. Left empty, it stays Active for the next
-              picking.
+              Ticked, the planting moves to Past and its open tasks close. Left empty, it stays
+              Active for the next picking.
             </p>
           </div>
-          <Undecided>open tasks do not close; only the planting ends</Undecided>
-          {!lastHarvest && (
-            <Undecided>left empty: the Harvest task completes, and a next picking cannot be logged</Undecided>
+          <ForDevs>
+            Figma says the last harvest closes the planting&apos;s open tasks: are they abandoned,
+            as Abandon does, or completed?
+          </ForDevs>
+          {farmCrop?.lifecycle === 'PERENNIAL' && (
+            <ForUx>
+              Does a perennial end with &quot;Last harvest of the season&quot;, or stay open from
+              year to year and end only when it&apos;s removed? (UX 4, still open)
+            </ForUx>
           )}
           {error && <p className={styles.errmsg}>{error}</p>}
           <div className={styles.acts}>
-            <button className={clsx(styles.btn, styles.secondary, styles.md)} onClick={() => setDialog(null)}>
+            <button
+              className={clsx(styles.btn, styles.secondary, styles.md)}
+              onClick={() => setDialog(null)}
+            >
               Cancel
             </button>
             <button
               className={clsx(styles.btn, styles.primary, styles.md)}
               onClick={saveHarvest}
-              disabled={completing}
+              disabled={completing || logging}
               data-testid="save-harvest"
             >
               Save harvest
@@ -560,7 +651,11 @@ export default function PlantingPage() {
               {ABANDON_REASONS.map((value) => (
                 <button
                   key={value}
-                  className={clsx(styles.btn, reason === value ? styles.teal : styles.secondary, styles.sm)}
+                  className={clsx(
+                    styles.btn,
+                    reason === value ? styles.teal : styles.secondary,
+                    styles.sm,
+                  )}
                   aria-pressed={reason === value}
                   onClick={() => setReason(reason === value ? null : value)}
                   data-testid={`reason-${value}`}
@@ -575,11 +670,19 @@ export default function PlantingPage() {
             <label className={styles.lab}>Date</label>
             <DateInput value={abandonDate} onChange={setAbandonDate} testId="abandon-date" />
           </div>
-          <FigmaVsUx>Figma: asks the date, reason as a picker; UX prototype: no date (today), reason as buttons</FigmaVsUx>
-          <Undecided>reason stored as sent; open tasks abandoned with reason OTHER</Undecided>
+          <FigmaVsUx>
+            <FigmaLink node="85809:87164" />: asks the date, reason as a picker; <UxLink />: no date
+            (today), reason as buttons
+          </FigmaVsUx>
+          <FyiForDevs>
+            the reason is stored as sent; open tasks are abandoned with reason OTHER, as today
+          </FyiForDevs>
           {error && <p className={styles.errmsg}>{error}</p>}
           <div className={styles.acts}>
-            <button className={clsx(styles.btn, styles.secondary, styles.md)} onClick={() => setDialog(null)}>
+            <button
+              className={clsx(styles.btn, styles.secondary, styles.md)}
+              onClick={() => setDialog(null)}
+            >
               Keep it
             </button>
             <button

@@ -18,6 +18,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import clsx from 'clsx';
 import {
   ProtoPlanting,
+  useArchiveFarmCropMutation,
+  useDeleteFarmCropMutation,
   useGetFarmCropsQuery,
   useGetPlantingsQuery,
 } from '../../store/api/cropPlanProtoApi';
@@ -27,10 +29,16 @@ import {
   Back,
   ChevronRight,
   FigmaVsUx,
+  FigmaLink,
+  UxLink,
   PlusCircle,
+  Sheet,
   StatusTag,
-  Undecided,
+  ForDevs,
+  FyiForDevs,
+  ForUx,
   cropName,
+  errorText,
   formatDate,
   formatShort,
   lifeText,
@@ -56,12 +64,99 @@ export default function CropPage() {
   const catalogue = useCatalogue();
   const [showPast, setShowPast] = useState(false);
   const [newVarietyOpen, setNewVarietyOpen] = useState(false);
+  const [deleteDialog, setDeleteDialog] = useState<'delete' | 'archive' | null>(null);
+  const [deleteError, setDeleteError] = useState('');
+  const [archiveFarmCrop, { isLoading: archiving }] = useArchiveFarmCropMutation();
+  const [deleteFarmCrop, { isLoading: deleting }] = useDeleteFarmCropMutation();
 
   if (!farmCrop) {
     return <div className={styles.page}>Loading…</div>;
   }
   const crop = cropName(farmCrop);
   const varieties = farmCrop.varieties;
+
+  const setArchived = async (archived: boolean) => {
+    setDeleteError('');
+    const result = await archiveFarmCrop({ id: farm_crop_id, archived });
+    if ('error' in result) {
+      setDeleteError(errorText(result.error));
+      return;
+    }
+    setDeleteDialog(null);
+  };
+
+  const onDelete = async () => {
+    setDeleteError('');
+    const result = await deleteFarmCrop(farm_crop_id);
+    if ('error' in result) {
+      setDeleteError(errorText(result.error));
+      setDeleteDialog('archive');
+      return;
+    }
+    navigate(BASE);
+  };
+
+  if (farmCrop.archived) {
+    return (
+      <div className={styles.page}>
+        <Back to={BASE}>Crops</Back>
+        <div className={styles.head}>
+          <h1>{crop}</h1>
+          <div className={styles.chipRow}>
+            <span className={styles.archivedChip}>Archived</span>
+          </div>
+        </div>
+        <div className={styles.archivedNote}>
+          Archived {formatShort(farmCrop.archived_on)}. Hidden from your crop lists and pickers.
+          Every planting and past season is kept.
+        </div>
+        <button
+          className={clsx(styles.btn, styles.primary, styles.block)}
+          onClick={() => setArchived(false)}
+          disabled={archiving}
+          data-testid="restore-crop"
+        >
+          Restore {crop}
+        </button>
+        {deleteError && <p className={styles.errmsg}>{deleteError}</p>}
+        <ForDevs>
+          Should farm_crop get an archive date column? The page shows the farm crop&apos;s last
+          update instead
+        </ForDevs>
+        <ForUx>
+          When a crop with Planned or Active plantings is archived, do those plantings keep running?
+        </ForUx>
+        <div className={styles.section}>
+          <h2>Plantings</h2>
+          {plantings.length ? (
+            <div className={styles.rows}>
+              {plantings.map((planting) => (
+                <Link
+                  key={planting.id}
+                  to={`${BASE}/planting/${planting.id}`}
+                  className={clsx(styles.row, styles.rowMuted)}
+                >
+                  <span className={styles.main}>
+                    <span className={styles.t}>
+                      {planting.variety_id
+                        ? `${varieties.find((variety) => variety.id === planting.variety_id)?.name} · `
+                        : ''}
+                      {nameOf(planting.final.location_id)}
+                    </span>
+                    <span className={styles.m}>Sowing {formatShort(planting.sowing_date)}</span>
+                  </span>
+                  <StatusTag status={planting.status} />
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <p className={styles.help}>No plantings.</p>
+          )}
+          <p className={styles.help}>Read-only while archived. Restore to plan it again.</p>
+        </div>
+      </div>
+    );
+  }
   const custom = Boolean(catalogue.find((item) => item.crop_id === farmCrop.crop_id)?.farm_id);
 
   const season = plantings
@@ -71,7 +166,13 @@ export default function CropPage() {
     .filter((planting) => planting.status === 'HARVESTED')
     .sort((a, b) => (b.harvest_date ?? '').localeCompare(a.harvest_date ?? ''));
   const groups: [string | null, ProtoPlanting[]][] = [
-    ...varieties.map((variety) => [variety.id, season.filter((planting) => planting.variety_id === variety.id)] as [string, ProtoPlanting[]]),
+    ...varieties.map(
+      (variety) =>
+        [variety.id, season.filter((planting) => planting.variety_id === variety.id)] as [
+          string,
+          ProtoPlanting[],
+        ],
+    ),
     [null, season.filter((planting) => planting.variety_id === null)] as [null, ProtoPlanting[]],
   ].filter(([, list]) => list.length);
 
@@ -109,7 +210,6 @@ export default function CropPage() {
         {!hasAny && <PlusCircle />}
         Add a planting
       </button>
-      <Undecided>Add a planting opens Plan essentials directly; Log is out of scope, so the fork is skipped</Undecided>
 
       <div className={styles.section}>
         <div className={styles.sectionHead}>
@@ -118,19 +218,23 @@ export default function CropPage() {
         </div>
         {isLoading && <div className={styles.sk} />}
         {!isLoading && !groups.length && (
-          <p className={styles.help}>Nothing planned or growing. Plan it, or log what&apos;s already in the ground.</p>
+          <p className={styles.help}>
+            Nothing planned or growing. Plan it, or log what&apos;s already in the ground.
+          </p>
         )}
         {groups.map(([variety_id, list]) => (
           <div key={variety_id ?? 'none'} className={styles.vgroup}>
             <div className={styles.gh}>
               <span className={styles.gn}>
-                {variety_id ? varieties.find((variety) => variety.id === variety_id)?.name : 'No variety'}
+                {variety_id
+                  ? varieties.find((variety) => variety.id === variety_id)?.name
+                  : 'No variety'}
               </span>
               {variety_id && (
                 <button
                   className={styles.link}
                   style={{ fontSize: 13 }}
-                  onClick={() => notInPrototype('the variety page')}
+                  onClick={() => navigate(`${BASE}/${farm_crop_id}/variety/${variety_id}`)}
                 >
                   Variety ›
                 </button>
@@ -180,7 +284,11 @@ export default function CropPage() {
               ))}
             </div>
           ) : (
-            <button className={styles.pastrow} onClick={() => setShowPast(true)} data-testid="past-seasons">
+            <button
+              className={styles.pastrow}
+              onClick={() => setShowPast(true)}
+              data-testid="past-seasons"
+            >
               <span>
                 Past seasons · {past.length} planting{past.length > 1 ? 's' : ''}
               </span>
@@ -188,7 +296,10 @@ export default function CropPage() {
             </button>
           ))}
         {season.some((planting) => planting.status === 'ABANDONED') && (
-          <Undecided>abandoned plantings stay in this season&apos;s list (UX prototype); Past seasons holds harvested ones only</Undecided>
+          <ForUx>
+            Do abandoned plantings stay in this season&apos;s list, or move to Past seasons with the
+            harvested ones?
+          </ForUx>
         )}
       </div>
 
@@ -213,7 +324,7 @@ export default function CropPage() {
                 <button
                   key={variety.id}
                   className={styles.row}
-                  onClick={() => notInPrototype('the variety page')}
+                  onClick={() => navigate(`${BASE}/${farm_crop_id}/variety/${variety.id}`)}
                 >
                   <span className={styles.main}>
                     <span className={styles.t}>{variety.name}</span>
@@ -223,7 +334,10 @@ export default function CropPage() {
                         : farmCrop.days_to_harvest
                           ? `${farmCrop.days_to_harvest} days · from ${crop}`
                           : 'no days set'}{' '}
-                      · {count ? `${count} planting${count > 1 ? 's' : ''} this season` : 'no plantings yet'}
+                      ·{' '}
+                      {count
+                        ? `${count} planting${count > 1 ? 's' : ''} this season`
+                        : 'no plantings yet'}
                     </span>
                   </span>
                   <ChevronRight className={styles.chevRight} />
@@ -259,7 +373,14 @@ export default function CropPage() {
           </div>
         </div>
       </div>
-      <FigmaVsUx>Figma: About this crop shows Lifecycle and Cover crop only; UX prototype adds Days to harvest and Source</FigmaVsUx>
+      <FigmaVsUx>
+        <FigmaLink node="85825:8874" />: About this crop shows Lifecycle and Cover crop only;{' '}
+        <UxLink /> adds Days to harvest and Source
+      </FigmaVsUx>
+      <ForUx>
+        No screen edits a crop after it is added: its name, photo, lifecycle, cover crop or days to
+        harvest. Is an edit screen needed?
+      </ForUx>
 
       <div className={styles.section}>
         <div className={styles.sectionHead}>
@@ -267,41 +388,130 @@ export default function CropPage() {
           <button
             className={styles.link}
             style={{ fontSize: 13 }}
-            onClick={() => notInPrototype('organic certification', 'per crop with a variety override (Figma F4.14) or per planting (UX Nov 26)')}
+            onClick={() =>
+              notInPrototype(
+                'organic certification',
+                'per crop with a variety override (Figma F4.14) or per planting (UX Nov 26)',
+              )
+            }
           >
             Set
           </button>
         </div>
         <p style={{ fontSize: 14, color: 'var(--p-n300)' }}>Not set</p>
         <p className={styles.help}>
-          {varieties.length ? 'Used by every variety. You can change it on a single variety.' : 'Used by every variety. A single variety can have its own.'}
+          {varieties.length
+            ? 'Used by every variety. You can change it on a single variety.'
+            : 'Used by every variety. A single variety can have its own.'}
         </p>
       </div>
 
       <div className={styles.section}>
         <h2>Add details when they matter</h2>
-        {['Genus and species', 'Crop group', 'Physiology and anatomy', 'Nominate for the LiteFarm catalogue'].map(
-          (detail) => (
-            <button key={detail} className={styles.addrow} onClick={() => notInPrototype(detail)}>
-              + {detail}
-            </button>
-          ),
-        )}
+        {[
+          'Genus and species',
+          'Crop group',
+          'Physiology and anatomy',
+          'Nominate for the LiteFarm catalogue',
+        ].map((detail) => (
+          <button key={detail} className={styles.addrow} onClick={() => notInPrototype(detail)}>
+            + {detail}
+          </button>
+        ))}
+        <ForUx>
+          Can a farmer change a catalogue crop&apos;s genus, species and crop group (
+          <FigmaLink node="85809:87864">Figma S6.2</FigmaLink>: &quot;From the catalogue.
+          Editable.&quot;), or only fill them in for a custom crop?
+        </ForUx>
+        <ForDevs>
+          Where is a farm&apos;s own genus, species and crop group stored? farm_crop and
+          crop_variety have no columns for them, and the crop row is shared by every farm
+        </ForDevs>
       </div>
 
       <div className={styles.section} style={{ gap: 6 }}>
         <button
           className={styles.redLink}
-          onClick={() =>
-            notInPrototype(
-              'Delete this crop',
-              'UX prototype: blocked while anything is Planned or Active, offers Archive instead; Figma draws only the link',
-            )
-          }
+          onClick={() => {
+            setDeleteError('');
+            setDeleteDialog(plantings.length ? 'archive' : 'delete');
+          }}
+          data-testid="delete-crop"
         >
           Delete this crop
         </button>
       </div>
+
+      {deleteDialog === 'delete' && (
+        <Sheet onClose={() => setDeleteDialog(null)}>
+          <h2>Delete {crop}?</h2>
+          <p className={styles.sub} style={{ margin: 0 }}>
+            No plantings use it, so it&apos;s removed from your farm for good. This can&apos;t be
+            undone.
+          </p>
+          <FyiForDevs>
+            deleting soft-deletes the farm crop and all its varieties, &quot;No variety&quot;
+            included. The API also refuses (409) when a sale line or expense allocation uses one of
+            them
+          </FyiForDevs>
+          <div className={styles.acts}>
+            <button
+              className={clsx(styles.btn, styles.dangerFill, styles.md)}
+              onClick={onDelete}
+              disabled={deleting}
+            >
+              Delete crop
+            </button>
+            <button
+              className={clsx(styles.btn, styles.secondary, styles.md)}
+              onClick={() => setDeleteDialog(null)}
+            >
+              Keep it
+            </button>
+          </div>
+        </Sheet>
+      )}
+
+      {deleteDialog === 'archive' && (
+        <Sheet onClose={() => setDeleteDialog(null)}>
+          <h2>{crop} can&apos;t be deleted</h2>
+          <p className={styles.sub} style={{ margin: 0 }}>
+            {season.some((planting) => LIVE.includes(planting.status))
+              ? `It has ${season.filter((planting) => LIVE.includes(planting.status)).length} Planned or Active planting${season.filter((planting) => LIVE.includes(planting.status)).length > 1 ? 's' : ''}. `
+              : plantings.length
+                ? `It has ${plantings.length} past planting${plantings.length > 1 ? 's' : ''}. `
+                : 'Its sales or expenses use it. '}
+            Archive hides {crop} from your lists and keeps every record and past season.
+          </p>
+          {deleteError && <p className={styles.help}>{deleteError}</p>}
+          <ForUx>
+            Should <FigmaLink node="85871:8874">S1.2b</FigmaLink> and{' '}
+            <FigmaLink node="85825:9019">S1.4</FigmaLink> change to the Nov 18 rule, that a crop
+            anything uses is archived, not deleted? Both still delete a crop with only past
+            plantings
+          </ForUx>
+          <ForUx>
+            Where does the farmer find an archived crop? Figma draws its Restore button but no way
+            to reach it
+          </ForUx>
+          <div className={styles.acts}>
+            <button
+              className={clsx(styles.btn, styles.primary, styles.md)}
+              onClick={() => setArchived(true)}
+              disabled={archiving}
+              data-testid="archive-crop"
+            >
+              Archive instead
+            </button>
+            <button
+              className={clsx(styles.btn, styles.secondary, styles.md)}
+              onClick={() => setDeleteDialog(null)}
+            >
+              Keep it
+            </button>
+          </div>
+        </Sheet>
+      )}
 
       {newVarietyOpen && (
         <NewVarietySheet

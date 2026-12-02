@@ -431,6 +431,7 @@
 
 .inpErr {
   border-color: var(--p-red);
+  background: var(--p-red-light);
 }
 
 .inpRo {
@@ -1513,6 +1514,12 @@
   }
 }
 
+.forDevs {
+  background: var(--p-n50);
+  border-color: var(--p-n400);
+  color: var(--p-n900);
+}
+
 .figmaVsUx {
   display: block;
   background: var(--p-purple-light);
@@ -1527,6 +1534,12 @@
   b {
     font-weight: 700;
   }
+
+  a {
+    color: inherit;
+    font-weight: 700;
+    text-decoration: underline;
+  }
 }
 
 .sheet .undecided,
@@ -1539,4 +1552,28 @@
   background: var(--p-n50);
   border-radius: 6px;
   height: 48px;
+}
+
+.archivedChip {
+  composes: chip;
+  background: var(--p-n500);
+}
+
+.archivedNote {
+  background: var(--p-teal50);
+  color: var(--p-teal900);
+  border-radius: 8px;
+  padding: 12px 16px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.togetherNote {
+  background: var(--p-n100);
+  border-radius: 8px;
+  color: var(--p-n700);
+  font-size: 13px;
+  line-height: 18px;
+  margin: 0;
+  padding: 12px 14px;
 }

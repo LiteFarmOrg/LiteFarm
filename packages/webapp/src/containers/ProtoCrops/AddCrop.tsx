@@ -16,22 +16,29 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import clsx from 'clsx';
+import { useDispatch } from 'react-redux';
 import {
   ProtoFarmCrop,
   useAddFarmCropMutation,
   useGetFarmCropsQuery,
 } from '../../store/api/cropPlanProtoApi';
 import i18n from '../../locales/i18n';
+import { uploadImage } from '../ImagePickerWrapper/saga';
 import {
   BASE,
   Back,
   CatalogueCrop,
+  transplantOffsetOf,
   ChevronRight,
   CropThumb,
   CtaBar,
   FigmaVsUx,
+  FigmaLink,
+  UxLink,
   Seg,
-  Undecided,
+  ForDevs,
+  ForUx,
+  FyiForDevs,
   cropName,
   errorText,
   lifecycleText,
@@ -44,7 +51,11 @@ import {
 const catalogueName = (crop: CatalogueCrop) => i18n.t(`crop:${crop.crop_translation_key}`);
 
 const onFarmStatus = (farmCrop: ProtoFarmCrop) =>
-  farmCrop.counts.active > 0 ? 'active' : farmCrop.counts.planned > 0 ? 'planned' : 'nothing planned';
+  farmCrop.counts.active > 0
+    ? 'active'
+    : farmCrop.counts.planned > 0
+      ? 'planned'
+      : 'nothing planned';
 
 export function AddCropSearch() {
   const navigate = useNavigate();
@@ -56,7 +67,8 @@ export function AddCropSearch() {
 
   const term = search.trim().toLowerCase();
   const onFarm = useMemo(
-    () => (term ? farmCrops.filter((farmCrop) => cropName(farmCrop).toLowerCase().includes(term)) : []),
+    () =>
+      term ? farmCrops.filter((farmCrop) => cropName(farmCrop).toLowerCase().includes(term)) : [],
     [farmCrops, term],
   );
   const matches = useMemo(() => {
@@ -101,7 +113,11 @@ export function AddCropSearch() {
           <p className={styles.grouplab}>Already on your farm</p>
           <div className={styles.rows}>
             {onFarm.map((farmCrop) => (
-              <div key={farmCrop.id} className={clsx(styles.row, styles.rowOnFarm)} data-testid={`on-farm-${farmCrop.id}`}>
+              <div
+                key={farmCrop.id}
+                className={clsx(styles.row, styles.rowOnFarm)}
+                data-testid={`on-farm-${farmCrop.id}`}
+              >
                 <CropThumb src={photoOf(farmCrop, catalogue)} name={cropName(farmCrop)} />
                 <span className={styles.main}>
                   <span className={styles.t}>{cropName(farmCrop)}</span>
@@ -129,7 +145,6 @@ export function AddCropSearch() {
               </div>
             ))}
           </div>
-          <Undecided>&quot;already on your farm&quot; = a farm crop whose name contains the search</Undecided>
         </>
       )}
       {matches.length > 0 && (
@@ -147,7 +162,8 @@ export function AddCropSearch() {
                   <span className={styles.t}>{catalogueName(crop)}</span>
                   <span className={styles.m}>
                     {lifecycleText(crop.lifecycle)}
-                    {crop.can_be_cover_crop ? ' · can be a cover crop' : ''} · {crop.crop_group ?? 'no group'}
+                    {crop.can_be_cover_crop ? ' · can be a cover crop' : ''} ·{' '}
+                    {crop.crop_group ?? 'no group'}
                     {crop.farm_id && ' · custom crop'}
                   </span>
                 </span>
@@ -163,7 +179,9 @@ export function AddCropSearch() {
           <div className={styles.rows}>
             <button
               className={styles.row}
-              onClick={() => navigate(`${BASE}/add/new?custom=${encodeURIComponent(search.trim())}`)}
+              onClick={() =>
+                navigate(`${BASE}/add/new?custom=${encodeURIComponent(search.trim())}`)
+              }
             >
               <CropThumb name={search} />
               <span className={styles.main}>
@@ -182,7 +200,12 @@ export function AddCropSearch() {
           + Not in the catalogue? Create a custom crop
         </button>
       )}
-      <Undecided>catalogue = today&apos;s GET /crop/farm/:farm_id; crops already on the farm are left out of it</Undecided>
+      <ForDevs>
+        The catalogue list comes from today&apos;s GET /crop/farm/:farm_id: LiteFarm&apos;s crops
+        plus this farm&apos;s custom crops. None of the planned new endpoints returns the catalogue.
+        So either this endpoint stays when the old /crop endpoints are removed (recommended), or a
+        new catalogue endpoint is added
+      </ForDevs>
     </div>
   );
 }
@@ -198,17 +221,45 @@ export function NewCropForm() {
   const catalogueCrop = catalogue.find((crop) => crop.crop_id === crop_id);
 
   const [name, setName] = useState(params.get('custom') ?? '');
-  const [lifecycle, setLifecycle] = useState<'ANNUAL' | 'PERENNIAL' | null>(isCustom ? 'ANNUAL' : null);
+  const [lifecycle, setLifecycle] = useState<'ANNUAL' | 'PERENNIAL' | null>(
+    isCustom ? 'ANNUAL' : null,
+  );
   const [days, setDays] = useState('');
   const [cover, setCover] = useState<'yes' | 'no' | null>(null);
   const [error, setError] = useState('');
   const [prefilled, setPrefilled] = useState(false);
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const dispatch = useDispatch();
+
+  const pickPhoto = (file?: File) => {
+    if (!file) {
+      return;
+    }
+    setUploading(true);
+    dispatch(
+      // @ts-expect-error
+      uploadImage({
+        file,
+        targetRoute: 'crop',
+        onUploadSuccess: (url: string) => {
+          setPhoto(url);
+          setUploading(false);
+        },
+        onUploadFail: () => setUploading(false),
+      }),
+    );
+  };
 
   useEffect(() => {
     if (catalogueCrop && !prefilled) {
       setName(catalogueName(catalogueCrop));
       setLifecycle(catalogueCrop.lifecycle);
-      setDays(catalogueCrop.harvest_days ? String(catalogueCrop.harvest_days) : '');
+      setDays(
+        catalogueCrop.harvest_days
+          ? String(Math.max(catalogueCrop.harvest_days - transplantOffsetOf(catalogueCrop), 0))
+          : '',
+      );
       setCover(catalogueCrop.can_be_cover_crop ? 'yes' : 'no');
       setPrefilled(true);
     }
@@ -222,7 +273,7 @@ export function NewCropForm() {
       days_to_harvest: days ? Number(days) : null,
     };
     const body = isCustom
-      ? { ...values, new_crop: { crop_common_name: name.trim() } }
+      ? { ...values, photo_override: photo, new_crop: { crop_common_name: name.trim() } }
       : {
           ...values,
           crop_id: crop_id as number,
@@ -245,7 +296,35 @@ export function NewCropForm() {
         {catalogueCrop && <p className={styles.sub}>From the LiteFarm catalogue.</p>}
       </div>
       {isCustom ? (
-        <Undecided>custom crop: same fields as a catalogue crop; no crop group, genus or species asked</Undecided>
+        <>
+          <label className={clsx(styles.row, styles.rowFlat)} data-testid="custom-photo">
+            <CropThumb src={photo ?? undefined} name={name || 'New crop'} />
+            <span className={styles.main}>
+              <span className={styles.t}>
+                {uploading ? 'Uploading…' : photo ? 'Change photo' : '+ Add photo'}
+              </span>
+              <span className={styles.m}>Optional</span>
+            </span>
+            <input
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={(event) => pickPhoto(event.target.files?.[0])}
+            />
+          </label>
+          <ForUx>
+            <FigmaLink node="85809:88480">Figma&apos;s custom crop form</FigmaLink> asks no crop
+            group, genus or species. Figma asks for them later, as optional details on the crop page
+            (<FigmaLink node="85809:86735">S1.1</FigmaLink>,{' '}
+            <FigmaLink node="85809:87864">S6.2</FigmaLink>). Today&apos;s app asks for them when the
+            crop is made, and requires the crop group. Is it intended that a custom crop can be
+            added without them?
+          </ForUx>
+          <ForDevs>
+            The plans put the crop page&apos;s details cards in the follow-up release, so until then
+            a custom crop can&apos;t get a crop group, genus or species at all
+          </ForDevs>
+        </>
       ) : (
         catalogueCrop && (
           <>
@@ -265,18 +344,34 @@ export function NewCropForm() {
                 </span>
               </span>
             </button>
-            <FigmaVsUx>Figma: round catalogue photo with &quot;change&quot;; UX prototype: a crop row, photo not changeable</FigmaVsUx>
+            <FigmaVsUx>
+              <FigmaLink node="85809:88198" />: the catalogue photo, with &quot;change&quot; to pick
+              your own. <UxLink />: a crop row with a thumbnail; the photo can&apos;t be changed.
+              Can the farmer change a catalogue crop&apos;s photo when adding it?
+            </FigmaVsUx>
           </>
         )
       )}
       <div className={styles.field}>
         <label className={styles.lab}>Crop name</label>
         <div className={styles.inp}>
-          <input placeholder="e.g. Fonio" value={name} onChange={(event) => setName(event.target.value)} />
+          <input
+            placeholder="e.g. Fonio"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
         </div>
       </div>
       {!isCustom && (
-        <Undecided>a changed name is saved as name_override; the catalogue crop stays the same</Undecided>
+        <>
+          <ForUx>
+            Is renaming a catalogue crop intended? Or is the crop name field (
+            <FigmaLink node="85809:88198">Figma F1.3</FigmaLink>) there only so a custom crop can be
+            named, and read-only for a catalogue crop? If renamed, the crop shows the farmer&apos;s
+            name in every language, instead of a translation
+          </ForUx>
+          <FyiForDevs>a changed name is saved as farm_crop.name_override</FyiForDevs>
+        </>
       )}
       <div className={styles.field}>
         <span className={styles.lab}>Lifecycle</span>
@@ -326,7 +421,9 @@ export function NewCropForm() {
           ]}
           onChange={setCover}
         />
-        <p className={styles.help}>If yes, each planting asks whether it is one. If no, plantings never ask.</p>
+        <p className={styles.help}>
+          If yes, each planting asks whether it is one. If no, plantings never ask.
+        </p>
       </div>
       {error && <p className={styles.errmsg}>{error}</p>}
       <CtaBar>
@@ -392,7 +489,11 @@ export function PlanOrLog() {
         <p className={styles.sub}>How are you recording this {name} planting?</p>
       </div>
       <div className={styles.rows} role="radiogroup">
-        {option('plan', 'Plan ahead', perennial ? 'New trees or plants, going in soon.' : "I'm planning to plant this soon.")}
+        {option(
+          'plan',
+          'Plan ahead',
+          perennial ? 'New trees or plants, going in soon.' : "I'm planning to plant this soon.",
+        )}
         {option(
           'log',
           'Log now',
@@ -401,10 +502,18 @@ export function PlanOrLog() {
             : "It's already in the ground, or already happened.",
         )}
       </div>
-      <FigmaVsUx>Figma: Plan ahead picked when the screen opens; UX prototype: nothing picked, Continue disabled until you pick</FigmaVsUx>
+      <FigmaVsUx>
+        Should the fork open with Plan ahead already picked (<FigmaLink node="85809:88223" />
+        ), or with nothing picked (<UxLink />
+        )?
+      </FigmaVsUx>
       {fromNew && (
         <div className={styles.section}>
-          <button className={styles.link} style={{ alignSelf: 'flex-start' }} onClick={() => navigate(BASE)}>
+          <button
+            className={styles.link}
+            style={{ alignSelf: 'flex-start' }}
+            onClick={() => navigate(BASE)}
+          >
             Not ready? I&apos;ll decide later
           </button>
           <p className={styles.help}>{name} stays on your farm under Crops without a plan.</p>

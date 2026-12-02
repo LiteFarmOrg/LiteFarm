@@ -39,8 +39,8 @@ export interface NurseryAndFinal {
 
 const mapPlantingManagementPlanToLocation = (row: PlantingManagementPlanRow): PlantingLocation => ({
   location_id: row.location_id,
-  share_percent: row.share_percent,
-  share_set_by_user: row.share_set_by_user,
+  share_percent: row.share_percent ?? 100,
+  share_set_by_user: row.share_percent === null ? false : row.share_set_by_user,
   pin: row.pin_coordinate,
 });
 

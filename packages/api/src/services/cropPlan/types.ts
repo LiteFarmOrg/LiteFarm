@@ -23,6 +23,8 @@ export type Lifecycle = 'ANNUAL' | 'PERENNIAL';
 
 export type SowingDatePrecision = 'DAY' | 'MONTH';
 
+export type Treated = 'YES' | 'NO' | 'NOT_SURE';
+
 export interface Pin {
   lat: number;
   lng: number;
@@ -67,6 +69,11 @@ export interface Planting {
   approximate_age: string | null;
   harvest_date: string | null;
   termination_date: string | null;
+  seed_supplier: string | null;
+  organic: boolean | null;
+  treated: Treated | null;
+  genetically_engineered: boolean | null;
+  searched: boolean | null;
   nursery: PlantingLocation | null;
   final: PlantingLocation;
 }

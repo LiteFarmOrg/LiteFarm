@@ -15,7 +15,14 @@
 
 import { getNurseryAndFinal, PlantingManagementPlanRow } from './locations.js';
 import { getPlantingStatus } from './status.js';
-import type { FarmCrop, Lifecycle, Planting, SowingDatePrecision, Variety } from './types.js';
+import type {
+  FarmCrop,
+  Lifecycle,
+  Planting,
+  SowingDatePrecision,
+  Treated,
+  Variety,
+} from './types.js';
 
 type DateValue = Date | null | undefined;
 
@@ -52,6 +59,11 @@ export interface ManagementPlanRow {
   abandon_date: DateValue;
   sowing_date_precision: SowingDatePrecision;
   approximate_age: string | null;
+  seed_supplier: string | null;
+  organic: boolean | null;
+  treated: Treated | null;
+  genetically_engineered: boolean | null;
+  searched: boolean | null;
   crop_variety: CropVarietyRow;
   crop_management_plan: {
     already_in_ground: boolean;
@@ -117,6 +129,11 @@ const mapManagementPlanToPlanting = (
     approximate_age: managementPlan.approximate_age,
     harvest_date: toDateString(cropManagementPlan.harvest_date),
     termination_date: toDateString(cropManagementPlan.termination_date),
+    seed_supplier: managementPlan.seed_supplier,
+    organic: managementPlan.organic,
+    treated: managementPlan.treated,
+    genetically_engineered: managementPlan.genetically_engineered,
+    searched: managementPlan.searched,
     nursery,
     final,
   };

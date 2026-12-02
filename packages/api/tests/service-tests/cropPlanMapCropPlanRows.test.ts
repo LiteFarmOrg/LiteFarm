@@ -74,6 +74,11 @@ const managementPlan = (overrides: Partial<ManagementPlanRow> = {}): ManagementP
   abandon_date: null,
   sowing_date_precision: 'DAY',
   approximate_age: null,
+  seed_supplier: null,
+  organic: null,
+  treated: null,
+  genetically_engineered: null,
+  searched: null,
   crop_variety: hiddenVariety,
   crop_management_plan: {
     already_in_ground: false,
@@ -160,6 +165,11 @@ describe('mapManagementPlansToPlantings', () => {
       approximate_age: null,
       harvest_date: '2027-06-20',
       termination_date: null,
+      seed_supplier: null,
+      organic: null,
+      treated: null,
+      genetically_engineered: null,
+      searched: null,
       nursery: null,
       final: { location_id: 'garden-1', share_percent: 100, share_set_by_user: false, pin: null },
     });
@@ -182,6 +192,29 @@ describe('mapManagementPlansToPlantings', () => {
     expect(planting.harvest_date).toBeNull();
     expect(planting.termination_date).toBe('2027-09-15');
     expect(planting.cover_crop).toBe(true);
+  });
+
+  test('passes the seed supplier and certification answers from the plan', () => {
+    const [planting] = mapManagementPlansToPlantings(
+      [
+        managementPlan({
+          seed_supplier: 'West Coast Seeds',
+          organic: true,
+          treated: 'NOT_SURE',
+          genetically_engineered: false,
+          searched: true,
+        }),
+      ],
+      [farmCrop],
+      TODAY,
+    );
+    expect(planting).toMatchObject({
+      seed_supplier: 'West Coast Seeds',
+      organic: true,
+      treated: 'NOT_SURE',
+      genetically_engineered: false,
+      searched: true,
+    });
   });
 
   test('reads the planting rows from under crop_management_plan', () => {

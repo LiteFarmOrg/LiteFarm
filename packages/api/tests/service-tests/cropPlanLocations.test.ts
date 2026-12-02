@@ -63,7 +63,7 @@ describe('getNurseryAndFinal', () => {
     ]);
     expect(result.nursery).toEqual({
       location_id: 'nursery-location',
-      share_percent: null,
+      share_percent: 100,
       share_set_by_user: false,
       pin: null,
     });
@@ -132,7 +132,7 @@ describe('getNurseryAndFinal', () => {
     const pin = { lat: 49.26, lng: -123.25 };
     expect(getNurseryAndFinal([row({ location_id: null, pin_coordinate: pin })]).final).toEqual({
       location_id: null,
-      share_percent: null,
+      share_percent: 100,
       share_set_by_user: false,
       pin,
     });
@@ -146,10 +146,16 @@ describe('getNurseryAndFinal', () => {
     ]);
     expect(result.nursery).toEqual({
       location_id: null,
-      share_percent: null,
+      share_percent: 100,
       share_set_by_user: false,
       pin,
     });
     expect(result.final.pin).toBeNull();
+  });
+
+  test('an empty share is read as the whole location, not set by the farmer', () => {
+    const { final } = getNurseryAndFinal([row({ share_percent: null, share_set_by_user: true })]);
+    expect(final.share_percent).toBe(100);
+    expect(final.share_set_by_user).toBe(false);
   });
 });

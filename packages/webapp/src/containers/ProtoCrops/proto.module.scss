@@ -1577,3 +1577,96 @@
   margin: 0;
   padding: 12px 14px;
 }
+
+.locSide {
+  font-size: 12px;
+  color: var(--p-n500);
+  text-align: right;
+  flex: none;
+}
+
+.occ {
+  display: flex;
+  height: 12px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--p-n50);
+  position: relative;
+
+  span {
+    height: 100%;
+  }
+}
+
+.occOver {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 5px;
+  background: var(--p-red);
+}
+
+.legendrow {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--p-n500);
+  margin-top: -8px;
+}
+
+.swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.peakLine {
+  font-size: 13px;
+  line-height: 18px;
+  margin: 0;
+  color: var(--p-n600);
+
+  .link {
+    font-size: 13px;
+  }
+}
+
+.peakOver {
+  color: var(--p-brown);
+  font-weight: 600;
+}
+
+.sharePanel {
+  background: var(--p-y50);
+  border-radius: 8px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sharePanelTitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--p-n900);
+  margin: 0;
+}
+
+.sharePanelRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+
+  .share {
+    align-self: center;
+  }
+}
+
+.sharePanelName {
+  font-size: 14px;
+  color: var(--p-n900);
+  min-width: 0;
+}

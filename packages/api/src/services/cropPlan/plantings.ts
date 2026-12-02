@@ -790,6 +790,76 @@ const peakOf = (items: { share: number; s: string; e: string }[], from: string, 
   return Math.round(best * 100) / 100;
 };
 
+type LocationRoleName = 'NURSERY' | 'FINAL';
+
+interface LiveRow {
+  planting: PlantingWithTasks;
+  role: LocationRoleName;
+  location_id: string;
+  share: number;
+  share_set_by_user: boolean;
+  s: string;
+  e: string;
+}
+
+const isTransplanted = (planting: PlantingWithTasks) =>
+  planting.tasks.some((task) => task.type === 'TRANSPLANT_TASK' && task.completed);
+
+const nurserySpanOf = (planting: PlantingWithTasks, today: string): [string, string] => {
+  let end = planting.transplant_date;
+  if (planting.status === 'ACTIVE' && end && end < today) {
+    end = null;
+  }
+  return [planting.sowing_date?.slice(0, 10) ?? NEG, end?.slice(0, 10) ?? POS];
+};
+
+const getLiveRows = (plantings: PlantingWithTasks[], today: string): LiveRow[] =>
+  plantings
+    .filter((planting) => planting.status === 'PLANNED' || planting.status === 'ACTIVE')
+    .flatMap((planting) => {
+      const rows: LiveRow[] = [];
+      if (planting.final.location_id) {
+        const [s, e] = spanOf(planting, today);
+        rows.push({
+          planting,
+          role: 'FINAL',
+          location_id: planting.final.location_id,
+          share: Number(planting.final.share_percent ?? 0),
+          share_set_by_user: planting.final.share_set_by_user,
+          s,
+          e,
+        });
+      }
+      if (
+        planting.starting_from === 'SEED_TRANSPLANT' &&
+        planting.nursery?.location_id &&
+        !isTransplanted(planting)
+      ) {
+        const [s, e] = nurserySpanOf(planting, today);
+        rows.push({
+          planting,
+          role: 'NURSERY',
+          location_id: planting.nursery.location_id,
+          share: Number(planting.nursery.share_percent ?? 0),
+          share_set_by_user: planting.nursery.share_set_by_user,
+          s,
+          e,
+        });
+      }
+      return rows;
+    });
+
+const getAllPlantings = async (farm_id: string) => {
+  const farmCropIds = (await getFarmCropRows(farm_id)).map((row) => row.id);
+  return (
+    await Promise.all(farmCropIds.map((farm_crop_id) => getPlantings(farm_id, { farm_crop_id })))
+  )
+    .flat()
+    .filter(
+      (planting, index, list) => list.findIndex((other) => other.id === planting.id) === index,
+    );
+};
+
 export const getOccupancy = async (
   farm_id: string,
   from: string,
@@ -797,38 +867,23 @@ export const getOccupancy = async (
   excludeIds: number[] = [],
 ): Promise<LocationOccupancy[]> => {
   const today = await getFarmToday(farm_id);
-  const farmCropIds = (await getFarmCropRows(farm_id)).map((row) => row.id);
-  const all = (
-    await Promise.all(farmCropIds.map((farm_crop_id) => getPlantings(farm_id, { farm_crop_id })))
-  )
-    .flat()
-    .filter(
-      (planting, index, list) => list.findIndex((other) => other.id === planting.id) === index,
-    );
-  const plantings = all.filter(
-    (planting) =>
-      (planting.status === 'PLANNED' || planting.status === 'ACTIVE') &&
-      planting.final.location_id &&
-      !excludeIds.includes(planting.id),
-  );
+  const all = await getAllPlantings(farm_id);
   const windowEnd = to ?? POS;
-  const byLocation = new Map<string, { planting: PlantingWithTasks; s: string; e: string }[]>();
-  for (const planting of plantings) {
-    const [s, e] = spanOf(planting, today);
-    if (s > windowEnd || e < from) {
+  const byLocation = new Map<string, LiveRow[]>();
+  for (const row of getLiveRows(all, today)) {
+    if (excludeIds.includes(row.planting.id) || (row.role === 'NURSERY' && row.share === 0)) {
       continue;
     }
-    const list = byLocation.get(planting.final.location_id!) ?? [];
-    list.push({ planting, s, e });
-    byLocation.set(planting.final.location_id!, list);
+    if (row.s > windowEnd || row.e < from) {
+      continue;
+    }
+    const list = byLocation.get(row.location_id) ?? [];
+    list.push(row);
+    byLocation.set(row.location_id, list);
   }
   return [...byLocation.entries()].map(([location_id, list]) => {
     const used = peakOf(
-      list.map(({ planting, s, e }) => ({
-        share: Number(planting.final.share_percent ?? 0),
-        s,
-        e,
-      })),
+      list.map(({ share, s, e }) => ({ share, s, e })),
       from,
       windowEnd,
     );
@@ -836,16 +891,147 @@ export const getOccupancy = async (
       location_id,
       used,
       free: Math.max(0, Math.round((100 - used) * 100) / 100),
-      plantings: list.map(({ planting, s, e }) => ({
+      plantings: list.map(({ planting, share, s, e }) => ({
         id: planting.id,
         farm_crop_id: planting.farm_crop_id,
         variety_id: planting.variety_id,
-        share_percent: Number(planting.final.share_percent ?? 0),
+        share_percent: share,
         start: s === NEG ? null : s,
         end: e === POS ? null : e,
       })),
     };
   });
+};
+
+export interface LocationRecordPlanting {
+  id: number;
+  farm_crop_id: number;
+  variety_id: string | null;
+  name: string | null;
+  status: PlantingStatus;
+  role: LocationRoleName;
+  share_percent: number;
+  share_set_by_user: boolean;
+  start: string | null;
+  end: string | null;
+}
+
+export interface LocationRecordPast {
+  id: number;
+  farm_crop_id: number;
+  variety_id: string | null;
+  name: string | null;
+  status: PlantingStatus;
+  ended: string | null;
+  sowing_date: string | null;
+}
+
+export interface LocationRecord {
+  location_id: string;
+  plantings: LocationRecordPlanting[];
+  past: LocationRecordPast[];
+}
+
+const toDay = (value: Date | string | null | undefined) =>
+  value ? new Date(value).toISOString().split('T')[0] : null;
+
+export const getLocationRecord = async (
+  farm_id: string,
+  location_id: string,
+): Promise<LocationRecord> => {
+  const today = await getFarmToday(farm_id);
+  const all = await getAllPlantings(farm_id);
+  const plantings = getLiveRows(all, today)
+    .filter((row) => row.location_id === location_id)
+    .sort((a, b) => a.s.localeCompare(b.s))
+    .map(({ planting, role, share, share_set_by_user, s, e }) => ({
+      id: planting.id,
+      farm_crop_id: planting.farm_crop_id,
+      variety_id: planting.variety_id,
+      name: planting.name,
+      status: planting.status,
+      role,
+      share_percent: share,
+      share_set_by_user,
+      start: s === NEG ? null : s,
+      end: e === POS ? null : e,
+    }));
+  const pastPlantings = all.filter(
+    (planting) =>
+      (planting.status === 'HARVESTED' || planting.status === 'ABANDONED') &&
+      planting.final.location_id === location_id,
+  );
+  const ends = pastPlantings.length
+    ? await knex('management_plan')
+        .whereIn(
+          'management_plan_id',
+          pastPlantings.map((planting) => planting.id),
+        )
+        .select('management_plan_id', 'complete_date', 'abandon_date')
+    : [];
+  const past = pastPlantings
+    .map((planting) => {
+      const end = ends.find(
+        (row: { management_plan_id: number }) => row.management_plan_id === planting.id,
+      );
+      const lastHarvest = planting.tasks
+        .filter(
+          (task) =>
+            (task.type === 'HARVEST_TASK' || task.type === 'TERMINATION_TASK') && task.completed,
+        )
+        .map((task) => task.complete_date!)
+        .sort()
+        .pop();
+      return {
+        id: planting.id,
+        farm_crop_id: planting.farm_crop_id,
+        variety_id: planting.variety_id,
+        name: planting.name,
+        status: planting.status,
+        ended:
+          planting.status === 'ABANDONED'
+            ? toDay(end?.abandon_date)
+            : (lastHarvest ?? toDay(end?.complete_date)),
+        sowing_date: planting.sowing_date,
+      };
+    })
+    .sort((a, b) => (b.ended ?? b.sowing_date ?? '').localeCompare(a.ended ?? a.sowing_date ?? ''));
+  return { location_id, plantings, past };
+};
+
+export interface ShareChange {
+  id: number;
+  role: LocationRoleName;
+  share_percent: number;
+}
+
+export const setLocationShares = async (
+  trx: Transaction,
+  farm_id: string,
+  location_id: string,
+  changes: ShareChange[],
+) => {
+  const owned = await getPlantings(farm_id, { ids: changes.map((change) => change.id) });
+  for (const change of changes) {
+    const share = Number(change.share_percent);
+    if (!Number.isFinite(share) || share < 0 || share > 100) {
+      throw new CropPlanError(400, 'A share must be between 0 and 100');
+    }
+    if (!owned.some((planting) => planting.id === change.id)) {
+      throw new CropPlanError(404, 'Planting not found');
+    }
+    const updated = await trx('planting_management_plan')
+      .where({ management_plan_id: change.id, location_id })
+      .whereRaw(
+        change.role === 'NURSERY'
+          ? 'is_final_planting_management_plan = false'
+          : 'is_final_planting_management_plan is distinct from false',
+      )
+      .update({ share_percent: share, share_set_by_user: true });
+    if (!updated) {
+      throw new CropPlanError(404, 'This planting is not in this location');
+    }
+  }
 };
 
 const getFarmCropRow = async (trx: Transaction, farm_id: string, farm_crop_id: number) => {

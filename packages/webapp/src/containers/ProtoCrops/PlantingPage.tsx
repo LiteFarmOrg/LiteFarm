@@ -13,7 +13,7 @@
  *  GNU General Public License for more details, see <https://www.gnu.org/licenses/>.
  */
 import { ReactNode, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import clsx from 'clsx';
 import {
   CompleteTaskPath,
@@ -376,13 +376,36 @@ export default function PlantingPage() {
                 {formatDate(planting.transplant_date)}
               </KV>
               <KV k="Seedling location" dim={!planting.nursery?.location_id}>
-                {planting.nursery?.location_id
-                  ? `${nameOf(planting.nursery.location_id)}${planting.nursery.share_percent != null ? ` · ${pct(planting.nursery.share_percent)}` : ''}`
-                  : 'Not set'}
+                {planting.nursery?.location_id ? (
+                  <Link
+                    className={styles.link}
+                    to={`${BASE}/location/${planting.nursery.location_id}`}
+                    data-testid="seedling-location-link"
+                  >
+                    {nameOf(planting.nursery.location_id)}
+                    {planting.nursery.share_percent != null
+                      ? ` · ${pct(planting.nursery.share_percent)}`
+                      : ''}
+                  </Link>
+                ) : (
+                  'Not set'
+                )}
               </KV>
             </>
           )}
-          <KV k="Location">{where}</KV>
+          <KV k="Location">
+            {planting.final.location_id ? (
+              <Link
+                className={styles.link}
+                to={`${BASE}/location/${planting.final.location_id}`}
+                data-testid="location-link"
+              >
+                {where}
+              </Link>
+            ) : (
+              where
+            )}
+          </KV>
           {!planting.cover_crop && (
             <KV k="Days to harvest" dim={days == null}>
               {days != null ? `${days} days · from ${daysFrom}` : 'Not set'}

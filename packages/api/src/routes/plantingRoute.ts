@@ -21,6 +21,16 @@ const router = express.Router();
 
 router.get('/', checkScope(['get:management_plan']), controller.getPlantings());
 router.get('/occupancy', checkScope(['get:management_plan']), controller.getOccupancy());
+router.get(
+  '/location/:location_id',
+  checkScope(['get:management_plan']),
+  controller.getLocationRecord(),
+);
+router.patch(
+  '/location/:location_id/shares',
+  checkScope(['edit:management_plan']),
+  controller.setLocationShares(),
+);
 router.get('/:id', checkScope(['get:management_plan']), controller.getPlanting());
 router.post('/', checkScope(['add:management_plan']), controller.addPlantings());
 router.patch('/:id/abandon', checkScope(['delete:management_plan']), controller.abandonPlanting());

@@ -52,6 +52,7 @@ import {
   useCroplandLocations,
   varietyName,
   transplantOffsetOf,
+  useCarriedLocation,
 } from './common';
 
 type VarietyId = string | null;
@@ -106,7 +107,8 @@ export default function PlanEssentials() {
   const [sowingDate, setSowingDate] = useState(today());
   const [transplantDate, setTransplantDate] = useState('');
   const [nurseryId, setNurseryId] = useState('');
-  const [finalId, setFinalId] = useState('');
+  const { location_id: carriedLocationId } = useCarriedLocation();
+  const [finalId, setFinalId] = useState(carriedLocationId ?? '');
   const [harvestDate, setHarvestDate] = useState('');
   const [terminationDate, setTerminationDate] = useState('');
   const [overrides, setOverrides] = useState<Record<string, string>>({});

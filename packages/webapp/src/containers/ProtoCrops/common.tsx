@@ -24,7 +24,7 @@ import {
   useState,
 } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import clsx from 'clsx';
 import { getCrops } from '../saga';
 import { cropsSelector } from '../cropSlice';
@@ -395,20 +395,43 @@ export const pct = (value: number | null | undefined) =>
 
 const CROPLAND_TYPES = ['field', 'garden', 'greenhouse', 'buffer_zone', 'bed'];
 
+const TYPE_TEXT: Record<string, string> = {
+  field: 'Field',
+  garden: 'Garden',
+  greenhouse: 'Greenhouse',
+  buffer_zone: 'Buffer zone',
+  bed: 'Bed',
+};
+
 export interface ProtoLocation {
   location_id: string;
   name: string;
+  type: string;
+  ha: number | null;
 }
+
+const haOf = (location: Record<string, unknown>) => {
+  const figure = location.figure as
+    | { area?: { total_area?: number }; line?: { total_area?: number } }
+    | undefined;
+  const m2 = figure?.area?.total_area ?? figure?.line?.total_area;
+  return m2 == null ? null : Number(m2) / 10000;
+};
+
+export const formatHa = (ha: number | null) =>
+  ha == null ? '— ha' : `${Math.round(ha * 100) / 100} ha`;
 
 export const useCroplandLocations = () => {
   const { data } = useGetLocationsQuery();
   return useMemo(() => {
     const all = (data ?? []) as unknown as Record<string, unknown>[];
-    const cropland = all
+    const cropland: ProtoLocation[] = all
       .filter((location) => CROPLAND_TYPES.some((type) => location[type]))
       .map((location) => ({
         location_id: location.location_id as string,
         name: location.name as string,
+        type: TYPE_TEXT[CROPLAND_TYPES.find((type) => location[type])!],
+        ha: haOf(location),
       }));
     const names = new Map(cropland.map((location) => [location.location_id, location.name]));
     return {
@@ -416,6 +439,16 @@ export const useCroplandLocations = () => {
       nameOf: (id: string | null | undefined) => (id ? (names.get(id) ?? id) : 'no location'),
     };
   }, [data]);
+};
+
+export const useCarriedLocation = () => {
+  const [params] = useSearchParams();
+  const location_id = params.get('location');
+  return {
+    location_id,
+    withLocation: (path: string) =>
+      location_id ? `${path}${path.includes('?') ? '&' : '?'}location=${location_id}` : path,
+  };
 };
 
 export const errorText = (error: unknown) => {

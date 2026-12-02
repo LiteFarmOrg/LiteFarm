@@ -120,6 +120,37 @@ export interface LocationOccupancy {
   plantings: OccupancyPlanting[];
 }
 
+export type LocationRole = 'NURSERY' | 'FINAL';
+
+export interface LocationRecordPlanting {
+  id: number;
+  farm_crop_id: number;
+  variety_id: string | null;
+  name: string | null;
+  status: PlantingStatus;
+  role: LocationRole;
+  share_percent: number;
+  share_set_by_user: boolean;
+  start: string | null;
+  end: string | null;
+}
+
+export interface LocationRecordPast {
+  id: number;
+  farm_crop_id: number;
+  variety_id: string | null;
+  name: string | null;
+  status: PlantingStatus;
+  ended: string | null;
+  sowing_date: string | null;
+}
+
+export interface LocationRecord {
+  location_id: string;
+  plantings: LocationRecordPlanting[];
+  past: LocationRecordPast[];
+}
+
 export type CompleteTaskPath =
   | 'plant_task'
   | 'transplant_task'
@@ -158,6 +189,24 @@ export const cropPlanProtoApi = api.injectEndpoints({
     getOccupancy: build.query<LocationOccupancy[], { from: string; to: string | null }>({
       query: ({ from, to }) => `/planting/occupancy?from=${from}${to ? `&to=${to}` : ''}`,
       providesTags: ['Plantings'],
+    }),
+    getLocationRecord: build.query<LocationRecord, string>({
+      query: (location_id) => `/planting/location/${location_id}`,
+      providesTags: ['Plantings'],
+    }),
+    setLocationShares: build.mutation<
+      LocationRecord,
+      {
+        location_id: string;
+        shares: { id: number; role: LocationRole; share_percent: number }[];
+      }
+    >({
+      query: ({ location_id, shares }) => ({
+        url: `/planting/location/${location_id}/shares`,
+        method: 'PATCH',
+        body: { shares },
+      }),
+      invalidatesTags: ['Plantings'],
     }),
     addPlantings: build.mutation<ProtoPlanting[], PlantingBody>({
       query: (body) => ({ url: '/planting', method: 'POST', body }),
@@ -220,6 +269,8 @@ export const {
   useGetPlantingsQuery,
   useGetPlantingQuery,
   useGetOccupancyQuery,
+  useGetLocationRecordQuery,
+  useSetLocationSharesMutation,
   useAddPlantingsMutation,
   useAbandonPlantingMutation,
   useCompleteTaskMutation,

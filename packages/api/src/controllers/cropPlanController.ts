@@ -25,12 +25,15 @@ import {
   deleteFarmCrop,
   deleteVariety,
   getFarmCrops,
+  getLocationRecord,
   getOccupancy,
   getPlantings,
   logHarvest,
   setFarmCropArchived,
+  setLocationShares,
   type FarmCropBody,
   type PlantingBody,
+  type ShareChange,
 } from '../services/cropPlan/plantings.js';
 import type { LiteFarmRequest } from '../types.js';
 
@@ -225,6 +228,35 @@ const cropPlanController = {
           .json(
             await getOccupancy(req.headers.farm_id!, req.query.from, req.query.to || null, exclude),
           );
+      } catch (error) {
+        return sendError(res, error);
+      }
+    };
+  },
+
+  getLocationRecord() {
+    return async (req: LiteFarmRequest<unknown, { location_id: string }>, res: Response) => {
+      try {
+        return res
+          .status(200)
+          .json(await getLocationRecord(req.headers.farm_id!, req.params.location_id));
+      } catch (error) {
+        return sendError(res, error);
+      }
+    };
+  },
+
+  setLocationShares() {
+    return async (
+      req: LiteFarmRequest<unknown, { location_id: string }, unknown, { shares: ShareChange[] }>,
+      res: Response,
+    ) => {
+      try {
+        const farm_id = req.headers.farm_id!;
+        await transaction(knex, (trx) =>
+          setLocationShares(trx as never, farm_id, req.params.location_id, req.body.shares ?? []),
+        );
+        return res.status(200).json(await getLocationRecord(farm_id, req.params.location_id));
       } catch (error) {
         return sendError(res, error);
       }

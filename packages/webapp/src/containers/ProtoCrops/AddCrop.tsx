@@ -46,6 +46,7 @@ import {
   styles,
   useCatalogue,
   useNotInPrototype,
+  useCarriedLocation,
 } from './common';
 
 const catalogueName = (crop: CatalogueCrop) => i18n.t(`crop:${crop.crop_translation_key}`);
@@ -59,6 +60,7 @@ const onFarmStatus = (farmCrop: ProtoFarmCrop) =>
 
 export function AddCropSearch() {
   const navigate = useNavigate();
+  const { withLocation } = useCarriedLocation();
   const notInPrototype = useNotInPrototype();
   const [params] = useSearchParams();
   const catalogue = useCatalogue();
@@ -131,7 +133,7 @@ export function AddCropSearch() {
                 <span className={styles.rowActions}>
                   <button
                     className={clsx(styles.btn, styles.teal, styles.md)}
-                    onClick={() => navigate(`${BASE}/${farmCrop.id}/plan`)}
+                    onClick={() => navigate(withLocation(`${BASE}/${farmCrop.id}/plan`))}
                   >
                     Plan ahead
                   </button>
@@ -155,7 +157,7 @@ export function AddCropSearch() {
               <button
                 key={crop.crop_id}
                 className={styles.row}
-                onClick={() => navigate(`${BASE}/add/new?crop_id=${crop.crop_id}`)}
+                onClick={() => navigate(withLocation(`${BASE}/add/new?crop_id=${crop.crop_id}`))}
               >
                 <CropThumb src={crop.crop_photo_url} name={catalogueName(crop)} />
                 <span className={styles.main}>
@@ -180,7 +182,9 @@ export function AddCropSearch() {
             <button
               className={styles.row}
               onClick={() =>
-                navigate(`${BASE}/add/new?custom=${encodeURIComponent(search.trim())}`)
+                navigate(
+                  withLocation(`${BASE}/add/new?custom=${encodeURIComponent(search.trim())}`),
+                )
               }
             >
               <CropThumb name={search} />
@@ -195,7 +199,9 @@ export function AddCropSearch() {
       ) : (
         <button
           className={styles.addrow}
-          onClick={() => navigate(`${BASE}/add/new?custom=${encodeURIComponent(search.trim())}`)}
+          onClick={() =>
+            navigate(withLocation(`${BASE}/add/new?custom=${encodeURIComponent(search.trim())}`))
+          }
         >
           + Not in the catalogue? Create a custom crop
         </button>
@@ -206,6 +212,7 @@ export function AddCropSearch() {
 
 export function NewCropForm() {
   const navigate = useNavigate();
+  const { withLocation } = useCarriedLocation();
   const notInPrototype = useNotInPrototype();
   const [params] = useSearchParams();
   const catalogue = useCatalogue();
@@ -279,7 +286,7 @@ export function NewCropForm() {
       setError(errorText(result.error));
       return;
     }
-    navigate(`${BASE}/${result.data.id}/start?from=new`);
+    navigate(withLocation(`${BASE}/${result.data.id}/start?from=new`));
   };
 
   return (
@@ -442,6 +449,7 @@ export function PlanOrLog() {
   const { farmCropId } = useParams();
   const [params] = useSearchParams();
   const fromNew = params.get('from') === 'new';
+  const { withLocation } = useCarriedLocation();
   const { data: farmCrops = [] } = useGetFarmCropsQuery();
   const farmCrop = farmCrops.find((crop) => crop.id === Number(farmCropId));
   const [choice, setChoice] = useState<'plan' | 'log'>('plan');
@@ -520,7 +528,7 @@ export function PlanOrLog() {
         <button
           className={clsx(styles.btn, styles.primary, styles.sm)}
           disabled={choice === 'log'}
-          onClick={() => navigate(`${BASE}/${farmCropId}/plan`)}
+          onClick={() => navigate(withLocation(`${BASE}/${farmCropId}/plan`))}
         >
           Continue <ChevronRight />
         </button>

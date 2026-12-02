@@ -20,6 +20,7 @@ import PlanEssentials from './PlanEssentials';
 import CropPage from './CropPage';
 import PlantingPage from './PlantingPage';
 import VarietyPage from './VarietyPage';
+import { LocationRecord, LocationsList } from './LocationPages';
 import { NoticeProvider } from './common';
 
 export default function ProtoCrops() {
@@ -29,6 +30,8 @@ export default function ProtoCrops() {
         <Route index element={<CropsLanding />} />
         <Route path="add" element={<AddCropSearch />} />
         <Route path="add/new" element={<NewCropForm />} />
+        <Route path="locations" element={<LocationsList />} />
+        <Route path="location/:locationId" element={<LocationRecord />} />
         <Route path="planting/:plantingId" element={<PlantingPage />} />
         <Route path=":farmCropId" element={<CropPage />} />
         <Route path=":farmCropId/start" element={<PlanOrLog />} />

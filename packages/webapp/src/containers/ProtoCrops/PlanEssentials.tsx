@@ -14,7 +14,7 @@
  */
 
 import { Fragment, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import clsx from 'clsx';
 import {
   LocationOccupancy,
@@ -99,7 +99,10 @@ export default function PlanEssentials() {
   const { cropland, nameOf } = useCroplandLocations();
   const [addPlantings, { isLoading }] = useAddPlantingsMutation();
 
-  const [selected, setSelected] = useState<VarietyId[]>([]);
+  const [params] = useSearchParams();
+  const [selected, setSelected] = useState<VarietyId[]>(
+    params.get('variety') ? [params.get('variety')] : [],
+  );
   const [pickerOpen, setPickerOpen] = useState(false);
   const [newVarietyOpen, setNewVarietyOpen] = useState(false);
   const [startingFrom, setStartingFrom] = useState<StartingFrom>('DIRECT_SEED');

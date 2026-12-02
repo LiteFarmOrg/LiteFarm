@@ -88,7 +88,7 @@ export default function VarietyPage() {
       </div>
       <button
         className={clsx(styles.btn, styles.primary, styles.block)}
-        onClick={() => navigate(`${BASE}/${farm_crop_id}/plan`)}
+        onClick={() => navigate(`${BASE}/${farm_crop_id}/plan?variety=${variety.id}`)}
       >
         Plan a planting of this variety
       </button>

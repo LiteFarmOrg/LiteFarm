@@ -21,6 +21,7 @@ import {
   formatFarmCrop,
   mapManagementPlansToPlantings,
 } from '../../src/services/cropPlan/mapCropPlanRows.js';
+import { PlantingManagementPlanRow } from '../../src/services/cropPlan/locations.js';
 
 const TODAY = '2026-11-24';
 
@@ -56,6 +57,15 @@ const farmCrop: FarmCropRow = {
   crop: { crop_translation_key: 'LETTUCE' },
 };
 
+const gardenRow: PlantingManagementPlanRow = {
+  is_final_planting_management_plan: true,
+  location_id: 'garden-1',
+  pin_coordinate: null,
+  share_percent: 100,
+  share_set_by_user: false,
+  transplant_task: null,
+};
+
 const managementPlan = (overrides: Partial<ManagementPlanRow> = {}): ManagementPlanRow => ({
   management_plan_id: 812,
   name: 'Lettuce spring 1',
@@ -72,17 +82,8 @@ const managementPlan = (overrides: Partial<ManagementPlanRow> = {}): ManagementP
     plant_date: null,
     harvest_date: new Date('2027-06-20'),
     termination_date: null,
+    planting_management_plans: [gardenRow],
   },
-  planting_management_plans: [
-    {
-      is_final_planting_management_plan: true,
-      location_id: 'garden-1',
-      pin_coordinate: null,
-      share_percent: 100,
-      share_set_by_user: false,
-      transplant_task: null,
-    },
-  ],
   ...overrides,
 });
 
@@ -173,6 +174,7 @@ describe('mapManagementPlansToPlantings', () => {
         plant_date: new Date('2027-05-10'),
         harvest_date: null,
         termination_date: new Date('2027-09-15'),
+        planting_management_plans: [gardenRow],
       },
     });
     const [planting] = mapManagementPlansToPlantings([plan], [farmCrop], TODAY);
@@ -180,5 +182,32 @@ describe('mapManagementPlansToPlantings', () => {
     expect(planting.harvest_date).toBeNull();
     expect(planting.termination_date).toBe('2027-09-15');
     expect(planting.cover_crop).toBe(true);
+  });
+
+  test('reads the planting rows from under crop_management_plan', () => {
+    const plan = managementPlan();
+    const [planting] = mapManagementPlansToPlantings(
+      [
+        {
+          ...plan,
+          crop_management_plan: {
+            ...plan.crop_management_plan,
+            planting_management_plans: [
+              {
+                ...gardenRow,
+                is_final_planting_management_plan: false,
+                location_id: 'greenhouse-1',
+                share_percent: null,
+              },
+              { ...gardenRow, location_id: 'field-3' },
+            ],
+          },
+        },
+      ],
+      [farmCrop],
+      TODAY,
+    );
+    expect(planting.nursery?.location_id).toBe('greenhouse-1');
+    expect(planting.final.location_id).toBe('field-3');
   });
 });

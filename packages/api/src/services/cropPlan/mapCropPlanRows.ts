@@ -60,8 +60,8 @@ export interface ManagementPlanRow {
     plant_date: DateValue;
     harvest_date: DateValue;
     termination_date: DateValue;
+    planting_management_plans: PlantingManagementPlanRow[];
   };
-  planting_management_plans: PlantingManagementPlanRow[];
 }
 
 const toDateString = (date: DateValue): string | null =>
@@ -103,7 +103,7 @@ const mapManagementPlanToPlanting = (
   today: string,
 ): Planting => {
   const { crop_management_plan: cropManagementPlan } = managementPlan;
-  const { nursery, final } = getNurseryAndFinal(managementPlan.planting_management_plans);
+  const { nursery, final } = getNurseryAndFinal(cropManagementPlan.planting_management_plans);
   return {
     id: managementPlan.management_plan_id,
     farm_crop_id: farmCrop.id,

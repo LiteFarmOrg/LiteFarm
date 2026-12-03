@@ -444,10 +444,7 @@ export default function PlantingPage() {
             <KV k="Estimated harvest">around {formatDate(planting.harvest_date)}</KV>
           )}
         </div>
-        <span className={styles.help}>
-          {planting.final.share_set_by_user ? 'Share set by you' : 'Share: even split'} · planting #
-          {planting.id}
-        </span>
+        <span className={styles.help}>planting #{planting.id}</span>
       </div>
       <div className={styles.section}>
         <h2>Add details when they matter</h2>

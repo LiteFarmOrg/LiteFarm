@@ -26,8 +26,6 @@ export interface FarmCropValues {
   days_to_harvest?: number | null;
   needs_transplant?: boolean | null;
   transplant_days?: number | null;
-  name_override?: string | null;
-  photo_override?: string | null;
 }
 
 export interface CreatedFarmCrop {
@@ -39,8 +37,6 @@ export interface CreatedFarmCrop {
   days_to_harvest: number | null;
   needs_transplant: boolean | null;
   transplant_days: number | null;
-  name_override: string | null;
-  photo_override: string | null;
   archived_at: Date | null;
 }
 
@@ -66,16 +62,14 @@ export const createFarmCrop = async (
     .insert({
       farm_id,
       crop_id,
-      crop_variety_name: farmCrop.name_override ?? crop.crop_common_name,
+      crop_variety_name: crop.crop_common_name,
       represents_crop: true,
       ...(farmCrop.lifecycle && { lifecycle: farmCrop.lifecycle }),
       can_be_cover_crop: farmCrop.can_be_cover_crop,
       needs_transplant: farmCrop.needs_transplant,
       transplant_days: farmCrop.transplant_days,
       harvest_days: farmCrop.days_to_harvest,
-      ...((farmCrop.photo_override ?? crop.crop_photo_url) && {
-        crop_variety_photo_url: farmCrop.photo_override ?? crop.crop_photo_url,
-      }),
+      ...(crop.crop_photo_url && { crop_variety_photo_url: crop.crop_photo_url }),
     });
 
   return farmCrop;

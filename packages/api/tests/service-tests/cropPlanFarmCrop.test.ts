@@ -71,15 +71,6 @@ describe('createFarmCrop', () => {
     });
   });
 
-  test('names the hidden variety after the name override', async () => {
-    await knex.transaction((trx) =>
-      createFarmCrop(trx, user_id, farm_id, crop.crop_id, { name_override: 'Heirloom tomato' }),
-    );
-
-    const [variety] = await knex('crop_variety').where({ farm_id, crop_id: crop.crop_id });
-    expect(variety.crop_variety_name).toBe('Heirloom tomato');
-  });
-
   test('rolls back both rows when the transaction fails', async () => {
     await expect(
       knex.transaction(async (trx) => {

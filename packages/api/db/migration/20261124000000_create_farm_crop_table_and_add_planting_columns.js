@@ -26,8 +26,6 @@ export const up = async function (knex) {
     table.integer('days_to_harvest');
     table.boolean('needs_transplant');
     table.integer('transplant_days');
-    table.text('name_override');
-    table.text('photo_override');
     table.timestamp('archived_at');
     table.string('created_by_user_id').references('user_id').inTable('users');
     table.string('updated_by_user_id').references('user_id').inTable('users');
@@ -58,7 +56,6 @@ export const up = async function (knex) {
 
   await knex.schema.alterTable('planting_management_plan', (table) => {
     table.decimal('share_percent', 5, 2);
-    table.boolean('share_set_by_user').notNullable().defaultTo(false);
   });
 
   await knex.raw(
@@ -84,7 +81,6 @@ export const down = async function (knex) {
 
   await knex.schema.alterTable('planting_management_plan', (table) => {
     table.dropColumn('share_percent');
-    table.dropColumn('share_set_by_user');
   });
 
   await knex.schema.alterTable('management_plan', (table) => {

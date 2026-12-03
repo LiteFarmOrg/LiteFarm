@@ -38,7 +38,6 @@ import {
   Seg,
   ForDevs,
   ForUx,
-  FyiForDevs,
   cropName,
   errorText,
   lifecycleText,
@@ -274,13 +273,11 @@ export function NewCropForm() {
       days_to_harvest: days ? Number(days) : null,
     };
     const body = isCustom
-      ? { ...values, photo_override: photo, new_crop: { crop_common_name: name.trim() } }
-      : {
+      ? {
           ...values,
-          crop_id: crop_id as number,
-          name_override:
-            catalogueCrop && name.trim() !== catalogueName(catalogueCrop) ? name.trim() : null,
-        };
+          new_crop: { crop_common_name: name.trim(), ...(photo && { crop_photo_url: photo }) },
+        }
+      : { ...values, crop_id: crop_id as number };
     const result = await addFarmCrop(body);
     if ('error' in result) {
       setError(errorText(result.error));
@@ -364,15 +361,12 @@ export function NewCropForm() {
         </div>
       </div>
       {!isCustom && (
-        <>
-          <ForUx>
-            Is renaming a catalogue crop intended? Or is the crop name field (
-            <FigmaLink node="85809:88198">Figma F1.3</FigmaLink>) there only so a custom crop can be
-            named, and read-only for a catalogue crop? If renamed, the crop shows the farmer&apos;s
-            name in every language, instead of a translation
-          </ForUx>
-          <FyiForDevs>a changed name is saved as farm_crop.name_override</FyiForDevs>
-        </>
+        <ForUx>
+          Is renaming a catalogue crop intended? Or is the crop name field (
+          <FigmaLink node="85809:88198">Figma F1.3</FigmaLink>) there only so a custom crop can be
+          named, and read-only for a catalogue crop? If renamed, the crop shows the farmer&apos;s
+          name in every language, instead of a translation
+        </ForUx>
       )}
       <div className={styles.field}>
         <span className={styles.lab}>Lifecycle</span>

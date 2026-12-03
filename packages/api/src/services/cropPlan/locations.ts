@@ -28,7 +28,6 @@ export interface PlantingManagementPlanRow {
   location_id: string | null;
   pin_coordinate: Pin | null;
   share_percent: number | null;
-  share_set_by_user: boolean;
   transplant_task?: TransplantTaskRow | null;
 }
 
@@ -53,7 +52,6 @@ const mapPlantingManagementPlanToLocation = (
 ): PlantingLocation => ({
   location_id: row.location_id,
   share_percent: row.share_percent ?? EMPTY_SHARE_PERCENT[role],
-  share_set_by_user: row.share_percent === null ? false : row.share_set_by_user,
   pin: row.pin_coordinate,
 });
 

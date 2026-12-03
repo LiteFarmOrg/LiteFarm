@@ -321,6 +321,7 @@ export const getFarmCrops = async (
 
 export interface NewCropBody {
   crop_common_name: string;
+  crop_photo_url?: string | null;
   crop_genus?: string | null;
   crop_specie?: string | null;
   crop_group?: string | null;
@@ -334,8 +335,6 @@ export interface FarmCropBody {
   days_to_harvest?: number | null;
   needs_transplant?: boolean | null;
   transplant_days?: number | null;
-  name_override?: string | null;
-  photo_override?: string | null;
 }
 
 export const addFarmCrop = async (
@@ -393,8 +392,6 @@ export const addFarmCrop = async (
         : (catalogueCrop.harvest_days ?? null),
     needs_transplant: values.needs_transplant ?? catalogueCrop.needs_transplant ?? null,
     transplant_days: values.transplant_days ?? catalogueCrop.transplant_days ?? null,
-    name_override: values.name_override ?? null,
-    photo_override: values.photo_override ?? null,
   });
   return farmCrop.id;
 };
@@ -468,15 +465,15 @@ const addDays = (date: string, days: number): string => {
 const splitShares = (
   locationIds: string[],
   explicit: (number | null | undefined)[],
-): { share_percent: number; share_set_by_user: boolean }[] =>
+): { share_percent: number }[] =>
   locationIds.map((location_id, index) => {
     if (explicit[index] != null) {
-      return { share_percent: explicit[index] as number, share_set_by_user: true };
+      return { share_percent: explicit[index] as number };
     }
     const sharing = locationIds.filter(
       (other, otherIndex) => other === location_id && explicit[otherIndex] == null,
     ).length;
-    return { share_percent: Math.floor((100 / sharing) * 100) / 100, share_set_by_user: false };
+    return { share_percent: Math.floor((100 / sharing) * 100) / 100 };
   });
 
 const getTaskType = async (trx: Transaction, task_translation_key: string) =>
@@ -868,7 +865,6 @@ interface LiveRow {
   role: LocationRoleName;
   location_id: string;
   share: number;
-  share_set_by_user: boolean;
   s: string;
   e: string;
 }
@@ -896,7 +892,6 @@ const getLiveRows = (plantings: PlantingWithTasks[], today: string): LiveRow[] =
           role: 'FINAL',
           location_id: planting.final.location_id,
           share: Number(planting.final.share_percent ?? 0),
-          share_set_by_user: planting.final.share_set_by_user,
           s,
           e,
         });
@@ -912,7 +907,6 @@ const getLiveRows = (plantings: PlantingWithTasks[], today: string): LiveRow[] =
           role: 'NURSERY',
           location_id: planting.nursery.location_id,
           share: Number(planting.nursery.share_percent ?? 0),
-          share_set_by_user: planting.nursery.share_set_by_user,
           s,
           e,
         });
@@ -982,7 +976,6 @@ export interface LocationRecordPlanting {
   status: PlantingStatus;
   role: LocationRoleName;
   share_percent: number;
-  share_set_by_user: boolean;
   start: string | null;
   end: string | null;
 }
@@ -1015,7 +1008,7 @@ export const getLocationRecord = async (
   const plantings = getLiveRows(all, today)
     .filter((row) => row.location_id === location_id)
     .sort((a, b) => a.s.localeCompare(b.s))
-    .map(({ planting, role, share, share_set_by_user, s, e }) => ({
+    .map(({ planting, role, share, s, e }) => ({
       id: planting.id,
       farm_crop_id: planting.farm_crop_id,
       variety_id: planting.variety_id,
@@ -1023,7 +1016,6 @@ export const getLocationRecord = async (
       status: planting.status,
       role,
       share_percent: share,
-      share_set_by_user,
       start: s === NEG ? null : s,
       end: e === POS ? null : e,
     }));
@@ -1098,7 +1090,7 @@ export const setLocationShares = async (
           ? 'is_final_planting_management_plan = false'
           : 'is_final_planting_management_plan is distinct from false',
       )
-      .update({ share_percent: share, share_set_by_user: true });
+      .update({ share_percent: share });
     if (!updated) {
       throw new CropPlanError(404, 'This planting is not in this location');
     }

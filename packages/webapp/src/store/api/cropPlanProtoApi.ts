@@ -28,7 +28,6 @@ export interface ProtoFarmCrop {
   id: number;
   crop_id: number;
   crop_translation_key: string;
-  name_override: string | null;
   lifecycle: 'ANNUAL' | 'PERENNIAL' | null;
   can_be_cover_crop: boolean;
   days_to_harvest: number | null;
@@ -37,7 +36,6 @@ export interface ProtoFarmCrop {
   archived: boolean;
   archived_at: string | null;
   crop_photo_url: string;
-  photo_override: string | null;
   varieties: ProtoVariety[];
   counts: { active: number; planned: number; past: number };
 }
@@ -45,7 +43,6 @@ export interface ProtoFarmCrop {
 export interface ProtoPlantingLocation {
   location_id: string | null;
   share_percent: number | null;
-  share_set_by_user: boolean;
 }
 
 export interface ProtoPlantingTask {
@@ -78,12 +75,14 @@ export interface ProtoPlanting {
 
 export interface FarmCropBody {
   crop_id?: number;
-  new_crop?: { crop_common_name: string; crop_group?: string | null };
+  new_crop?: {
+    crop_common_name: string;
+    crop_group?: string | null;
+    crop_photo_url?: string | null;
+  };
   lifecycle?: 'ANNUAL' | 'PERENNIAL' | null;
   can_be_cover_crop?: boolean;
   days_to_harvest?: number | null;
-  name_override?: string | null;
-  photo_override?: string | null;
 }
 
 export interface PlantingBody {
@@ -130,7 +129,6 @@ export interface LocationRecordPlanting {
   status: PlantingStatus;
   role: LocationRole;
   share_percent: number;
-  share_set_by_user: boolean;
   start: string | null;
   end: string | null;
 }

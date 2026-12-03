@@ -328,7 +328,6 @@ export const useCatalogue = () => {
 };
 
 export const photoOf = (farmCrop: ProtoFarmCrop, catalogue: CatalogueCrop[]) =>
-  farmCrop.photo_override ??
   farmCrop.crop_photo_url ??
   catalogue.find((crop) => crop.crop_id === farmCrop.crop_id)?.crop_photo_url;
 
@@ -338,9 +337,8 @@ export const lifecycleText = (lifecycle: string | null) =>
 export const lifeText = (farmCrop?: Pick<ProtoFarmCrop, 'lifecycle' | 'can_be_cover_crop'>) =>
   `${lifecycleText(farmCrop?.lifecycle ?? null)}${farmCrop?.can_be_cover_crop ? ' · can be a cover crop' : ''}`;
 
-export const cropName = (
-  farmCrop?: Pick<ProtoFarmCrop, 'name_override' | 'crop_translation_key'>,
-) => (farmCrop ? (farmCrop.name_override ?? i18n.t(`crop:${farmCrop.crop_translation_key}`)) : '');
+export const cropName = (farmCrop?: Pick<ProtoFarmCrop, 'crop_translation_key'>) =>
+  farmCrop ? i18n.t(`crop:${farmCrop.crop_translation_key}`) : '';
 
 export const varietyName = (farmCrop: ProtoFarmCrop | undefined, variety_id: string | null) =>
   variety_id === null

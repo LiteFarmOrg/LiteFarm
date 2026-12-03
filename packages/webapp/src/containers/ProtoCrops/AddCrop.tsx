@@ -212,7 +212,6 @@ export function AddCropSearch() {
 export function NewCropForm() {
   const navigate = useNavigate();
   const { withLocation } = useCarriedLocation();
-  const notInPrototype = useNotInPrototype();
   const [params] = useSearchParams();
   const catalogue = useCatalogue();
   const [addFarmCrop, { isLoading }] = useAddFarmCropMutation();
@@ -326,10 +325,7 @@ export function NewCropForm() {
       ) : (
         catalogueCrop && (
           <>
-            <button
-              className={clsx(styles.row, styles.rowFlat)}
-              onClick={() => notInPrototype('changing the catalogue photo')}
-            >
+            <div className={clsx(styles.row, styles.rowFlat)} data-testid="catalogue-photo">
               <CropThumb src={catalogueCrop.crop_photo_url} name={catalogueName(catalogueCrop)} />
               <span className={styles.main}>
                 <span className={styles.t}>{catalogueName(catalogueCrop)}</span>
@@ -341,32 +337,31 @@ export function NewCropForm() {
                   , from the catalogue
                 </span>
               </span>
-            </button>
-            <FigmaVsUx>
-              <FigmaLink node="85809:88198" />: the catalogue photo, with &quot;change&quot; to pick
-              your own. <UxLink />: a crop row with a thumbnail; the photo can&apos;t be changed.
-              Can the farmer change a catalogue crop&apos;s photo when adding it?
-            </FigmaVsUx>
+            </div>
           </>
         )
       )}
-      <div className={styles.field}>
-        <label className={styles.lab}>Crop name</label>
-        <div className={styles.inp}>
-          <input
-            placeholder="e.g. Fonio"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
+      {isCustom ? (
+        <div className={styles.field}>
+          <label className={styles.lab}>Crop name</label>
+          <div className={styles.inp}>
+            <input
+              placeholder="e.g. Fonio"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </div>
         </div>
-      </div>
-      {!isCustom && (
-        <ForUx>
-          Is renaming a catalogue crop intended? Or is the crop name field (
-          <FigmaLink node="85809:88198">Figma F1.3</FigmaLink>) there only so a custom crop can be
-          named, and read-only for a catalogue crop? If renamed, the crop shows the farmer&apos;s
-          name in every language, instead of a translation
-        </ForUx>
+      ) : (
+        <div className={styles.field}>
+          <span className={styles.lab}>Crop name</span>
+          <div className={clsx(styles.inp, styles.inpRo)} data-testid="catalogue-name">
+            <span className={styles.rotext}>{name}</span>
+          </div>
+          <p className={styles.help}>
+            A catalogue crop&apos;s name and photo can&apos;t be changed.
+          </p>
+        </div>
       )}
       <div className={styles.field}>
         <span className={styles.lab}>Lifecycle</span>

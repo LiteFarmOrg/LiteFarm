@@ -33,7 +33,6 @@ export interface Pin {
 export interface PlantingLocation {
   location_id: string | null;
   share_percent: number;
-  share_set_by_user: boolean;
   pin: Pin | null;
 }
 
@@ -47,9 +46,7 @@ export interface FarmCrop {
   id: number;
   crop_id: number;
   crop_translation_key: string;
-  name_override: string | null;
   crop_photo_url: string;
-  photo_override: string | null;
   lifecycle: Lifecycle | null;
   can_be_cover_crop: boolean;
   days_to_harvest: number | null;

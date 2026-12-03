@@ -52,8 +52,6 @@ const farmCrop: FarmCropRow = {
   days_to_harvest: 50,
   needs_transplant: false,
   transplant_days: null,
-  name_override: null,
-  photo_override: null,
   archived_at: null,
   crop: { crop_translation_key: 'LETTUCE', crop_photo_url: 'https://example.com/lettuce.webp' },
 };
@@ -63,7 +61,6 @@ const gardenRow: PlantingManagementPlanRow = {
   location_id: 'garden-1',
   pin_coordinate: null,
   share_percent: 100,
-  share_set_by_user: false,
   transplant_task: null,
 };
 
@@ -118,10 +115,9 @@ describe('formatFarmCrop', () => {
     ]);
   });
 
-  test('passes the translation key and the name override', () => {
-    const result = formatFarmCrop({ ...farmCrop, name_override: 'Wild lettuce' }, []);
+  test('passes the translation key', () => {
+    const result = formatFarmCrop(farmCrop, []);
     expect(result.crop_translation_key).toBe('LETTUCE');
-    expect(result.name_override).toBe('Wild lettuce');
   });
 
   test('is not archived when archived_at is empty', () => {
@@ -139,13 +135,9 @@ describe('formatFarmCrop', () => {
     expect(result.archived_at).toBe('2026-10-20T17:30:00.000Z');
   });
 
-  test('passes the crop photo and the photo override', () => {
-    const result = formatFarmCrop(
-      { ...farmCrop, photo_override: 'https://example.com/my-lettuce.webp' },
-      [],
-    );
+  test('passes the crop photo', () => {
+    const result = formatFarmCrop(farmCrop, []);
     expect(result.crop_photo_url).toBe('https://example.com/lettuce.webp');
-    expect(result.photo_override).toBe('https://example.com/my-lettuce.webp');
   });
 });
 
@@ -196,7 +188,7 @@ describe('mapManagementPlansToPlantings', () => {
       genetically_engineered: null,
       searched: null,
       nursery: null,
-      final: { location_id: 'garden-1', share_percent: 100, share_set_by_user: false, pin: null },
+      final: { location_id: 'garden-1', share_percent: 100, pin: null },
     });
   });
 

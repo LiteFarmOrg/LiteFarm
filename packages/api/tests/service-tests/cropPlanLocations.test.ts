@@ -30,7 +30,6 @@ const row = (overrides: Partial<PlantingManagementPlanRow> = {}): PlantingManage
   location_id: 'final-location',
   pin_coordinate: null,
   share_percent: null,
-  share_set_by_user: false,
   transplant_task: null,
   ...overrides,
 });
@@ -45,12 +44,11 @@ const taskListRow = (transplant_task: TransplantTaskRow, location_id = 'later-lo
 
 describe('getNurseryAndFinal', () => {
   test('one row is the final location with no nursery', () => {
-    expect(getNurseryAndFinal([row({ share_percent: 33.33, share_set_by_user: true })])).toEqual({
+    expect(getNurseryAndFinal([row({ share_percent: 33.33 })])).toEqual({
       nursery: null,
       final: {
         location_id: 'final-location',
         share_percent: 33.33,
-        share_set_by_user: true,
         pin: null,
       },
     });
@@ -64,7 +62,6 @@ describe('getNurseryAndFinal', () => {
     expect(result.nursery).toEqual({
       location_id: 'nursery-location',
       share_percent: 0,
-      share_set_by_user: false,
       pin: null,
     });
     expect(result.final.location_id).toBe('final-location');
@@ -133,7 +130,6 @@ describe('getNurseryAndFinal', () => {
     expect(getNurseryAndFinal([row({ location_id: null, pin_coordinate: pin })]).final).toEqual({
       location_id: null,
       share_percent: 100,
-      share_set_by_user: false,
       pin,
     });
   });
@@ -147,25 +143,22 @@ describe('getNurseryAndFinal', () => {
     expect(result.nursery).toEqual({
       location_id: null,
       share_percent: 0,
-      share_set_by_user: false,
       pin,
     });
     expect(result.final.pin).toBeNull();
   });
 
-  test('an empty share is read as the whole location, not set by the farmer', () => {
-    const { final } = getNurseryAndFinal([row({ share_percent: null, share_set_by_user: true })]);
+  test('an empty share is read as the whole location', () => {
+    const { final } = getNurseryAndFinal([row({ share_percent: null })]);
     expect(final.share_percent).toBe(100);
-    expect(final.share_set_by_user).toBe(false);
   });
 
-  test('an empty nursery share is read as none of the location, not set by the farmer', () => {
+  test('an empty nursery share is read as none of the location', () => {
     const { nursery } = getNurseryAndFinal([
-      row({ is_final_planting_management_plan: false, share_set_by_user: true }),
+      row({ is_final_planting_management_plan: false }),
       row({ transplant_task: notCompleted }),
     ]);
     expect(nursery?.share_percent).toBe(0);
-    expect(nursery?.share_set_by_user).toBe(false);
   });
 
   test('a completed task-list transplant destination with an empty share is read as the whole location', () => {

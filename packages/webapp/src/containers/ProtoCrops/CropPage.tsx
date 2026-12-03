@@ -383,34 +383,6 @@ export default function CropPage() {
       </ForUx>
 
       <div className={styles.section}>
-        <div className={styles.sectionHead}>
-          <h2>Organic certification</h2>
-          <button
-            className={styles.link}
-            style={{ fontSize: 13 }}
-            onClick={() =>
-              notInPrototype(
-                'organic certification',
-                'per crop with a variety override (Figma F4.14) or per planting (UX Nov 26)',
-              )
-            }
-          >
-            Set
-          </button>
-        </div>
-        <p style={{ fontSize: 14, color: 'var(--p-n300)' }}>Not set</p>
-        <p className={styles.help}>
-          {varieties.length
-            ? 'Used by every variety. You can change it on a single variety.'
-            : 'Used by every variety. A single variety can have its own.'}
-        </p>
-        <ForUx>
-          Does the crop page&apos;s Organic certification go? UX decided on Nov 26 that the answers
-          belong to each planting
-        </ForUx>
-      </div>
-
-      <div className={styles.section}>
         <h2>Add details when they matter</h2>
         {['Genus and species', 'Crop group', 'Nominate for the LiteFarm catalogue'].map(
           (detail) => (

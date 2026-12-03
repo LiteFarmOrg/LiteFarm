@@ -340,19 +340,6 @@ export default function PlantingPage() {
           Duplicate for next season
         </button>
       )}
-      {planting.status === 'ABANDONED' && (
-        <button
-          className={clsx(styles.btn, styles.primary, styles.block)}
-          onClick={() =>
-            notInPrototype(
-              'Restore',
-              'Figma: back to Active, reopens the Harvest task; plan chunk 7: reopens every task abandoned with it',
-            )
-          }
-        >
-          Restore
-        </button>
-      )}
       {error && !dialog && <p className={styles.errmsg}>{error}</p>}
 
       <div className={styles.section}>
@@ -579,9 +566,7 @@ export default function PlantingPage() {
               >
                 <span className={styles.main}>
                   <span className={styles.t}>Abandon this planting</span>
-                  <span className={styles.m}>
-                    Keeps the record and abandons its open tasks. Restore any time.
-                  </span>
+                  <span className={styles.m}>Keeps the record and abandons its open tasks.</span>
                 </span>
               </button>
             )}
@@ -733,7 +718,7 @@ export default function PlantingPage() {
         <Sheet onClose={() => setDialog(null)}>
           <h2>Abandon this planting?</h2>
           <p className={styles.sub} style={{ margin: 0 }}>
-            The record stays, and its open tasks are abandoned. You can restore it.
+            The record stays, and its open tasks are abandoned.
           </p>
           <div className={styles.field}>
             <span className={styles.lab}>

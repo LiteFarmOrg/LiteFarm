@@ -16,6 +16,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import clsx from 'clsx';
+import LocationDetailsCards from './LocationDetailsCards';
 import {
   LocationRecordPast,
   LocationRecordPlanting,
@@ -44,7 +45,6 @@ import {
   styles,
   today,
   useCroplandLocations,
-  useNotInPrototype,
 } from './common';
 
 const NEG = '0000-01-01';
@@ -160,7 +160,6 @@ export function LocationsList() {
 export function LocationRecord() {
   const { locationId = '' } = useParams();
   const navigate = useNavigate();
-  const notInPrototype = useNotInPrototype();
   const { cropland } = useCroplandLocations();
   const location = cropland.find((item) => item.location_id === locationId);
   const { data: farmCrops = [] } = useGetFarmCropsQuery();
@@ -408,14 +407,7 @@ export function LocationRecord() {
         </div>
       </div>
 
-      <div className={styles.section}>
-        <h2>Add details when they matter</h2>
-        {['Soil and irrigation', 'Notes'].map((detail) => (
-          <button key={detail} className={styles.addrow} onClick={() => notInPrototype(detail)}>
-            + {detail}
-          </button>
-        ))}
-      </div>
+      <LocationDetailsCards locationId={locationId} />
 
       <div className={styles.section}>
         <h2>Previously here</h2>

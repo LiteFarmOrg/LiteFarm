@@ -25,11 +25,13 @@ import {
   deleteFarmCrop,
   deleteVariety,
   getFarmCrops,
+  getLocationDetails,
   getLocationRecord,
   getOccupancy,
   getPlantings,
   logHarvest,
   setFarmCropArchived,
+  setLocationDetails,
   setLocationShares,
   setSeedlingLocation,
   type FarmCropBody,
@@ -241,6 +243,46 @@ const cropPlanController = {
         return res
           .status(200)
           .json(await getLocationRecord(req.headers.farm_id!, req.params.location_id));
+      } catch (error) {
+        return sendError(res, error);
+      }
+    };
+  },
+
+  getLocationDetails() {
+    return async (req: LiteFarmRequest<unknown, { location_id: string }>, res: Response) => {
+      try {
+        return res
+          .status(200)
+          .json(await getLocationDetails(req.headers.farm_id!, req.params.location_id));
+      } catch (error) {
+        return sendError(res, error);
+      }
+    };
+  },
+
+  setLocationDetails() {
+    return async (
+      req: LiteFarmRequest<
+        unknown,
+        { location_id: string },
+        unknown,
+        { organic_status?: string; notes?: string | null; irrigation_type_id?: number | null }
+      >,
+      res: Response,
+    ) => {
+      try {
+        const farm_id = req.headers.farm_id!;
+        await transaction(knex, (trx) =>
+          setLocationDetails(
+            trx as never,
+            req.auth!.user_id!,
+            farm_id,
+            req.params.location_id,
+            req.body,
+          ),
+        );
+        return res.status(200).json(await getLocationDetails(farm_id, req.params.location_id));
       } catch (error) {
         return sendError(res, error);
       }

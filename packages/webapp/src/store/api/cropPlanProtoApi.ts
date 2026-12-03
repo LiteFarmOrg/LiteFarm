@@ -151,6 +151,14 @@ export interface LocationRecord {
   past: LocationRecordPast[];
 }
 
+export interface LocationDetails {
+  organic_status: 'Organic' | 'Non-Organic' | 'Transitional' | null;
+  has_organic_status: boolean;
+  notes: string | null;
+  irrigation_type_id: number | null;
+  irrigation_types: { id: number; name: string; custom: boolean }[];
+}
+
 export type CompleteTaskPath =
   | 'plant_task'
   | 'transplant_task'
@@ -193,6 +201,26 @@ export const cropPlanProtoApi = api.injectEndpoints({
     getLocationRecord: build.query<LocationRecord, string>({
       query: (location_id) => `/planting/location/${location_id}`,
       providesTags: ['Plantings'],
+    }),
+    getLocationDetails: build.query<LocationDetails, string>({
+      query: (location_id) => `/planting/location/${location_id}/details`,
+      providesTags: ['Plantings'],
+    }),
+    setLocationDetails: build.mutation<
+      LocationDetails,
+      {
+        location_id: string;
+        organic_status?: string;
+        notes?: string | null;
+        irrigation_type_id?: number | null;
+      }
+    >({
+      query: ({ location_id, ...body }) => ({
+        url: `/planting/location/${location_id}/details`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['Plantings'],
     }),
     setLocationShares: build.mutation<
       LocationRecord,
@@ -279,6 +307,8 @@ export const {
   useGetOccupancyQuery,
   useGetLocationRecordQuery,
   useSetLocationSharesMutation,
+  useGetLocationDetailsQuery,
+  useSetLocationDetailsMutation,
   useAddPlantingsMutation,
   useAbandonPlantingMutation,
   useSetSeedlingLocationMutation,

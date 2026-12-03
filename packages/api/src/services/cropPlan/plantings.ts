@@ -1325,3 +1325,96 @@ export const setSeedlingLocation = async (
     .where({ management_plan_id: planting_id, is_final_planting_management_plan: false })
     .update({ location_id });
 };
+
+const ORGANIC_TABLES = ['field', 'garden', 'greenhouse'] as const;
+
+export interface LocationDetails {
+  organic_status: string | null;
+  has_organic_status: boolean;
+  notes: string | null;
+  irrigation_type_id: number | null;
+  irrigation_types: { id: number; name: string; custom: boolean }[];
+}
+
+export const getLocationDetails = async (
+  farm_id: string,
+  location_id: string,
+): Promise<LocationDetails> => {
+  const location = await knex('location').where({ location_id, farm_id, deleted: false }).first();
+  if (!location) {
+    throw new CropPlanError(404, 'Location not found');
+  }
+  let organic: { organic_status: string | null } | undefined;
+  for (const table of ORGANIC_TABLES) {
+    organic = organic ?? (await knex(table).where({ location_id }).first());
+  }
+  const defaults = await knex('location_defaults').where({ location_id, deleted: false }).first();
+  const types = await knex('irrigation_type')
+    .where((builder: Knex.QueryBuilder) => builder.whereNull('farm_id').orWhere({ farm_id }))
+    .where({ deleted: false })
+    .orderBy('irrigation_type_name');
+  return {
+    organic_status: organic?.organic_status ?? null,
+    has_organic_status: Boolean(organic),
+    notes: location.notes ?? null,
+    irrigation_type_id: defaults?.irrigation_type_id ?? null,
+    irrigation_types: types.map(
+      (type: {
+        irrigation_type_id: number;
+        irrigation_type_name: string;
+        farm_id: string | null;
+      }) => ({
+        id: type.irrigation_type_id,
+        name: type.irrigation_type_name,
+        custom: type.farm_id !== null,
+      }),
+    ),
+  };
+};
+
+export const setLocationDetails = async (
+  trx: Transaction,
+  user_id: string,
+  farm_id: string,
+  location_id: string,
+  body: { organic_status?: string; notes?: string | null; irrigation_type_id?: number | null },
+) => {
+  const location = await trx('location').where({ location_id, farm_id, deleted: false }).first();
+  if (!location) {
+    throw new CropPlanError(404, 'Location not found');
+  }
+  if (body.organic_status !== undefined) {
+    if (!['Organic', 'Non-Organic', 'Transitional'].includes(body.organic_status)) {
+      throw new CropPlanError(400, 'Unknown organic status');
+    }
+    let updated = 0;
+    for (const table of ORGANIC_TABLES) {
+      updated += await trx(table)
+        .where({ location_id })
+        .update({ organic_status: body.organic_status });
+    }
+    if (!updated) {
+      throw new CropPlanError(409, 'This location has no organic status');
+    }
+  }
+  if (body.notes !== undefined) {
+    await trx('location')
+      .where({ location_id })
+      .update({ notes: body.notes, ...audit(user_id) });
+  }
+  if (body.irrigation_type_id !== undefined) {
+    const existing = await trx('location_defaults').where({ location_id }).first();
+    if (existing) {
+      await trx('location_defaults')
+        .where({ location_id })
+        .update({ irrigation_type_id: body.irrigation_type_id, deleted: false, ...audit(user_id) });
+    } else {
+      await trx('location_defaults').insert({
+        location_id,
+        irrigation_type_id: body.irrigation_type_id,
+        created_by_user_id: user_id,
+        ...audit(user_id),
+      });
+    }
+  }
+};

@@ -26,6 +26,16 @@ router.get(
   checkScope(['get:management_plan']),
   controller.getLocationRecord(),
 );
+router.get(
+  '/location/:location_id/details',
+  checkScope(['get:management_plan']),
+  controller.getLocationDetails(),
+);
+router.patch(
+  '/location/:location_id/details',
+  checkScope(['edit:fields']),
+  controller.setLocationDetails(),
+);
 router.patch(
   '/location/:location_id/shares',
   checkScope(['edit:management_plan']),

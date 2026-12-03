@@ -36,6 +36,10 @@ export interface ProtoFarmCrop {
   archived: boolean;
   archived_at: string | null;
   crop_photo_url: string;
+  custom: boolean;
+  crop_genus: string | null;
+  crop_specie: string | null;
+  crop_group: string | null;
   varieties: ProtoVariety[];
   counts: { active: number; planned: number; past: number };
 }
@@ -83,6 +87,20 @@ export interface FarmCropBody {
   lifecycle?: 'ANNUAL' | 'PERENNIAL' | null;
   can_be_cover_crop?: boolean;
   days_to_harvest?: number | null;
+}
+
+export interface FarmCropEdit {
+  archived?: boolean;
+  lifecycle?: 'ANNUAL' | 'PERENNIAL' | null;
+  can_be_cover_crop?: boolean;
+  days_to_harvest?: number | null;
+  crop?: {
+    crop_common_name?: string;
+    crop_photo_url?: string | null;
+    crop_genus?: string | null;
+    crop_specie?: string | null;
+    crop_group?: string | null;
+  };
 }
 
 export interface PlantingBody {
@@ -253,11 +271,11 @@ export const cropPlanProtoApi = api.injectEndpoints({
       query: ({ id, ...body }) => ({ url: `/planting/${id}/abandon`, method: 'PATCH', body }),
       invalidatesTags: ['Plantings', 'FarmCrops'],
     }),
-    archiveFarmCrop: build.mutation<ProtoFarmCrop, { id: number; archived: boolean }>({
-      query: ({ id, archived }) => ({
+    editFarmCrop: build.mutation<ProtoFarmCrop, { id: number } & FarmCropEdit>({
+      query: ({ id, ...body }) => ({
         url: `/farm_crop/${id}`,
         method: 'PATCH',
-        body: { archived },
+        body,
       }),
       invalidatesTags: ['FarmCrops'],
     }),
@@ -311,7 +329,7 @@ export const {
   useAbandonPlantingMutation,
   useSetSeedlingLocationMutation,
   useCompleteTaskMutation,
-  useArchiveFarmCropMutation,
+  useEditFarmCropMutation,
   useDeleteFarmCropMutation,
   useDeleteVarietyMutation,
   useLogHarvestMutation,

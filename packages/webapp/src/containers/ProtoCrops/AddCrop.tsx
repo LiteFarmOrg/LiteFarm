@@ -36,7 +36,6 @@ import {
   FigmaLink,
   UxLink,
   Seg,
-  ForDevs,
   ForUx,
   cropName,
   errorText,
@@ -317,10 +316,6 @@ export function NewCropForm() {
             crop is made, and requires the crop group. Is it intended that a custom crop can be
             added without them?
           </ForUx>
-          <ForDevs>
-            The plans put the crop page&apos;s details cards in the follow-up release, so until then
-            a custom crop can&apos;t get a crop group, genus or species at all
-          </ForDevs>
         </>
       ) : (
         catalogueCrop && (

@@ -18,11 +18,12 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import clsx from 'clsx';
 import {
   ProtoPlanting,
-  useArchiveFarmCropMutation,
+  useEditFarmCropMutation,
   useDeleteFarmCropMutation,
   useGetFarmCropsQuery,
   useGetPlantingsQuery,
 } from '../../store/api/cropPlanProtoApi';
+import CropDetailsCards from './CropDetailsCards';
 import NewVarietySheet from './NewVarietySheet';
 import {
   BASE,
@@ -34,7 +35,6 @@ import {
   PlusCircle,
   Sheet,
   StatusTag,
-  ForDevs,
   FyiForDevs,
   ForUx,
   cropName,
@@ -45,28 +45,24 @@ import {
   lifecycleText,
   pct,
   styles,
-  useCatalogue,
   useCroplandLocations,
-  useNotInPrototype,
 } from './common';
 
 const LIVE = ['PLANNED', 'ACTIVE'];
 
 export default function CropPage() {
   const navigate = useNavigate();
-  const notInPrototype = useNotInPrototype();
   const { farmCropId } = useParams();
   const farm_crop_id = Number(farmCropId);
   const { data: farmCrops = [] } = useGetFarmCropsQuery();
   const farmCrop = farmCrops.find((crop) => crop.id === farm_crop_id);
   const { data: plantings = [], isLoading } = useGetPlantingsQuery(farm_crop_id);
   const { nameOf } = useCroplandLocations();
-  const catalogue = useCatalogue();
   const [showPast, setShowPast] = useState(false);
   const [newVarietyOpen, setNewVarietyOpen] = useState(false);
   const [deleteDialog, setDeleteDialog] = useState<'delete' | 'archive' | null>(null);
   const [deleteError, setDeleteError] = useState('');
-  const [archiveFarmCrop, { isLoading: archiving }] = useArchiveFarmCropMutation();
+  const [editFarmCrop, { isLoading: archiving }] = useEditFarmCropMutation();
   const [deleteFarmCrop, { isLoading: deleting }] = useDeleteFarmCropMutation();
 
   if (!farmCrop) {
@@ -77,7 +73,7 @@ export default function CropPage() {
 
   const setArchived = async (archived: boolean) => {
     setDeleteError('');
-    const result = await archiveFarmCrop({ id: farm_crop_id, archived });
+    const result = await editFarmCrop({ id: farm_crop_id, archived });
     if ('error' in result) {
       setDeleteError(errorText(result.error));
       return;
@@ -153,7 +149,7 @@ export default function CropPage() {
       </div>
     );
   }
-  const custom = Boolean(catalogue.find((item) => item.crop_id === farmCrop.crop_id)?.farm_id);
+  const { custom } = farmCrop;
 
   const season = plantings
     .filter((planting) => LIVE.includes(planting.status))
@@ -378,25 +374,7 @@ export default function CropPage() {
         harvest. Is an edit screen needed?
       </ForUx>
 
-      <div className={styles.section}>
-        <h2>Add details when they matter</h2>
-        {['Genus and species', 'Crop group', 'Nominate for the LiteFarm catalogue'].map(
-          (detail) => (
-            <button key={detail} className={styles.addrow} onClick={() => notInPrototype(detail)}>
-              + {detail}
-            </button>
-          ),
-        )}
-        <ForUx>
-          Can a farmer change a catalogue crop&apos;s genus, species and crop group (
-          <FigmaLink node="85809:87864">Figma S6.2</FigmaLink>: &quot;From the catalogue.
-          Editable.&quot;), or only fill them in for a custom crop?
-        </ForUx>
-        <ForDevs>
-          Where is a farm&apos;s own genus, species and crop group stored? farm_crop and
-          crop_variety have no columns for them, and the crop row is shared by every farm
-        </ForDevs>
-      </div>
+      <CropDetailsCards farmCrop={farmCrop} />
 
       <div className={styles.section} style={{ gap: 6 }}>
         <button

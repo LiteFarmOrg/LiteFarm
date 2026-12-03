@@ -30,7 +30,8 @@ import {
   getOccupancy,
   getPlantings,
   logHarvest,
-  setFarmCropArchived,
+  editFarmCrop,
+  type FarmCropEdit,
   setLocationDetails,
   setLocationShares,
   setSeedlingLocation,
@@ -142,22 +143,16 @@ const cropPlanController = {
     };
   },
 
-  archiveFarmCrop() {
+  editFarmCrop() {
     return async (
-      req: LiteFarmRequest<unknown, { id: string }, unknown, { archived: boolean }>,
+      req: LiteFarmRequest<unknown, { id: string }, unknown, FarmCropEdit>,
       res: Response,
     ) => {
       try {
         const farm_id = req.headers.farm_id!;
         const id = Number(req.params.id);
         await transaction(knex, (trx) =>
-          setFarmCropArchived(
-            trx as never,
-            req.auth!.user_id!,
-            farm_id,
-            id,
-            Boolean(req.body.archived),
-          ),
+          editFarmCrop(trx as never, req.auth!.user_id!, farm_id, id, req.body),
         );
         const [farmCrop] = await getFarmCrops(farm_id, [id]);
         return res.status(200).json(farmCrop);

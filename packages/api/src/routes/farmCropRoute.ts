@@ -22,7 +22,7 @@ const router = express.Router();
 router.get('/', checkScope(['get:crop_variety']), controller.getFarmCrops());
 router.post('/', checkScope(['add:crop_variety']), controller.addFarmCrop());
 router.post('/:id/variety', checkScope(['add:crop_variety']), controller.addVariety());
-router.patch('/:id', checkScope(['edit:crop_variety']), controller.archiveFarmCrop());
+router.patch('/:id', checkScope(['edit:crop_variety']), controller.editFarmCrop());
 router.delete('/:id', checkScope(['delete:crop_variety']), controller.deleteFarmCrop());
 router.delete(
   '/:id/variety/:variety_id',

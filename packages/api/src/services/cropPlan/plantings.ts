@@ -294,9 +294,32 @@ const countStatuses = (statuses: PlantingStatus[]) => ({
   past: statuses.filter((status) => status === 'HARVESTED' || status === 'ABANDONED').length,
 });
 
-export type FarmCropWithCounts = FarmCrop & {
-  counts: { active: number; planned: number; past: number };
+export interface CropDetails {
+  custom: boolean;
+  crop_genus: string | null;
+  crop_specie: string | null;
+  crop_group: string | null;
+}
+
+const getCropDetails = (farmCrop: FarmCropRow, farm_id: string): CropDetails => {
+  const crop = farmCrop.crop as FarmCropRow['crop'] & {
+    farm_id: string | null;
+    crop_genus: string | null;
+    crop_specie: string | null;
+    crop_group: string | null;
+  };
+  return {
+    custom: crop.farm_id === farm_id,
+    crop_genus: crop.crop_genus,
+    crop_specie: crop.crop_specie,
+    crop_group: crop.crop_group,
+  };
 };
+
+export type FarmCropWithCounts = FarmCrop &
+  CropDetails & {
+    counts: { active: number; planned: number; past: number };
+  };
 
 export const getFarmCrops = async (
   farm_id: string,
@@ -311,6 +334,7 @@ export const getFarmCrops = async (
       farmCrop,
       varieties.filter((variety) => variety.crop_id === farmCrop.crop_id),
     ),
+    ...getCropDetails(farmCrop, farm_id),
     counts: countStatuses(
       plans
         .filter((plan) => plan.crop_variety.crop_id === farmCrop.crop_id)
@@ -1233,17 +1257,106 @@ export const deleteFarmCrop = async (
     .update({ deleted: true, ...audit(user_id) });
 };
 
-export const setFarmCropArchived = async (
+export interface CropEdit {
+  crop_common_name?: string;
+  crop_photo_url?: string | null;
+  crop_genus?: string | null;
+  crop_specie?: string | null;
+  crop_group?: string | null;
+}
+
+export interface FarmCropEdit {
+  archived?: boolean;
+  lifecycle?: Lifecycle | null;
+  can_be_cover_crop?: boolean;
+  days_to_harvest?: number | null;
+  crop?: CropEdit;
+}
+
+export const editFarmCrop = async (
   trx: Transaction,
   user_id: string,
   farm_id: string,
   farm_crop_id: number,
-  archived: boolean,
+  body: FarmCropEdit,
 ) => {
-  await getFarmCropRow(trx, farm_id, farm_crop_id);
-  await trx('farm_crop')
-    .where({ id: farm_crop_id })
-    .update({ archived_at: archived ? new Date() : null, ...audit(user_id) });
+  const farmCrop = await getFarmCropRow(trx, farm_id, farm_crop_id);
+  const crop = await trx('crop').where({ crop_id: farmCrop.crop_id }).first();
+  const hidden = trx('crop_variety').where({
+    farm_id,
+    crop_id: farmCrop.crop_id,
+    represents_crop: true,
+    deleted: false,
+  });
+  const farmCropValues: Record<string, unknown> = {};
+  const hiddenValues: Record<string, unknown> = {};
+  if (body.archived !== undefined) {
+    farmCropValues.archived_at = body.archived ? new Date() : null;
+  }
+  if (body.lifecycle !== undefined) {
+    farmCropValues.lifecycle = body.lifecycle;
+    hiddenValues.lifecycle = body.lifecycle;
+  }
+  if (body.can_be_cover_crop !== undefined) {
+    farmCropValues.can_be_cover_crop = body.can_be_cover_crop;
+    hiddenValues.can_be_cover_crop = body.can_be_cover_crop;
+  }
+  if (body.days_to_harvest !== undefined) {
+    const [{ count }] = await trx('management_plan')
+      .whereIn(
+        'crop_variety_id',
+        trx('crop_variety').select('crop_variety_id').where({ farm_id, crop_id: farmCrop.crop_id }),
+      )
+      .where({ deleted: false })
+      .count();
+    if (Number(count) > 0) {
+      throw new CropPlanError(409, "A crop's days to harvest can't change while it has plantings");
+    }
+    if (body.days_to_harvest !== null && !(body.days_to_harvest > 0)) {
+      throw new CropPlanError(400, 'Days to harvest must be more than 0');
+    }
+    const stored = mapShownDaysToStoredDays(body.days_to_harvest, getTransplantOffset(crop));
+    farmCropValues.days_to_harvest = stored;
+    hiddenValues.harvest_days = stored;
+  }
+  if (body.crop && Object.keys(body.crop).length) {
+    if (crop.farm_id !== farm_id) {
+      throw new CropPlanError(409, "A catalogue crop can't be changed");
+    }
+    const { crop_common_name, ...rest } = body.crop;
+    const cropValues: Record<string, unknown> = { ...rest };
+    if (crop_common_name !== undefined) {
+      const name = crop_common_name.trim();
+      if (!name) {
+        throw new CropPlanError(400, 'A crop needs a name');
+      }
+      const duplicate = await trx('crop')
+        .where({ farm_id, deleted: false })
+        .whereNot({ crop_id: crop.crop_id })
+        .whereRaw('lower(crop_common_name) = lower(?)', [name])
+        .first();
+      if (duplicate) {
+        throw new CropPlanError(409, 'This farm already has a crop with this name');
+      }
+      cropValues.crop_common_name = name;
+      cropValues.crop_translation_key = name;
+      hiddenValues.crop_variety_name = name;
+    }
+    if (rest.crop_photo_url !== undefined) {
+      hiddenValues.crop_variety_photo_url = rest.crop_photo_url;
+    }
+    await trx('crop')
+      .where({ crop_id: crop.crop_id })
+      .update({ ...cropValues, ...audit(user_id) });
+  }
+  if (Object.keys(farmCropValues).length) {
+    await trx('farm_crop')
+      .where({ id: farm_crop_id })
+      .update({ ...farmCropValues, ...audit(user_id) });
+  }
+  if (Object.keys(hiddenValues).length) {
+    await hidden.update({ ...hiddenValues, ...audit(user_id) });
+  }
 };
 
 export const logHarvest = async (

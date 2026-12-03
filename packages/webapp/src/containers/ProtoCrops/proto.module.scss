@@ -644,6 +644,12 @@
     font-size: 12px;
     color: var(--p-white);
   }
+
+  &[aria-pressed='true'] {
+    border-color: var(--p-teal600);
+    background: var(--p-green50);
+    font-weight: 600;
+  }
 }
 
 .grid {

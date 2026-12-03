@@ -27,13 +27,24 @@ import {
   photoOf,
   styles,
   useCatalogue,
-  useNotInPrototype,
 } from './common';
 
 const topStatus = (farmCrop: ProtoFarmCrop): ChipStatus =>
   farmCrop.counts.active > 0 ? 'ACTIVE' : farmCrop.counts.planned > 0 ? 'PLANNED' : 'NEEDS';
 
 const ORDER: Record<string, number> = { ACTIVE: 0, PLANNED: 1, NEEDS: 2 };
+
+type Filter = 'active' | 'planned' | 'past' | 'needs';
+
+const matchesFilter = (farmCrop: ProtoFarmCrop, filter: Filter | null) => {
+  if (!filter) {
+    return true;
+  }
+  if (filter === 'needs') {
+    return topStatus(farmCrop) === 'NEEDS';
+  }
+  return farmCrop.counts[filter] > 0;
+};
 
 const varietiesText = (farmCrop: ProtoFarmCrop) => {
   const names = farmCrop.varieties.map((variety) => variety.name ?? '');
@@ -47,12 +58,12 @@ const varietiesText = (farmCrop: ProtoFarmCrop) => {
 
 export default function CropsLanding() {
   const navigate = useNavigate();
-  const notInPrototype = useNotInPrototype();
   const { data: allFarmCrops = [], isLoading } = useGetFarmCropsQuery();
   const farmCrops = allFarmCrops.filter((farmCrop) => !farmCrop.archived);
   const archived = allFarmCrops.filter((farmCrop) => farmCrop.archived);
   const catalogue = useCatalogue();
   const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<Filter | null>(null);
 
   const totals = farmCrops.reduce(
     (sum, farmCrop) => ({
@@ -67,16 +78,18 @@ export default function CropsLanding() {
   const term = search.trim().toLowerCase();
   const shown = farmCrops
     .filter((farmCrop) => cropName(farmCrop).toLowerCase().includes(term))
+    .filter((farmCrop) => matchesFilter(farmCrop, filter))
     .sort(
       (a, b) => ORDER[topStatus(a)] - ORDER[topStatus(b)] || cropName(a).localeCompare(cropName(b)),
     );
 
-  const tiles: [string, string, number][] = [
-    ['var(--p-green700)', 'Active', totals.active],
-    ['var(--p-brown)', 'Planned', totals.planned],
-    ['var(--p-n400)', 'Past', totals.past],
-    ['var(--p-red)', 'Crops without a plan', totals.withoutPlan],
+  const tiles: [Filter, string, string, number][] = [
+    ['active', 'var(--p-green700)', 'Active', totals.active],
+    ['planned', 'var(--p-brown)', 'Planned', totals.planned],
+    ['past', 'var(--p-n400)', 'Past', totals.past],
+    ['needs', 'var(--p-red)', 'Crops without a plan', totals.withoutPlan],
   ];
+  const filterLabel = tiles.find(([key]) => key === filter)?.[2];
 
   return (
     <div className={styles.page}>
@@ -100,11 +113,12 @@ export default function CropsLanding() {
         Add a crop
       </button>
       <div className={styles.filters}>
-        {tiles.map(([colour, label, count]) => (
+        {tiles.map(([key, colour, label, count]) => (
           <button
-            key={label}
+            key={key}
             className={styles.ftile}
-            onClick={() => notInPrototype(`filtering by ${label}`)}
+            aria-pressed={filter === key}
+            onClick={() => setFilter(filter === key ? null : key)}
             data-testid={`count-${label}`}
           >
             <span className={styles.num} style={{ background: colour }}>
@@ -116,7 +130,7 @@ export default function CropsLanding() {
       </div>
       <div className={styles.section}>
         <div className={styles.sectionHead}>
-          <h2>Your crops</h2>
+          <h2>{filterLabel ?? 'Your crops'}</h2>
         </div>
         {isLoading && <div className={styles.sk} />}
         {shown.length ? (
@@ -159,6 +173,11 @@ export default function CropsLanding() {
           ) : (
             <div className={styles.empty}>
               <span>Nothing here.</span>
+              {filter && (
+                <button className={styles.link} onClick={() => setFilter(null)}>
+                  Show all crops
+                </button>
+              )}
             </div>
           ))
         )}

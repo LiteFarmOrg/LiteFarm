@@ -50,10 +50,13 @@ const farmCrop: FarmCropRow = {
   lifecycle: 'ANNUAL',
   can_be_cover_crop: false,
   days_to_harvest: 50,
-  needs_transplant: false,
-  transplant_days: null,
   archived_at: null,
-  crop: { crop_translation_key: 'LETTUCE', crop_photo_url: 'https://example.com/lettuce.webp' },
+  crop: {
+    crop_translation_key: 'LETTUCE',
+    crop_photo_url: 'https://example.com/lettuce.webp',
+    needs_transplant: false,
+    transplant_days: null,
+  },
 };
 
 const gardenRow: PlantingManagementPlanRow = {

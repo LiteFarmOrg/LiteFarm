@@ -333,8 +333,6 @@ export interface FarmCropBody {
   lifecycle?: Lifecycle | null;
   can_be_cover_crop?: boolean;
   days_to_harvest?: number | null;
-  needs_transplant?: boolean | null;
-  transplant_days?: number | null;
 }
 
 export const addFarmCrop = async (
@@ -382,16 +380,8 @@ export const addFarmCrop = async (
     can_be_cover_crop: values.can_be_cover_crop ?? catalogueCrop.can_be_cover_crop ?? false,
     days_to_harvest:
       values.days_to_harvest != null
-        ? mapShownDaysToStoredDays(
-            values.days_to_harvest,
-            getTransplantOffset({
-              needs_transplant: values.needs_transplant ?? catalogueCrop.needs_transplant ?? null,
-              transplant_days: values.transplant_days ?? catalogueCrop.transplant_days ?? null,
-            }),
-          )
+        ? mapShownDaysToStoredDays(values.days_to_harvest, getTransplantOffset(catalogueCrop))
         : (catalogueCrop.harvest_days ?? null),
-    needs_transplant: values.needs_transplant ?? catalogueCrop.needs_transplant ?? null,
-    transplant_days: values.transplant_days ?? catalogueCrop.transplant_days ?? null,
   });
   return farmCrop.id;
 };
@@ -404,11 +394,13 @@ export const addVariety = async (
   body: { name: string; days_to_harvest?: number | null },
 ): Promise<string> => {
   /* @ts-expect-error known issue with models */
-  const farmCrop = await FarmCropModel.query(trx).findOne({
-    id: farm_crop_id,
-    farm_id,
-    deleted: false,
-  });
+  const farmCrop = await FarmCropModel.query(trx)
+    .findOne({
+      id: farm_crop_id,
+      farm_id,
+      deleted: false,
+    })
+    .withGraphFetched('crop');
   if (!farmCrop) {
     throw new CropPlanError(404, 'Farm crop not found');
   }
@@ -419,11 +411,14 @@ export const addVariety = async (
       farm_id,
       crop_id: farmCrop.crop_id,
       crop_variety_name: body.name,
-      harvest_days: mapShownDaysToStoredDays(body.days_to_harvest, getTransplantOffset(farmCrop)),
+      harvest_days: mapShownDaysToStoredDays(
+        body.days_to_harvest,
+        getTransplantOffset(farmCrop.crop),
+      ),
       ...(farmCrop.lifecycle && { lifecycle: farmCrop.lifecycle }),
       can_be_cover_crop: farmCrop.can_be_cover_crop,
-      needs_transplant: farmCrop.needs_transplant,
-      transplant_days: farmCrop.transplant_days,
+      needs_transplant: farmCrop.crop.needs_transplant,
+      transplant_days: farmCrop.crop.transplant_days,
     });
   return variety.crop_variety_id;
 };
@@ -487,11 +482,13 @@ export const createPlantings = async (
   body: PlantingBody,
 ): Promise<number[]> => {
   /* @ts-expect-error known issue with models */
-  const farmCrop = await FarmCropModel.query(trx).findOne({
-    id: body.farm_crop_id,
-    farm_id,
-    deleted: false,
-  });
+  const farmCrop = await FarmCropModel.query(trx)
+    .findOne({
+      id: body.farm_crop_id,
+      farm_id,
+      deleted: false,
+    })
+    .withGraphFetched('crop');
   if (!farmCrop) {
     throw new CropPlanError(404, 'Farm crop not found');
   }
@@ -572,7 +569,7 @@ export const createPlantings = async (
           ? needs_transplant
             ? addDays(
                 body.transplant_date!,
-                mapStoredDaysToShownDays(daysToHarvest, getTransplantOffset(farmCrop))!,
+                mapStoredDaysToShownDays(daysToHarvest, getTransplantOffset(farmCrop.crop))!,
               )
             : addDays(body.sowing_date, daysToHarvest)
           : null));
@@ -1079,6 +1076,9 @@ export const setLocationShares = async (
     const share = Number(change.share_percent);
     if (!Number.isFinite(share) || share < 0 || share > 100) {
       throw new CropPlanError(400, 'A share must be between 0 and 100');
+    }
+    if (change.role === 'FINAL' && share === 0) {
+      throw new CropPlanError(400, 'A planting needs more than 0% of its location');
     }
     if (!owned.some((planting) => planting.id === change.id)) {
       throw new CropPlanError(404, 'Planting not found');

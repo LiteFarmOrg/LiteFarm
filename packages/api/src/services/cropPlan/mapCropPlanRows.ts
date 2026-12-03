@@ -42,12 +42,12 @@ export interface FarmCropRow {
   lifecycle: Lifecycle | null;
   can_be_cover_crop: boolean;
   days_to_harvest: number | null;
-  needs_transplant: boolean | null;
-  transplant_days: number | null;
   archived_at: Date | null;
   crop: {
     crop_translation_key: string;
     crop_photo_url: string;
+    needs_transplant: boolean | null;
+    transplant_days: number | null;
   };
 }
 
@@ -119,14 +119,14 @@ export const formatFarmCrop = (
   can_be_cover_crop: farmCrop.can_be_cover_crop,
   days_to_harvest: mapStoredDaysToShownDays(
     farmCrop.days_to_harvest,
-    getTransplantOffset(farmCrop),
+    getTransplantOffset(farmCrop.crop),
   ),
-  needs_transplant: farmCrop.needs_transplant,
-  transplant_days: farmCrop.transplant_days,
+  needs_transplant: farmCrop.crop.needs_transplant,
+  transplant_days: farmCrop.crop.transplant_days,
   archived: farmCrop.archived_at !== null,
   archived_at: farmCrop.archived_at?.toISOString() ?? null,
   varieties: cropVarieties
-    .map((cropVariety) => mapCropVarietyToVariety(cropVariety, getTransplantOffset(farmCrop)))
+    .map((cropVariety) => mapCropVarietyToVariety(cropVariety, getTransplantOffset(farmCrop.crop)))
     .filter((variety): variety is Variety => variety !== null),
 });
 

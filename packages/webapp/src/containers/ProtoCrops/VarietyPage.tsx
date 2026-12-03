@@ -26,7 +26,6 @@ import {
   Back,
   FigmaLink,
   ForDevs,
-  FyiForDevs,
   ForUx,
   Sheet,
   StatusTag,
@@ -136,25 +135,7 @@ export default function VarietyPage() {
                   : 'Not set'}
             </div>
           </div>
-          <div>
-            <div className={styles.k}>Spacing</div>
-            <div className={styles.v}>
-              Not set{' '}
-              <button className={styles.link} onClick={() => notInPrototype('Set spacing')}>
-                Set here
-              </button>
-            </div>
-          </div>
         </div>
-        <ForUx>
-          In <FigmaLink node="85825:8944">Figma S1.6</FigmaLink>, &quot;Set here&quot; next to
-          Spacing (&quot;30 × 45 cm · from Cabbage&quot;) opens nothing. Should a variety&apos;s
-          spacing have its own sheet, or is the row dropped?
-        </ForUx>
-        <FyiForDevs>
-          a crop default spacing (&quot;from Cabbage&quot;) needs a farm_crop column; LF-5561&apos;s
-          plan adds it in the chunk that shows it
-        </FyiForDevs>
       </div>
 
       <div className={styles.section} style={{ gap: 6 }}>

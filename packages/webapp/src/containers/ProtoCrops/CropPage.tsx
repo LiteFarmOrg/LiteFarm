@@ -199,6 +199,10 @@ export default function CropPage() {
           {lifeText(farmCrop)} · {varieties.length} variet{varieties.length === 1 ? 'y' : 'ies'}
         </p>
       </div>
+      <ForUx>
+        Does the crop page show the crop&apos;s photo? Today&apos;s crop page shows one at the top;
+        neither design draws one
+      </ForUx>
       <button
         className={clsx(styles.btn, hasAny ? styles.teal : styles.primary, styles.block)}
         onClick={() => navigate(`${BASE}/${farm_crop_id}/start`)}

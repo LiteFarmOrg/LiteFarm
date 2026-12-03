@@ -86,6 +86,10 @@ export default function VarietyPage() {
           A variety of {crop} · {lifecycleText(farmCrop.lifecycle)}
         </p>
       </div>
+      <ForUx>
+        Does a variety keep its own photo? Today each variety has one, set when it is added and
+        changed on Edit; neither design draws one
+      </ForUx>
       <button
         className={clsx(styles.btn, styles.primary, styles.block)}
         onClick={() => navigate(`${BASE}/${farm_crop_id}/plan?variety=${variety.id}`)}

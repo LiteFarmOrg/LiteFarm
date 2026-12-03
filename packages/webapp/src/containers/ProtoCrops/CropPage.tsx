@@ -412,24 +412,17 @@ export default function CropPage() {
 
       <div className={styles.section}>
         <h2>Add details when they matter</h2>
-        {[
-          'Genus and species',
-          'Crop group',
-          'Physiology and anatomy',
-          'Nominate for the LiteFarm catalogue',
-        ].map((detail) => (
-          <button key={detail} className={styles.addrow} onClick={() => notInPrototype(detail)}>
-            + {detail}
-          </button>
-        ))}
+        {['Genus and species', 'Crop group', 'Nominate for the LiteFarm catalogue'].map(
+          (detail) => (
+            <button key={detail} className={styles.addrow} onClick={() => notInPrototype(detail)}>
+              + {detail}
+            </button>
+          ),
+        )}
         <ForUx>
           Can a farmer change a catalogue crop&apos;s genus, species and crop group (
           <FigmaLink node="85809:87864">Figma S6.2</FigmaLink>: &quot;From the catalogue.
           Editable.&quot;), or only fill them in for a custom crop?
-        </ForUx>
-        <ForUx>
-          Are Physiology and anatomy and Nominate for the LiteFarm catalogue kept on the crop page,
-          and for which crops? Today both are only on the custom crop form
         </ForUx>
         <ForDevs>
           Where is a farm&apos;s own genus, species and crop group stored? farm_crop and

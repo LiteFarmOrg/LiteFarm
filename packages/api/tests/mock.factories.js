@@ -1161,8 +1161,6 @@ function fakeFarmCrop(defaultData = {}) {
     lifecycle: faker.helpers.arrayElement(['ANNUAL', 'PERENNIAL']),
     can_be_cover_crop: faker.datatype.boolean(),
     days_to_harvest: faker.datatype.number({ min: 21, max: 30 }),
-    needs_transplant: faker.datatype.boolean(),
-    transplant_days: faker.datatype.number({ min: 11, max: 20 }),
     ...defaultData,
   };
 }

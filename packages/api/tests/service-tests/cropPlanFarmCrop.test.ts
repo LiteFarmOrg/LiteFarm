@@ -24,7 +24,12 @@ import mocks from '../mock.factories.js';
 
 let user_id: string;
 let farm_id: string;
-let crop: { crop_id: number; crop_common_name: string };
+let crop: {
+  crop_id: number;
+  crop_common_name: string;
+  needs_transplant: boolean | null;
+  transplant_days: number | null;
+};
 
 beforeEach(async () => {
   const [user] = await mocks.usersFactory();
@@ -67,6 +72,8 @@ describe('createFarmCrop', () => {
       lifecycle: 'PERENNIAL',
       can_be_cover_crop: true,
       harvest_days: 60,
+      needs_transplant: crop.needs_transplant,
+      transplant_days: crop.transplant_days,
       created_by_user_id: user_id,
     });
   });

@@ -24,8 +24,6 @@ export interface FarmCropValues {
   lifecycle?: Lifecycle | null;
   can_be_cover_crop?: boolean;
   days_to_harvest?: number | null;
-  needs_transplant?: boolean | null;
-  transplant_days?: number | null;
 }
 
 export interface CreatedFarmCrop {
@@ -35,8 +33,6 @@ export interface CreatedFarmCrop {
   lifecycle: Lifecycle | null;
   can_be_cover_crop: boolean;
   days_to_harvest: number | null;
-  needs_transplant: boolean | null;
-  transplant_days: number | null;
   archived_at: Date | null;
 }
 
@@ -66,8 +62,8 @@ export const createFarmCrop = async (
       represents_crop: true,
       ...(farmCrop.lifecycle && { lifecycle: farmCrop.lifecycle }),
       can_be_cover_crop: farmCrop.can_be_cover_crop,
-      needs_transplant: farmCrop.needs_transplant,
-      transplant_days: farmCrop.transplant_days,
+      needs_transplant: crop.needs_transplant,
+      transplant_days: crop.transplant_days,
       harvest_days: farmCrop.days_to_harvest,
       ...(crop.crop_photo_url && { crop_variety_photo_url: crop.crop_photo_url }),
     });

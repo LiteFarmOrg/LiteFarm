@@ -24,8 +24,6 @@ export const up = async function (knex) {
     table.enu('lifecycle', ['ANNUAL', 'PERENNIAL']);
     table.boolean('can_be_cover_crop').notNullable().defaultTo(false);
     table.integer('days_to_harvest');
-    table.boolean('needs_transplant');
-    table.integer('transplant_days');
     table.timestamp('archived_at');
     table.string('created_by_user_id').references('user_id').inTable('users');
     table.string('updated_by_user_id').references('user_id').inTable('users');
@@ -59,7 +57,7 @@ export const up = async function (knex) {
   });
 
   await knex.raw(
-    'ALTER TABLE planting_management_plan ADD CONSTRAINT planting_management_plan_share_percent_check CHECK (share_percent > 0 AND share_percent <= 100)',
+    'ALTER TABLE planting_management_plan ADD CONSTRAINT planting_management_plan_share_percent_check CHECK (share_percent >= 0 AND share_percent <= 100)',
   );
 
   await knex.schema.alterTable('crop_variety', (table) => {

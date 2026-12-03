@@ -62,7 +62,7 @@ class plantingManagementPlanModel extends Model {
           },
         },
         notes: { type: ['string', 'null'] },
-        share_percent: { type: ['number', 'null'], exclusiveMinimum: 0, maximum: 100 },
+        share_percent: { type: ['number', 'null'], minimum: 0, maximum: 100 },
       },
       additionalProperties: false,
     };

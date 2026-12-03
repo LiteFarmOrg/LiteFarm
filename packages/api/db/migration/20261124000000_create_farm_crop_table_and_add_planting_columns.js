@@ -57,7 +57,7 @@ export const up = async function (knex) {
   });
 
   await knex.raw(
-    'ALTER TABLE planting_management_plan ADD CONSTRAINT planting_management_plan_share_percent_check CHECK (share_percent > 0 AND share_percent <= 100)',
+    'ALTER TABLE planting_management_plan ADD CONSTRAINT planting_management_plan_share_percent_check CHECK (share_percent >= 0 AND share_percent <= 100)',
   );
 
   await knex.schema.alterTable('crop_variety', (table) => {

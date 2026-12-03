@@ -507,12 +507,6 @@ export default function PlantingPage() {
             );
           })}
         </div>
-        {planting.tasks.some((task) => ['PLANT_TASK', 'TRANSPLANT_TASK'].includes(task.type)) && (
-          <ForDevs>
-            Which chunk guards today&apos;s Seeding and Transplant task pages? They crash on a
-            planting with no planting method, and the Plan form saves none
-          </ForDevs>
-        )}
         <FigmaVsUx>
           <FigmaLink node="85809:86963" />: plain task rows (&quot;Seeding · due May 3&quot;,
           &quot;no instructions yet&quot;); <UxLink />: task cards with icon, assignee and date

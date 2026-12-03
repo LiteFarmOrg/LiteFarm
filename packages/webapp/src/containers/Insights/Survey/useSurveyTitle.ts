@@ -36,6 +36,7 @@ export const useSurveyTitles = (): Record<string, string> => {
     tape_productivity_biodiversity: t('INSIGHTS.TAPE_PRODUCTIVITY_BIODIVERSITY.TITLE'),
     tape_au: t('INSIGHTS.TAPE_AU.TITLE'),
     tape_bc: t('INSIGHTS.TAPE_BC.TITLE'),
+    tape_it: t('INSIGHTS.TAPE_IT.TITLE'),
     cathi_gao: t('INSIGHTS.CATHI_GAO.TITLE'),
   };
 };

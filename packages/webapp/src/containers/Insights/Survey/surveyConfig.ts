@@ -391,7 +391,7 @@ export const getLatestSurveyVersion = (
   language: string,
   manifest: Record<string, string> | undefined,
 ): string | undefined => {
-  if (!manifest) {
+  if (!manifest || !SURVEY_INFO[surveyId]?.hasArchivedVersions) {
     return undefined;
   }
   const latest = getLatestCdnPath(surveyId, language);

@@ -24,6 +24,11 @@ router.post('/', checkScope(['add:crop_variety']), controller.addFarmCrop());
 router.post('/:id/variety', checkScope(['add:crop_variety']), controller.addVariety());
 router.patch('/:id', checkScope(['edit:crop_variety']), controller.editFarmCrop());
 router.delete('/:id', checkScope(['delete:crop_variety']), controller.deleteFarmCrop());
+router.patch(
+  '/:id/variety/:variety_id',
+  checkScope(['edit:crop_variety']),
+  controller.editVariety(),
+);
 router.delete(
   '/:id/variety/:variety_id',
   checkScope(['delete:crop_variety']),

@@ -24,6 +24,7 @@ import {
   CropPlanError,
   deleteFarmCrop,
   deleteVariety,
+  editVariety,
   getFarmCrops,
   getLocationDetails,
   getLocationRecord,
@@ -96,6 +97,39 @@ const cropPlanController = {
         );
         const [farmCrop] = await getFarmCrops(farm_id, [farm_crop_id]);
         return res.status(201).json(farmCrop.varieties.find((variety) => variety.id === id));
+      } catch (error) {
+        return sendError(res, error);
+      }
+    };
+  },
+
+  editVariety() {
+    return async (
+      req: LiteFarmRequest<
+        unknown,
+        { id: string; variety_id: string },
+        unknown,
+        { name?: string; photo_url?: string | null }
+      >,
+      res: Response,
+    ) => {
+      try {
+        const farm_id = req.headers.farm_id!;
+        const farm_crop_id = Number(req.params.id);
+        await transaction(knex, (trx) =>
+          editVariety(
+            trx as never,
+            req.auth!.user_id!,
+            farm_id,
+            farm_crop_id,
+            req.params.variety_id,
+            req.body,
+          ),
+        );
+        const [farmCrop] = await getFarmCrops(farm_id, [farm_crop_id]);
+        return res
+          .status(200)
+          .json(farmCrop.varieties.find((variety) => variety.id === req.params.variety_id));
       } catch (error) {
         return sendError(res, error);
       }

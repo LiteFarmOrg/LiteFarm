@@ -1172,6 +1172,46 @@ const moveLinkRows = async (
   return lines.length;
 };
 
+export const editVariety = async (
+  trx: Transaction,
+  user_id: string,
+  farm_id: string,
+  farm_crop_id: number,
+  variety_id: string,
+  body: { name?: string; photo_url?: string | null },
+) => {
+  const farmCrop = await getFarmCropRow(trx, farm_id, farm_crop_id);
+  const where = { farm_id, crop_id: farmCrop.crop_id, deleted: false, represents_crop: false };
+  const variety = await trx('crop_variety')
+    .where({ ...where, crop_variety_id: variety_id })
+    .first();
+  if (!variety) {
+    throw new CropPlanError(404, 'Variety not found');
+  }
+  const values: Record<string, unknown> = {};
+  if (body.name !== undefined) {
+    const name = body.name.trim();
+    if (!name) {
+      throw new CropPlanError(400, 'A variety needs a name');
+    }
+    const duplicate = await trx('crop_variety')
+      .where(where)
+      .whereNot({ crop_variety_id: variety_id })
+      .whereRaw('lower(crop_variety_name) = lower(?)', [name])
+      .first();
+    if (duplicate) {
+      throw new CropPlanError(409, 'This crop already has a variety with this name');
+    }
+    values.crop_variety_name = name;
+  }
+  if (body.photo_url !== undefined) {
+    values.crop_variety_photo_url = body.photo_url;
+  }
+  await trx('crop_variety')
+    .where({ crop_variety_id: variety_id })
+    .update({ ...values, ...audit(user_id) });
+};
+
 export const deleteVariety = async (
   trx: Transaction,
   user_id: string,

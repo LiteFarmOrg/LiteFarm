@@ -18,6 +18,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import clsx from 'clsx';
 import {
   useDeleteVarietyMutation,
+  useEditVarietyMutation,
   useGetFarmCropsQuery,
   useGetPlantingsQuery,
 } from '../../store/api/cropPlanProtoApi';
@@ -50,6 +51,9 @@ export default function VarietyPage() {
   const { nameOf } = useCroplandLocations();
   const [deleteVariety, { isLoading: deleting }] = useDeleteVarietyMutation();
   const [confirming, setConfirming] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [editVariety, { isLoading: saving }] = useEditVarietyMutation();
   const [error, setError] = useState('');
 
   const variety = farmCrop?.varieties.find((other) => other.id === varietyId);
@@ -71,13 +75,31 @@ export default function VarietyPage() {
     navigate(`${BASE}/${farm_crop_id}`);
   };
 
+  const onRename = async () => {
+    setError('');
+    const result = await editVariety({ farm_crop_id, variety_id: variety.id, name: newName });
+    if ('error' in result) {
+      setError(errorText(result.error));
+      return;
+    }
+    setRenaming(false);
+  };
+
   return (
     <div className={styles.page}>
       <Back to={`${BASE}/${farm_crop_id}`}>{crop}</Back>
       <div className={styles.head}>
         <div className={styles.titleRow}>
           <h1>{variety.name}</h1>
-          <button className={styles.link} onClick={() => notInPrototype('Rename')}>
+          <button
+            className={styles.link}
+            onClick={() => {
+              setError('');
+              setNewName(variety.name ?? '');
+              setRenaming(true);
+            }}
+            data-testid="rename-variety"
+          >
             Rename
           </button>
         </div>
@@ -147,6 +169,47 @@ export default function VarietyPage() {
           Delete this variety
         </button>
       </div>
+
+      {renaming && (
+        <Sheet onClose={() => setRenaming(false)}>
+          <h2>Rename variety</h2>
+          <div className={styles.field}>
+            <label className={styles.lab}>Name</label>
+            <div className={clsx(styles.inp, error && styles.inpErr)}>
+              <input
+                value={newName}
+                onChange={(event) => {
+                  setError('');
+                  setNewName(event.target.value);
+                }}
+                autoFocus
+                data-testid="rename-variety-name"
+              />
+            </div>
+            {error && <p className={styles.errmsg}>{error}</p>}
+            <p className={styles.help}>
+              {own.length
+                ? `Shows the new name on its ${own.length} planting${own.length > 1 ? 's' : ''}, their tasks and the task list. `
+                : ''}
+              Same variety, same numbers, same history.
+            </p>
+          </div>
+          <button
+            className={clsx(styles.btn, styles.primary, styles.block)}
+            onClick={onRename}
+            disabled={saving || !newName.trim()}
+            data-testid="rename-variety-save"
+          >
+            Rename
+          </button>
+          <button
+            className={clsx(styles.btn, styles.ghost, styles.block)}
+            onClick={() => setRenaming(false)}
+          >
+            Cancel
+          </button>
+        </Sheet>
+      )}
 
       {confirming && (
         <Sheet onClose={() => setConfirming(false)}>

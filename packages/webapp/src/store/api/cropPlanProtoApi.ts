@@ -283,6 +283,17 @@ export const cropPlanProtoApi = api.injectEndpoints({
       query: (id) => ({ url: `/farm_crop/${id}`, method: 'DELETE' }),
       invalidatesTags: ['FarmCrops', 'Plantings'],
     }),
+    editVariety: build.mutation<
+      ProtoVariety,
+      { farm_crop_id: number; variety_id: string; name?: string; photo_url?: string | null }
+    >({
+      query: ({ farm_crop_id, variety_id, ...body }) => ({
+        url: `/farm_crop/${farm_crop_id}/variety/${variety_id}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['FarmCrops', 'Plantings'],
+    }),
     deleteVariety: build.mutation<
       { plantings: number; sale_lines: number; expense_allocations: number },
       { farm_crop_id: number; variety_id: string }
@@ -330,6 +341,7 @@ export const {
   useSetSeedlingLocationMutation,
   useCompleteTaskMutation,
   useEditFarmCropMutation,
+  useEditVarietyMutation,
   useDeleteFarmCropMutation,
   useDeleteVarietyMutation,
   useLogHarvestMutation,

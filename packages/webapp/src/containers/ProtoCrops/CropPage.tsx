@@ -463,10 +463,6 @@ export default function CropPage() {
             anything uses is archived, not deleted? Both still delete a crop with only past
             plantings
           </ForUx>
-          <ForUx>
-            Where does the farmer find an archived crop? Figma draws its Restore button but no way
-            to reach it
-          </ForUx>
           <div className={styles.acts}>
             <button
               className={clsx(styles.btn, styles.primary, styles.md)}

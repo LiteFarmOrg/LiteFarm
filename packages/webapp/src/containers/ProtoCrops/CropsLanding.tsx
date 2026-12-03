@@ -184,8 +184,8 @@ export default function CropsLanding() {
             ))}
           </div>
           <ForUx>
-            where archived crops are found: Figma draws Restore (S1.5) but no way back to an
-            archived crop. The code prototype lists them here, out of the grid and the counts
+            We decided to list archived crops here, below your crops and out of the counts. No Figma
+            screen shows where archived crops go. Is this the right place, or should it be a filter?
           </ForUx>
         </div>
       )}

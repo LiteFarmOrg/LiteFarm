@@ -17,7 +17,7 @@ import { readFile, readdir, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { BucketTarget, listObjectKeys, readObjectBody } from './spacesClient.js';
 
-export const MANAGED_DIRECTORY_PATTERN = /^fao(_[a-z]{2})?$/;
+export const MANAGED_DIRECTORY_PATTERN = /^(fao|it)(_[a-z]{2})?$/;
 
 export interface SurveyFile {
   latestObjectKey: string;

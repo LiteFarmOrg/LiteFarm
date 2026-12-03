@@ -88,6 +88,11 @@ const resolveFaoPath = (fileStem: string, language: string) =>
         fallbackPath: `fao/${fileStem}`,
       };
 
+const resolveItalyPath = (fileStem: string, language: string) =>
+  language === 'it'
+    ? { path: `${fileStem}_it/${fileStem}_it`, fallbackPath: `${fileStem}/${fileStem}` }
+    : { path: `${fileStem}/${fileStem}` };
+
 const UNKNOWN_COUNT = -99;
 
 export const toHouseholdCount = (value: unknown): number => {
@@ -258,6 +263,15 @@ export const SURVEY_INFO: Record<string, SurveyInfo> = {
     isAvailableForFarm: ({ subdivisionCode }) => subdivisionCode === 'CA-BC',
     allowsUpdate: true,
   },
+  tape_it: {
+    image: tape_survey,
+    ResultsComponent: TapeResults,
+    cdnDirectory: 'tape_surveys',
+    fileStem: 'it',
+    resolvePath: resolveItalyPath,
+    isAvailableForFarm: ({ countryCode }) => countryCode === 'IT',
+    allowsUpdate: true,
+  },
   cathi_gao: {
     image: tape_survey,
     cdnDirectory: 'idems_surveys',
@@ -377,7 +391,7 @@ export const getLatestSurveyVersion = (
   language: string,
   manifest: Record<string, string> | undefined,
 ): string | undefined => {
-  if (!manifest) {
+  if (!manifest || !SURVEY_INFO[surveyId]?.hasArchivedVersions) {
     return undefined;
   }
   const latest = getLatestCdnPath(surveyId, language);

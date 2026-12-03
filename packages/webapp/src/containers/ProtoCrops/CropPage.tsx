@@ -404,6 +404,10 @@ export default function CropPage() {
             ? 'Used by every variety. You can change it on a single variety.'
             : 'Used by every variety. A single variety can have its own.'}
         </p>
+        <ForUx>
+          Does the crop page&apos;s Organic certification go? UX decided on Nov 26 that the answers
+          belong to each planting
+        </ForUx>
       </div>
 
       <div className={styles.section}>
@@ -422,6 +426,10 @@ export default function CropPage() {
           Can a farmer change a catalogue crop&apos;s genus, species and crop group (
           <FigmaLink node="85809:87864">Figma S6.2</FigmaLink>: &quot;From the catalogue.
           Editable.&quot;), or only fill them in for a custom crop?
+        </ForUx>
+        <ForUx>
+          Are Physiology and anatomy and Nominate for the LiteFarm catalogue kept on the crop page,
+          and for which crops? Today both are only on the custom crop form
         </ForUx>
         <ForDevs>
           Where is a farm&apos;s own genus, species and crop group stored? farm_crop and

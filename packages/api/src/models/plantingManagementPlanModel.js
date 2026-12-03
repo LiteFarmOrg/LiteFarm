@@ -62,6 +62,7 @@ class plantingManagementPlanModel extends Model {
           },
         },
         notes: { type: ['string', 'null'] },
+        share_percent: { type: ['number', 'null'], minimum: 0, maximum: 100 },
       },
       additionalProperties: false,
     };
@@ -152,6 +153,7 @@ class plantingManagementPlanModel extends Model {
       location_id: 'edit',
       pin_coordinate: 'keep',
       notes: 'keep',
+      share_percent: 'keep',
       // relationMappings
       location: 'omit',
       broadcast_method: 'edit',

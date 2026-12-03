@@ -13,7 +13,7 @@
  *  GNU General Public License for more details, see <https://www.gnu.org/licenses/>.
  */
 import { ReactNode, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import clsx from 'clsx';
 import {
   CompleteTaskPath,
@@ -89,6 +89,7 @@ const KV = ({ k, children, dim }: { k: string; children: ReactNode; dim?: boolea
 );
 
 export default function PlantingPage() {
+  const navigate = useNavigate();
   const notInPrototype = useNotInPrototype();
   const { plantingId } = useParams();
   const id = Number(plantingId);
@@ -478,7 +479,7 @@ export default function PlantingPage() {
               <button
                 key={task.task_id}
                 className={styles.tcard}
-                onClick={() => notInPrototype('the task page')}
+                onClick={() => navigate(`/tasks/${task.task_id}/read_only`)}
                 data-testid={`task-${task.task_id}`}
               >
                 <Icon className={styles.ti} />
@@ -506,6 +507,12 @@ export default function PlantingPage() {
             );
           })}
         </div>
+        {planting.tasks.some((task) => ['PLANT_TASK', 'TRANSPLANT_TASK'].includes(task.type)) && (
+          <ForDevs>
+            Which chunk guards today&apos;s Seeding and Transplant task pages? They crash on a
+            planting with no planting method, and the Plan form saves none
+          </ForDevs>
+        )}
         <FigmaVsUx>
           <FigmaLink node="85809:86963" />: plain task rows (&quot;Seeding · due May 3&quot;,
           &quot;no instructions yet&quot;); <UxLink />: task cards with icon, assignee and date

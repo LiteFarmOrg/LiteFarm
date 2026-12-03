@@ -156,11 +156,13 @@ export default function CropPage() {
   const custom = Boolean(catalogue.find((item) => item.crop_id === farmCrop.crop_id)?.farm_id);
 
   const season = plantings
-    .filter((planting) => LIVE.includes(planting.status) || planting.status === 'ABANDONED')
+    .filter((planting) => LIVE.includes(planting.status))
     .sort((a, b) => (a.sowing_date ?? '').localeCompare(b.sowing_date ?? ''));
+  const endOf = (planting: ProtoPlanting) =>
+    planting.harvest_date ?? planting.termination_date ?? planting.sowing_date ?? '';
   const past = plantings
-    .filter((planting) => planting.status === 'HARVESTED')
-    .sort((a, b) => (b.harvest_date ?? '').localeCompare(a.harvest_date ?? ''));
+    .filter((planting) => planting.status === 'HARVESTED' || planting.status === 'ABANDONED')
+    .sort((a, b) => endOf(b).localeCompare(endOf(a)));
   const groups: [string | null, ProtoPlanting[]][] = [
     ...varieties.map(
       (variety) =>
@@ -177,14 +179,10 @@ export default function CropPage() {
     const base =
       planting.status === 'PLANNED'
         ? `${sow} ${formatShort(planting.sowing_date)}`
-        : planting.status === 'ABANDONED'
-          ? `Sown ${formatShort(planting.sowing_date)} · abandoned`
-          : `Sown ${formatShort(planting.sowing_date)}`;
-    const end = LIVE.includes(planting.status)
-      ? planting.cover_crop
-        ? ` · terminate around ${formatShort(planting.termination_date)}`
-        : ` · harvest around ${formatShort(planting.harvest_date)}`
-      : '';
+        : `Sown ${formatShort(planting.sowing_date)}`;
+    const end = planting.cover_crop
+      ? ` · terminate around ${formatShort(planting.termination_date)}`
+      : ` · harvest around ${formatShort(planting.harvest_date)}`;
     return base + end;
   };
 
@@ -277,9 +275,13 @@ export default function CropPage() {
                         : ''}
                       {nameOf(planting.final.location_id)}
                     </span>
-                    <span className={styles.m}>Harvested {formatDate(planting.harvest_date)}</span>
+                    <span className={styles.m}>
+                      {planting.status === 'ABANDONED'
+                        ? `Sown ${formatDate(planting.sowing_date)} · abandoned`
+                        : `Harvested ${formatDate(planting.harvest_date)}`}
+                    </span>
                   </span>
-                  <StatusTag status="HARVESTED" />
+                  <StatusTag status={planting.status} />
                 </Link>
               ))}
             </div>
@@ -295,12 +297,6 @@ export default function CropPage() {
               <ChevronRight />
             </button>
           ))}
-        {season.some((planting) => planting.status === 'ABANDONED') && (
-          <ForUx>
-            Do abandoned plantings stay in this season&apos;s list, or move to Past seasons with the
-            harvested ones?
-          </ForUx>
-        )}
       </div>
 
       <div className={styles.section}>

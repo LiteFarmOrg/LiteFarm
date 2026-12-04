@@ -21,6 +21,7 @@ import {
   useAbandonPlantingMutation,
   useSetSeedlingLocationMutation,
   useCompleteTaskMutation,
+  useDeletePlantingMutation,
   useGetFarmCropsQuery,
   useGetPlantingQuery,
   useGetPlantingsQuery,
@@ -113,9 +114,10 @@ export default function PlantingPage() {
   const [completeTask, { isLoading: completing }] = useCompleteTaskMutation();
   const [abandonPlanting, { isLoading: abandoning }] = useAbandonPlantingMutation();
   const [logHarvest, { isLoading: logging }] = useLogHarvestMutation();
+  const [deletePlanting, { isLoading: deleting }] = useDeletePlantingMutation();
 
   const [dialog, setDialog] = useState<
-    'harvest' | 'abandon' | 'menu' | 'seedling' | 'edit' | 'variety' | null
+    'harvest' | 'abandon' | 'menu' | 'seedling' | 'edit' | 'variety' | 'delete' | null
   >(null);
   const [planAhead, setPlanAhead] = useState<(typeof PLAN_AHEAD)[number] | null>(null);
   const [seedlingPick, setSeedlingPick] = useState('');
@@ -227,6 +229,13 @@ export default function PlantingPage() {
     }
     setDialog(null);
   };
+
+  const workDone = planting.tasks
+    .filter((task) => task.completed || task.abandoned)
+    .map(
+      (task) => `${TASK_WORDS[task.type] ?? task.type} ${task.completed ? 'done' : 'abandoned'}`,
+    );
+  const ownTaskCount = planting.tasks.length;
 
   const variety = planting.variety_id
     ? farmCrop?.varieties.find((other) => other.id === planting.variety_id)
@@ -624,7 +633,14 @@ export default function PlantingPage() {
                 </span>
               </button>
             )}
-            <button className={styles.row} onClick={() => notInPrototype('Delete this planting')}>
+            <button
+              className={styles.row}
+              onClick={() => {
+                setError('');
+                setDialog('delete');
+              }}
+              data-testid="delete-planting"
+            >
               <span className={styles.main}>
                 <span className={styles.t} style={{ color: 'var(--p-red)' }}>
                   Delete this planting
@@ -638,6 +654,73 @@ export default function PlantingPage() {
           >
             Cancel
           </button>
+        </Sheet>
+      )}
+
+      {dialog === 'delete' && (
+        <Sheet onClose={() => setDialog(null)}>
+          {workDone.length ? (
+            <>
+              <h2>{title} can&apos;t be deleted</h2>
+              <p className={styles.sub} style={{ margin: 0 }} data-testid="delete-refused">
+                Work is recorded on it: {workDone.join(', ')}. Abandon it instead to keep the record
+                and close its open tasks.
+              </p>
+            </>
+          ) : (
+            <>
+              <h2>Delete this planting?</h2>
+              <p className={styles.sub} style={{ margin: 0 }} data-testid="delete-confirm-text">
+                {title} in {nameOf(planting.final.location_id)} is removed for good, with its{' '}
+                {ownTaskCount} {ownTaskCount === 1 ? 'task' : 'tasks'}. Assignees are told.
+              </p>
+            </>
+          )}
+          <ForUx>
+            We decided to ask before deleting. No Figma screen draws what Delete this planting does
+            after the tap. A planting with a completed or abandoned task can&apos;t be deleted, as
+            today: the farmer abandons it instead. Is that right?
+          </ForUx>
+          {error && <p className={styles.errmsg}>{error}</p>}
+          <div className={styles.acts}>
+            <button
+              className={clsx(styles.btn, styles.secondary, styles.md)}
+              onClick={() => setDialog(null)}
+            >
+              {workDone.length ? 'Close' : 'Keep it'}
+            </button>
+            {workDone.length ? (
+              !ended && (
+                <button
+                  className={clsx(styles.btn, styles.primary, styles.md)}
+                  onClick={() => {
+                    setAbandonDate(today());
+                    setDialog('abandon');
+                  }}
+                  data-testid="delete-abandon-instead"
+                >
+                  Abandon instead
+                </button>
+              )
+            ) : (
+              <button
+                className={clsx(styles.btn, styles.dangerFill, styles.md)}
+                disabled={deleting}
+                onClick={async () => {
+                  setError('');
+                  const result = await deletePlanting(id);
+                  if ('error' in result) {
+                    setError(errorText(result.error));
+                    return;
+                  }
+                  navigate(`${BASE}/${planting.farm_crop_id}`);
+                }}
+                data-testid="confirm-delete-planting"
+              >
+                Delete planting
+              </button>
+            )}
+          </div>
         </Sheet>
       )}
 

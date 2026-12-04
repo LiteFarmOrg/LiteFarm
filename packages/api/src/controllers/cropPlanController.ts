@@ -375,6 +375,42 @@ const cropPlanController = {
     };
   },
 
+  deletePlanting() {
+    const remove = managementPlanController.delManagementPlan();
+    return async (req: LiteFarmRequest<unknown, { id: string }>, res: Response) => {
+      const id = Number(req.params.id);
+      const [planting] = await getPlantings(req.headers.farm_id!, { ids: [id] });
+      if (!planting) {
+        return res.status(404).json({ error: 'Planting not found' });
+      }
+      const captured: { status: number; body?: unknown } = { status: 200 };
+      const fakeRes = {
+        status(code: number) {
+          captured.status = code;
+          return fakeRes;
+        },
+        send(body?: unknown) {
+          captured.body = body;
+          return fakeRes;
+        },
+        json(body?: unknown) {
+          captured.body = body;
+          return fakeRes;
+        },
+        sendStatus(code: number) {
+          captured.status = code;
+          return fakeRes;
+        },
+      };
+      (req.params as unknown as Record<string, unknown>).management_plan_id = id;
+      await remove(req as never, fakeRes as never);
+      if (captured.status >= 300) {
+        return res.status(captured.status).json({ error: captured.body });
+      }
+      return res.status(200).json({ id, farm_crop_id: planting.farm_crop_id });
+    };
+  },
+
   abandonPlanting() {
     const abandon = managementPlanController.abandonManagementPlan();
     return async (req: LiteFarmRequest<unknown, { id: string }>, res: Response) => {

@@ -46,6 +46,7 @@ router.patch(
 router.get('/:id', checkScope(['get:management_plan']), controller.getPlanting());
 router.post('/', checkScope(['add:management_plan']), controller.addPlantings());
 router.patch('/:id', checkScope(['edit:management_plan']), controller.editPlanting());
+router.delete('/:id', checkScope(['delete:management_plan']), controller.deletePlanting());
 router.patch(
   '/:id/seedling_location',
   checkScope(['edit:management_plan']),

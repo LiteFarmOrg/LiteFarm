@@ -355,6 +355,10 @@ export const cropPlanProtoApi = api.injectEndpoints({
       query: ({ id, ...body }) => ({ url: `/planting/${id}`, method: 'PATCH', body }),
       invalidatesTags: ['Plantings', 'FarmCrops'],
     }),
+    deletePlanting: build.mutation<{ id: number; farm_crop_id: number }, number>({
+      query: (id) => ({ url: `/planting/${id}`, method: 'DELETE' }),
+      invalidatesTags: ['Plantings', 'FarmCrops'],
+    }),
     getPlanAheadOptions: build.query<PlanAheadOptions, void>({
       query: () => '/planting/task_options',
     }),
@@ -399,4 +403,5 @@ export const {
   useGetPlanAheadOptionsQuery,
   useAddPlanAheadTaskMutation,
   useEditPlantingMutation,
+  useDeletePlantingMutation,
 } = cropPlanProtoApi;

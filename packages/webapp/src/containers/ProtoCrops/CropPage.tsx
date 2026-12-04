@@ -24,6 +24,7 @@ import {
   useGetPlantingsQuery,
 } from '../../store/api/cropPlanProtoApi';
 import CropDetailsCards from './CropDetailsCards';
+import EditCropSheet from './EditCropSheet';
 import NewVarietySheet from './NewVarietySheet';
 import {
   BASE,
@@ -61,6 +62,7 @@ export default function CropPage() {
   const { nameOf } = useCroplandLocations();
   const [showPast, setShowPast] = useState(false);
   const [newVarietyOpen, setNewVarietyOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const [deleteDialog, setDeleteDialog] = useState<'delete' | 'archive' | null>(null);
   const [deleteError, setDeleteError] = useState('');
   const [editFarmCrop, { isLoading: archiving }] = useEditFarmCropMutation();
@@ -354,7 +356,12 @@ export default function CropPage() {
       </div>
 
       <div className={styles.section}>
-        <h2>About this crop</h2>
+        <div className={styles.sectionHead}>
+          <h2>About this crop</h2>
+          <button className={styles.link} onClick={() => setEditOpen(true)} data-testid="edit-crop">
+            Edit
+          </button>
+        </div>
         <div className={styles.kv}>
           <div>
             <div className={styles.k}>Lifecycle</div>
@@ -381,8 +388,9 @@ export default function CropPage() {
         <UxLink /> adds Days to harvest and Source
       </FigmaVsUx>
       <ForUx>
-        No screen edits a crop after it is added: its name, photo, lifecycle, cover crop or days to
-        harvest. Is an edit screen needed?
+        We added Edit to About this crop: the cover crop answer and days to harvest, and a custom
+        crop&apos;s name (its photo changes on the photo). No Figma screen edits a crop after it is
+        added. Is this right?
       </ForUx>
 
       <CropDetailsCards farmCrop={farmCrop} />
@@ -465,6 +473,14 @@ export default function CropPage() {
             </button>
           </div>
         </Sheet>
+      )}
+
+      {editOpen && (
+        <EditCropSheet
+          farmCrop={farmCrop}
+          hasPlantings={plantings.length > 0}
+          onClose={() => setEditOpen(false)}
+        />
       )}
 
       {newVarietyOpen && (

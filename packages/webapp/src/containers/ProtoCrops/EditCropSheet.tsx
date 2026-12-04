@@ -1,0 +1,132 @@
+/*
+ *  Copyright 2026 LiteFarm.org
+ *  This file is part of LiteFarm.
+ *
+ *  LiteFarm is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  LiteFarm is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ *  GNU General Public License for more details, see <https://www.gnu.org/licenses/>.
+ */
+
+import { useState } from 'react';
+import clsx from 'clsx';
+import {
+  FarmCropEdit,
+  ProtoFarmCrop,
+  useEditFarmCropMutation,
+} from '../../store/api/cropPlanProtoApi';
+import { ForUx, Seg, Sheet, cropName, errorText, styles } from './common';
+
+export default function EditCropSheet({
+  farmCrop,
+  hasPlantings,
+  onClose,
+}: {
+  farmCrop: ProtoFarmCrop;
+  hasPlantings: boolean;
+  onClose: () => void;
+}) {
+  const [editFarmCrop, { isLoading }] = useEditFarmCropMutation();
+  const crop = cropName(farmCrop);
+  const [name, setName] = useState(crop);
+  const [cover, setCover] = useState<'yes' | 'no'>(farmCrop.can_be_cover_crop ? 'yes' : 'no');
+  const [days, setDays] = useState(
+    farmCrop.days_to_harvest != null ? String(farmCrop.days_to_harvest) : '',
+  );
+  const [error, setError] = useState('');
+
+  const save = async () => {
+    setError('');
+    const body: FarmCropEdit = {};
+    if ((cover === 'yes') !== farmCrop.can_be_cover_crop) {
+      body.can_be_cover_crop = cover === 'yes';
+    }
+    const newDays = days ? Number(days) : null;
+    if (!hasPlantings && newDays !== farmCrop.days_to_harvest) {
+      body.days_to_harvest = newDays;
+    }
+    if (farmCrop.custom && name.trim() !== crop) {
+      body.crop = { crop_common_name: name };
+    }
+    if (Object.keys(body).length) {
+      const result = await editFarmCrop({ id: farmCrop.id, ...body });
+      if ('error' in result) {
+        setError(errorText(result.error));
+        return;
+      }
+    }
+    onClose();
+  };
+
+  return (
+    <Sheet onClose={onClose}>
+      <h2>Edit {crop}</h2>
+      {farmCrop.custom && (
+        <div className={styles.field}>
+          <label className={styles.lab}>Name</label>
+          <div className={styles.inp}>
+            <input
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              data-testid="edit-crop-name"
+            />
+          </div>
+        </div>
+      )}
+      <div className={styles.field}>
+        <label className={styles.lab}>Can this be grown as a cover crop?</label>
+        <Seg
+          value={cover}
+          options={[
+            { v: 'yes', t: 'Yes' },
+            { v: 'no', t: 'No' },
+          ]}
+          onChange={setCover}
+        />
+      </div>
+      <div className={styles.field}>
+        <label className={styles.lab}>
+          Days to harvest <span className={styles.opt}>Optional</span>
+        </label>
+        <div className={styles.inp}>
+          <input
+            type="number"
+            min="1"
+            value={days}
+            disabled={hasPlantings}
+            onChange={(event) => setDays(event.target.value)}
+            data-testid="edit-crop-days"
+          />
+          <span className={styles.unit}>days</span>
+        </div>
+        {hasPlantings && (
+          <p className={styles.help}>Can&apos;t be changed while {crop} has plantings.</p>
+        )}
+        <ForUx>
+          A crop&apos;s days to harvest can be changed only while it has no plantings. Is that the
+          rule, and is this wording right?
+        </ForUx>
+      </div>
+      {!farmCrop.custom && (
+        <p className={styles.help}>A catalogue crop&apos;s name and photo can&apos;t be changed.</p>
+      )}
+      {error && <p className={styles.errmsg}>{error}</p>}
+      <button
+        className={clsx(styles.btn, styles.primary, styles.block)}
+        onClick={save}
+        disabled={isLoading || (farmCrop.custom && !name.trim())}
+        data-testid="edit-crop-save"
+      >
+        Save
+      </button>
+      <button className={clsx(styles.btn, styles.ghost, styles.block)} onClick={onClose}>
+        Cancel
+      </button>
+    </Sheet>
+  );
+}

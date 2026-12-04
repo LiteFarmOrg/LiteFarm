@@ -1,0 +1,349 @@
+/*
+ *  Copyright 2026 LiteFarm.org
+ *  This file is part of LiteFarm.
+ *
+ *  LiteFarm is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  LiteFarm is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ *  GNU General Public License for more details, see <https://www.gnu.org/licenses/>.
+ */
+import { useState } from 'react';
+import clsx from 'clsx';
+import {
+  PlantingEdit,
+  ProtoFarmCrop,
+  ProtoPlanting,
+  useEditPlantingMutation,
+  useGetFarmCropsQuery,
+  useGetOccupancyQuery,
+} from '../../store/api/cropPlanProtoApi';
+import {
+  DateInput,
+  ForDevs,
+  SelectInput,
+  Sheet,
+  addDays,
+  cropName,
+  daysBetween,
+  errorText,
+  pct,
+  styles,
+  transplantOffsetOf,
+  useCroplandLocations,
+  varietyName,
+} from './common';
+
+const NO_VARIETY = 'none';
+const day = (date: string | null | undefined) => (date ? date.slice(0, 10) : '');
+
+export const daysOf = (farmCrop: ProtoFarmCrop | undefined, variety_id: string | null) => {
+  const variety = variety_id
+    ? farmCrop?.varieties.find((other) => other.id === variety_id)
+    : undefined;
+  return variety?.days_to_harvest ?? farmCrop?.days_to_harvest ?? null;
+};
+
+export default function EditDetailsSheet({
+  planting,
+  farmCrop,
+  onClose,
+}: {
+  planting: ProtoPlanting;
+  farmCrop: ProtoFarmCrop | undefined;
+  onClose: () => void;
+}) {
+  const { cropland, nameOf } = useCroplandLocations();
+  const [editPlanting, { isLoading: saving }] = useEditPlantingMutation();
+  const { data: farmCrops = [] } = useGetFarmCropsQuery();
+  const transplanted = planting.starting_from === 'SEED_TRANSPLANT';
+  const transplantDone = planting.tasks.some(
+    (task) => task.type === 'TRANSPLANT_TASK' && task.completed,
+  );
+  const inFinalLocation = planting.status === 'ACTIVE' && (!transplanted || transplantDone);
+
+  const [variety, setVariety] = useState(planting.variety_id ?? NO_VARIETY);
+  const [sowing, setSowing] = useState(day(planting.sowing_date));
+  const [transplant, setTransplant] = useState(day(planting.transplant_date));
+  const [end, setEnd] = useState(
+    day(planting.cover_crop ? planting.termination_date : planting.harvest_date),
+  );
+  const [nursery, setNursery] = useState(planting.nursery?.location_id ?? '');
+  const [location, setLocation] = useState(planting.final.location_id ?? '');
+  const [share, setShare] = useState(String(planting.final.share_percent ?? 100));
+  const [change, setChange] = useState<'CORRECTION' | 'MOVE' | null>(null);
+  const [error, setError] = useState('');
+
+  const varietyId = variety === NO_VARIETY ? null : variety;
+  const days = daysOf(farmCrop, varietyId);
+  const moved = location !== planting.final.location_id;
+  const askChange = moved && inFinalLocation;
+
+  const { data: occupancy = [] } = useGetOccupancyQuery(
+    { from: transplanted ? transplant || sowing : sowing, to: end || null },
+    { skip: !sowing || !location },
+  );
+  const occ = occupancy.find((other) => other.location_id === location);
+  const others = occ?.plantings.filter((other) => other.id !== planting.id) ?? [];
+  const mine = occ?.plantings.find((other) => other.id === planting.id);
+  const free = occ ? Math.max(0, 100 - (occ.used - (mine?.share_percent ?? 0))) : 100;
+
+  const reestimate = (variety_id: string | null, sowingDate: string, transplantDate: string) => {
+    const newDays = daysOf(farmCrop, variety_id);
+    const from = transplanted ? transplantDate : sowingDate;
+    if (!planting.cover_crop && newDays != null && from) {
+      const offset = !transplanted && farmCrop ? transplantOffsetOf(farmCrop) : 0;
+      setEnd(addDays(from, newDays + offset));
+    }
+  };
+
+  const onSowing = (value: string) => {
+    if (sowing && value) {
+      const shift = daysBetween(sowing, value);
+      if (transplant) {
+        setTransplant(addDays(transplant, shift));
+      }
+      if (end) {
+        setEnd(addDays(end, shift));
+      }
+    }
+    setSowing(value);
+  };
+
+  const save = async () => {
+    setError('');
+    if (askChange && !change) {
+      setError(`Say whether the planting was always in ${nameOf(location)} or was moved.`);
+      return;
+    }
+    const body: PlantingEdit = {};
+    if (varietyId !== planting.variety_id) {
+      body.variety_id = varietyId;
+    }
+    if (sowing !== day(planting.sowing_date)) {
+      body.sowing_date = sowing;
+    }
+    if (transplanted && transplant !== day(planting.transplant_date)) {
+      body.transplant_date = transplant;
+    }
+    if (planting.cover_crop && end !== day(planting.termination_date)) {
+      body.termination_date = end;
+    }
+    if (!planting.cover_crop && end !== day(planting.harvest_date)) {
+      body.harvest_date = end || null;
+    }
+    if (
+      transplanted &&
+      planting.status === 'PLANNED' &&
+      nursery !== (planting.nursery?.location_id ?? '')
+    ) {
+      body.nursery_location_id = nursery || null;
+    }
+    if (moved || Number(share) !== planting.final.share_percent) {
+      body.final = { location_id: location, share_percent: Number(share) };
+      if (moved) {
+        body.location_change = askChange ? change! : 'CORRECTION';
+      }
+    }
+    const result = await editPlanting({ id: planting.id, ...body });
+    if ('error' in result) {
+      setError(errorText(result.error));
+      return;
+    }
+    onClose();
+  };
+
+  const varietyOptions = [
+    ...(farmCrop?.varieties ?? []).map((other) => ({
+      v: other.id,
+      t: `${other.name}${other.days_to_harvest != null ? ` · ${other.days_to_harvest} days` : ''}`,
+    })),
+    {
+      v: NO_VARIETY,
+      t: `No variety${farmCrop?.days_to_harvest != null ? ` · ${farmCrop.days_to_harvest} days` : ''}`,
+    },
+  ];
+
+  return (
+    <Sheet onClose={onClose}>
+      <h2>Edit details</h2>
+      <div className={styles.field}>
+        <label className={styles.lab}>Variety</label>
+        <SelectInput
+          value={variety}
+          onChange={(value) => {
+            setVariety(value);
+            reestimate(value === NO_VARIETY ? null : value, sowing, transplant);
+          }}
+          options={varietyOptions}
+          placeholder="Variety"
+          testId="edit-variety"
+        />
+      </div>
+      <div className={styles.field}>
+        <label className={styles.lab}>
+          {transplanted
+            ? 'Seedling sowing date'
+            : planting.starting_from === 'SEEDLING'
+              ? 'Planting date'
+              : 'Sowing date'}
+        </label>
+        <DateInput value={sowing} onChange={onSowing} testId="edit-sowing" />
+      </div>
+      {transplanted && (
+        <div className={styles.field}>
+          <label className={styles.lab}>Transplant date</label>
+          <DateInput
+            value={transplant}
+            onChange={(value) => {
+              setTransplant(value);
+              reestimate(varietyId, sowing, value);
+            }}
+            testId="edit-transplant"
+          />
+        </div>
+      )}
+      {transplanted && planting.status === 'PLANNED' && (
+        <div className={styles.field}>
+          <label className={styles.lab}>
+            Seedling location <span className={styles.opt}>Optional</span>
+          </label>
+          <SelectInput
+            value={nursery}
+            onChange={setNursery}
+            options={cropland
+              .filter((other) => other.location_id !== location)
+              .map((other) => ({ v: other.location_id, t: other.name }))}
+            placeholder="Greenhouse, nursery, or add it later"
+            testId="edit-nursery"
+          />
+        </div>
+      )}
+      <div className={styles.field}>
+        <label className={styles.lab}>Location</label>
+        <SelectInput
+          value={location}
+          onChange={(value) => {
+            setLocation(value);
+            setChange(null);
+          }}
+          options={cropland.map((other) => ({ v: other.location_id, t: other.name }))}
+          placeholder="Pick a location"
+          testId="edit-location"
+        />
+      </div>
+      {askChange && (
+        <div className={styles.field} data-testid="edit-location-change">
+          <span className={styles.lab}>
+            What happened? {cropName(farmCrop)} is in the ground in{' '}
+            {nameOf(planting.final.location_id)}.
+          </span>
+          <div className={styles.rows}>
+            {(
+              [
+                [
+                  'CORRECTION',
+                  'It was always there',
+                  `A correction: the planting and its tasks move to ${nameOf(location)}.`,
+                ],
+                [
+                  'MOVE',
+                  'I moved it',
+                  `Recorded as a transplant today, from ${nameOf(planting.final.location_id)} to ${nameOf(location)}. Its open tasks follow it.`,
+                ],
+              ] as const
+            ).map(([value, label, detail]) => (
+              <button
+                key={value}
+                className={clsx(styles.row, change === value && styles.rowPicked)}
+                aria-pressed={change === value}
+                onClick={() => {
+                  setChange(value);
+                  setError('');
+                }}
+                data-testid={`edit-change-${value}`}
+              >
+                <span className={styles.main}>
+                  <span className={styles.t}>{label}</span>
+                  <span className={styles.m}>{detail}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {askChange && change !== 'MOVE' && (
+        <ForDevs>
+          Which completed tasks does a correction move? Here every task linked to the planting
+          moves, completed ones and tasks shared with other plantings included; SO reads Nov 26 as
+          only the work done in this location
+        </ForDevs>
+      )}
+      <div className={styles.field}>
+        <label className={styles.lab}>Share of {nameOf(location)}</label>
+        <span className={styles.inp} style={{ width: 110 }}>
+          <input
+            type="number"
+            inputMode="decimal"
+            min="1"
+            max="100"
+            value={share}
+            onChange={(event) => setShare(event.target.value)}
+            data-testid="edit-share"
+          />
+          <span className={styles.unit}>%</span>
+        </span>
+        {others.length > 0 && (
+          <p className={styles.help} data-testid="edit-share-note">
+            {others
+              .map((other) => {
+                const crop = farmCrops.find((one) => one.id === other.farm_crop_id);
+                return `${cropName(crop)}${
+                  other.variety_id ? ` ${varietyName(crop, other.variety_id)}` : ''
+                } ${pct(other.share_percent)}`;
+              })
+              .join(', ')}{' '}
+            {others.length > 1 ? 'are' : 'is'} in {nameOf(location)} on these dates.{' '}
+            {free > 0 ? `${pct(free)} is free.` : 'Nothing is free.'}
+          </p>
+        )}
+      </div>
+      <div className={styles.field}>
+        <label className={styles.lab}>
+          {planting.cover_crop ? 'Termination date' : 'Estimated harvest'}
+        </label>
+        <DateInput value={end} onChange={setEnd} testId="edit-end" />
+        {!planting.cover_crop && (
+          <p className={styles.help}>
+            {days != null
+              ? `${days} days to harvest · from ${
+                  varietyId ? varietyName(farmCrop, varietyId) : cropName(farmCrop)
+                }. Shown, not edited here.`
+              : 'Neither the crop nor the variety has days to harvest.'}
+          </p>
+        )}
+      </div>
+      <p className={styles.help}>
+        Unassigned tasks move with the dates. Assigned tasks keep theirs.
+      </p>
+      {error && <p className={styles.errmsg}>{error}</p>}
+      <div className={styles.acts}>
+        <button className={clsx(styles.btn, styles.secondary, styles.md)} onClick={onClose}>
+          Discard
+        </button>
+        <button
+          className={clsx(styles.btn, styles.primary, styles.md)}
+          onClick={save}
+          disabled={saving || !sowing || !location}
+          data-testid="edit-save"
+        >
+          Save changes
+        </button>
+      </div>
+    </Sheet>
+  );
+}

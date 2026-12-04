@@ -176,6 +176,17 @@ export interface LocationDetails {
   irrigation_types: { id: number; name: string; custom: boolean }[];
 }
 
+export interface PlantingEdit {
+  variety_id?: string | null;
+  sowing_date?: string;
+  transplant_date?: string | null;
+  harvest_date?: string | null;
+  termination_date?: string | null;
+  final?: { location_id: string; share_percent: number };
+  location_change?: 'CORRECTION' | 'MOVE';
+  nursery_location_id?: string | null;
+}
+
 export type PlanAheadType = 'FIELD_WORK_TASK' | 'SOIL_AMENDMENT_TASK' | 'IRRIGATION_TASK';
 
 export interface PlanAheadOptions {
@@ -340,6 +351,10 @@ export const cropPlanProtoApi = api.injectEndpoints({
       query: ({ id, ...body }) => ({ url: `/planting/${id}/harvest`, method: 'POST', body }),
       invalidatesTags: ['Plantings', 'FarmCrops'],
     }),
+    editPlanting: build.mutation<ProtoPlanting, { id: number } & PlantingEdit>({
+      query: ({ id, ...body }) => ({ url: `/planting/${id}`, method: 'PATCH', body }),
+      invalidatesTags: ['Plantings', 'FarmCrops'],
+    }),
     getPlanAheadOptions: build.query<PlanAheadOptions, void>({
       query: () => '/planting/task_options',
     }),
@@ -383,4 +398,5 @@ export const {
   useLogHarvestMutation,
   useGetPlanAheadOptionsQuery,
   useAddPlanAheadTaskMutation,
+  useEditPlantingMutation,
 } = cropPlanProtoApi;

@@ -1426,13 +1426,7 @@ export const logHarvest = async (
   if (plan.complete_date || plan.abandon_date) {
     throw new CropPlanError(409, 'This planting has ended');
   }
-  const finalPmp = plan.crop_management_plan.planting_management_plans.find(
-    (row) => row.is_final_planting_management_plan === true,
-  )!;
-  const finalRow = finalPmp as unknown as {
-    planting_management_plan_id: string;
-    location_id: string | null;
-  };
+  const finalRow = getFinalPmp(plan);
   const harvestTaskType = await getTaskType(trx, 'HARVEST_TASK');
   /* @ts-expect-error known issue with models */
   const task = await TaskModel.query(trx)
@@ -1670,9 +1664,7 @@ export const getPlanAheadTaskRequest = async (
   if (plan.complete_date || plan.abandon_date) {
     throw new CropPlanError(409, 'This planting has ended');
   }
-  const finalRow = plan.crop_management_plan.planting_management_plans.find(
-    (row) => row.is_final_planting_management_plan === true,
-  ) as unknown as { planting_management_plan_id: string; location_id: string | null };
+  const finalRow = getFinalPmp(plan);
   if (!finalRow?.location_id) {
     throw new CropPlanError(409, 'This planting has no location');
   }
@@ -1738,4 +1730,266 @@ export const getPlanAheadTaskRequest = async (
     },
   ];
   return { path: 'soil_amendment_task', body: task };
+};
+
+type PlanPmpRow = {
+  planting_management_plan_id: string;
+  location_id: string | null;
+  is_final_planting_management_plan: boolean | null;
+  transplant_task?: { task: { complete_date: Date | null } | null } | null;
+};
+
+const getFinalPmp = (plan: ManagementPlanRow): PlanPmpRow => {
+  const rows = plan.crop_management_plan.planting_management_plans as unknown as PlanPmpRow[];
+  const moved = rows
+    .filter((row) => row.transplant_task?.task?.complete_date)
+    .sort(
+      (a, b) =>
+        b.transplant_task!.task!.complete_date!.getTime() -
+        a.transplant_task!.task!.complete_date!.getTime(),
+    );
+  return moved[0] ?? rows.find((row) => row.is_final_planting_management_plan === true)!;
+};
+
+export interface PlantingEdit {
+  variety_id?: string | null;
+  sowing_date?: string;
+  transplant_date?: string | null;
+  harvest_date?: string | null;
+  termination_date?: string | null;
+  final?: { location_id: string; share_percent: number };
+  location_change?: 'CORRECTION' | 'MOVE';
+  nursery_location_id?: string | null;
+}
+
+const ownOpenUnassignedTasks = async (trx: Transaction, pmpIds: string[], task_ids: number[]) =>
+  trx('task')
+    .whereIn('task_id', task_ids)
+    .whereNull('complete_date')
+    .whereNull('abandon_date')
+    .whereNull('assignee_user_id')
+    .where('deleted', false)
+    .whereNotIn(
+      'task_id',
+      trx('management_tasks').select('task_id').whereNotIn('planting_management_plan_id', pmpIds),
+    );
+
+export const editPlanting = async (
+  trx: Transaction,
+  user_id: string,
+  farm_id: string,
+  planting_id: number,
+  body: PlantingEdit,
+) => {
+  const [plan] = await getPlanRows(farm_id, { management_plan_ids: [planting_id] });
+  const [planting] = await getPlantings(farm_id, { ids: [planting_id] });
+  if (!plan || !planting) {
+    throw new CropPlanError(404, 'Planting not found');
+  }
+  if (planting.status === 'HARVESTED' || planting.status === 'ABANDONED') {
+    throw new CropPlanError(409, 'This planting has ended');
+  }
+  const rows = plan.crop_management_plan.planting_management_plans as unknown as PlanPmpRow[];
+  const pmpIds = rows.map((row) => row.planting_management_plan_id);
+  const finalPmp = getFinalPmp(plan);
+  const taskOf = (type: string) => planting.tasks.find((task) => task.type === type);
+  const today = await getFarmToday(farm_id);
+
+  if (body.variety_id !== undefined) {
+    const farmCrop = (await getFarmCropRows(farm_id)).find(
+      (row) => row.id === planting.farm_crop_id,
+    )!;
+    const variety = await trx('crop_variety')
+      .where({ farm_id, crop_id: farmCrop.crop_id, deleted: false })
+      .where(
+        body.variety_id === null
+          ? { represents_crop: true }
+          : { crop_variety_id: body.variety_id, represents_crop: false },
+      )
+      .first();
+    if (!variety) {
+      throw new CropPlanError(400, `Unknown variety ${body.variety_id}`);
+    }
+    await trx('management_plan')
+      .where({ management_plan_id: planting_id })
+      .update({ crop_variety_id: variety.crop_variety_id, ...audit(user_id) });
+  }
+
+  const sowing = body.sowing_date ?? planting.sowing_date?.slice(0, 10) ?? null;
+  const transplant =
+    body.transplant_date !== undefined ? body.transplant_date : planting.transplant_date;
+  const end = planting.cover_crop
+    ? body.termination_date !== undefined
+      ? body.termination_date
+      : planting.termination_date?.slice(0, 10)
+    : body.harvest_date !== undefined
+      ? body.harvest_date
+      : planting.harvest_date?.slice(0, 10);
+  if (!sowing) {
+    throw new CropPlanError(400, 'A planting needs a sowing date');
+  }
+  if (planting.starting_from === 'SEED_TRANSPLANT' && (!transplant || transplant < sowing)) {
+    throw new CropPlanError(400, 'The transplant date must be on or after the sowing date');
+  }
+  if (end && end < (planting.starting_from === 'SEED_TRANSPLANT' ? transplant! : sowing)) {
+    throw new CropPlanError(
+      400,
+      planting.cover_crop
+        ? 'The termination date must be after the planting goes in'
+        : 'The harvest date must be after the planting goes in',
+    );
+  }
+  const isSeed = planting.starting_from !== 'SEEDLING';
+  await trx('crop_management_plan')
+    .where({ management_plan_id: planting_id })
+    .update({
+      ...(isSeed ? { seed_date: sowing } : { plant_date: sowing }),
+      ...(planting.starting_from === 'SEED_TRANSPLANT' && { transplant_date: transplant }),
+      ...(planting.cover_crop ? { termination_date: end } : { harvest_date: end }),
+    });
+  const dueDates: [string, string | null | undefined][] = [
+    ['PLANT_TASK', sowing],
+    ['TRANSPLANT_TASK', transplant],
+    [planting.cover_crop ? 'TERMINATION_TASK' : 'HARVEST_TASK', end],
+  ];
+  const ownTasks = (
+    await ownOpenUnassignedTasks(
+      trx,
+      pmpIds,
+      planting.tasks.map((task) => task.task_id),
+    )
+  ).map((task: { task_id: number }) => task.task_id);
+  for (const [type, date] of dueDates) {
+    const task = taskOf(type);
+    if (date && task && ownTasks.includes(task.task_id)) {
+      await trx('task')
+        .where({ task_id: task.task_id })
+        .update({ due_date: date, ...audit(user_id) });
+    }
+  }
+  const oldSowing = planting.sowing_date?.slice(0, 10);
+  if (oldSowing && oldSowing !== sowing) {
+    const shift = Math.round((Date.parse(sowing) - Date.parse(oldSowing)) / 86400000);
+    const planned = dueDates.map(([type]) => taskOf(type)?.task_id);
+    for (const task of planting.tasks) {
+      if (ownTasks.includes(task.task_id) && !planned.includes(task.task_id) && task.due_date) {
+        await trx('task')
+          .where({ task_id: task.task_id })
+          .update({ due_date: addDays(task.due_date, shift), ...audit(user_id) });
+      }
+    }
+  }
+
+  if (body.nursery_location_id !== undefined) {
+    if (planting.status !== 'PLANNED') {
+      throw new CropPlanError(409, 'The seedling location is changed here only while Planned');
+    }
+    await setSeedlingLocation(trx, farm_id, planting_id, body.nursery_location_id);
+  }
+
+  if (body.final) {
+    const share = Number(body.final.share_percent);
+    if (!Number.isFinite(share) || share <= 0 || share > 100) {
+      throw new CropPlanError(
+        400,
+        'A planting needs more than 0% and at most 100% of its location',
+      );
+    }
+    const location = await trx('location')
+      .where({ location_id: body.final.location_id, farm_id, deleted: false })
+      .first();
+    if (!location) {
+      throw new CropPlanError(404, 'Location not found');
+    }
+    if (body.final.location_id === finalPmp.location_id) {
+      await trx('planting_management_plan')
+        .where({ planting_management_plan_id: finalPmp.planting_management_plan_id })
+        .update({ share_percent: share });
+    } else if (body.location_change === 'MOVE') {
+      if (planting.status !== 'ACTIVE') {
+        throw new CropPlanError(409, 'Only a planting in the ground can be moved');
+      }
+      await movePlanting(trx, user_id, plan, finalPmp, body.final.location_id, share, today);
+    } else {
+      const old = finalPmp.location_id;
+      await trx('planting_management_plan')
+        .where({ planting_management_plan_id: finalPmp.planting_management_plan_id })
+        .update({ location_id: body.final.location_id, share_percent: share });
+      const linked = trx('management_tasks')
+        .select('task_id')
+        .where({ planting_management_plan_id: finalPmp.planting_management_plan_id });
+      if (old) {
+        await trx('location_tasks')
+          .whereIn('task_id', linked)
+          .where({ location_id: old })
+          .update({ location_id: body.final.location_id });
+      }
+    }
+  }
+};
+
+const movePlanting = async (
+  trx: Transaction,
+  user_id: string,
+  plan: ManagementPlanRow,
+  from: PlanPmpRow,
+  location_id: string,
+  share_percent: number,
+  today: string,
+) => {
+  const [newRow] = await trx('planting_management_plan')
+    .insert({
+      management_plan_id: plan.management_plan_id,
+      location_id,
+      share_percent,
+      is_final_planting_management_plan: null,
+      planting_task_type: 'TRANSPLANT_TASK',
+    })
+    .returning('planting_management_plan_id');
+  const transplantTaskType = await getTaskType(trx, 'TRANSPLANT_TASK');
+  /* @ts-expect-error known issue with models */
+  await TaskModel.query(trx)
+    .context({ user_id })
+    .upsertGraph({
+      due_date: today,
+      complete_date: today,
+      task_type_id: transplantTaskType.task_type_id,
+      owner_user_id: user_id,
+      assignee_user_id: user_id,
+      transplant_task: {
+        planting_management_plan_id: newRow.planting_management_plan_id,
+        prev_planting_management_plan_id: from.planting_management_plan_id,
+      },
+    });
+  const links: { task_id: number; count: string }[] = await trx('management_tasks as link')
+    .join('task', 'task.task_id', 'link.task_id')
+    .whereNull('task.complete_date')
+    .whereNull('task.abandon_date')
+    .where('task.deleted', false)
+    .whereIn(
+      'link.task_id',
+      trx('management_tasks')
+        .select('task_id')
+        .where({ planting_management_plan_id: from.planting_management_plan_id }),
+    )
+    .groupBy('link.task_id')
+    .select('link.task_id')
+    .count('link.planting_management_plan_id');
+  for (const link of links) {
+    if (Number(link.count) === 1) {
+      await trx('management_tasks')
+        .where({ task_id: link.task_id })
+        .update({ planting_management_plan_id: newRow.planting_management_plan_id });
+      await trx('location_tasks')
+        .where({ task_id: link.task_id, location_id: from.location_id })
+        .update({ location_id });
+    } else {
+      await trx('management_tasks')
+        .where({
+          task_id: link.task_id,
+          planting_management_plan_id: from.planting_management_plan_id,
+        })
+        .delete();
+    }
+  }
 };

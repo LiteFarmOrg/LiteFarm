@@ -33,6 +33,7 @@ import FieldWorkIcon from '../../assets/images/task/FieldWork.svg?react';
 import SoilAmendmentIcon from '../../assets/images/task/SoilAmendment.svg?react';
 import IrrigationIcon from '../../assets/images/task/Irrigation.svg?react';
 import PlanAheadSheet, { PLAN_AHEAD } from './PlanAheadSheet';
+import EditDetailsSheet from './EditDetailsSheet';
 import {
   BASE,
   Back,
@@ -112,7 +113,9 @@ export default function PlantingPage() {
   const [abandonPlanting, { isLoading: abandoning }] = useAbandonPlantingMutation();
   const [logHarvest, { isLoading: logging }] = useLogHarvestMutation();
 
-  const [dialog, setDialog] = useState<'harvest' | 'abandon' | 'menu' | 'seedling' | null>(null);
+  const [dialog, setDialog] = useState<'harvest' | 'abandon' | 'menu' | 'seedling' | 'edit' | null>(
+    null,
+  );
   const [planAhead, setPlanAhead] = useState<(typeof PLAN_AHEAD)[number] | null>(null);
   const [seedlingPick, setSeedlingPick] = useState('');
   const [harvestDate, setHarvestDate] = useState(today());
@@ -354,10 +357,22 @@ export default function PlantingPage() {
       <div className={styles.section}>
         <div className={styles.sectionHead}>
           <h2>Details</h2>
-          <button className={styles.link} onClick={() => notInPrototype('Edit details')}>
-            Edit
-          </button>
+          {!ended && (
+            <button
+              className={styles.link}
+              onClick={() => setDialog('edit')}
+              data-testid="edit-details"
+            >
+              Edit
+            </button>
+          )}
         </div>
+        {ended && (
+          <ForUx>
+            Can a Past planting&apos;s details be edited, for example a wrong sowing date? Edit is
+            hidden here
+          </ForUx>
+        )}
         <div className={styles.kv}>
           <KV k="Variety">
             {variety ? variety.name : 'None'}
@@ -550,6 +565,10 @@ export default function PlantingPage() {
         />
       )}
 
+      {dialog === 'edit' && (
+        <EditDetailsSheet planting={planting} farmCrop={farmCrop} onClose={() => setDialog(null)} />
+      )}
+
       {dialog === 'menu' && (
         <Sheet onClose={() => setDialog(null)}>
           <h2>{title}</h2>
@@ -557,11 +576,17 @@ export default function PlantingPage() {
             <StatusTag status={planting.status} /> {nameOf(planting.final.location_id)}
           </p>
           <div className={styles.rows}>
-            <button className={styles.row} onClick={() => notInPrototype('Edit details')}>
-              <span className={styles.main}>
-                <span className={styles.t}>Edit details</span>
-              </span>
-            </button>
+            {!ended && (
+              <button
+                className={styles.row}
+                onClick={() => setDialog('edit')}
+                data-testid="menu-edit-details"
+              >
+                <span className={styles.main}>
+                  <span className={styles.t}>Edit details</span>
+                </span>
+              </button>
+            )}
             {!ended && (
               <button
                 className={styles.row}

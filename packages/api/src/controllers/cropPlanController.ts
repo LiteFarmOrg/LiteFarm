@@ -35,6 +35,8 @@ import {
   getPlantings,
   logHarvest,
   editFarmCrop,
+  editPlanting,
+  type PlantingEdit,
   type FarmCropEdit,
   setLocationDetails,
   setLocationShares,
@@ -408,6 +410,25 @@ const cropPlanController = {
       }
       const [abandoned] = await getPlantings(farm_id, { ids: [id] });
       return res.status(200).json(abandoned);
+    };
+  },
+
+  editPlanting() {
+    return async (
+      req: LiteFarmRequest<unknown, { id: string }, unknown, PlantingEdit>,
+      res: Response,
+    ) => {
+      try {
+        const farm_id = req.headers.farm_id!;
+        const id = Number(req.params.id);
+        await transaction(knex, (trx) =>
+          editPlanting(trx as never, req.auth!.user_id!, farm_id, id, req.body),
+        );
+        const [planting] = await getPlantings(farm_id, { ids: [id] });
+        return res.status(200).json(planting);
+      } catch (error) {
+        return sendError(res, error);
+      }
     };
   },
 

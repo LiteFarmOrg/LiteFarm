@@ -738,6 +738,11 @@
   gap: 8px;
 }
 
+.row.rowPicked {
+  border-color: var(--p-teal500);
+  background: var(--p-teal50);
+}
+
 .row {
   display: flex;
   align-items: center;

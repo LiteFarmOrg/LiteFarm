@@ -16,10 +16,12 @@
 import express from 'express';
 import checkScope from '../middleware/acl/checkScope.js';
 import controller from '../controllers/cropPlanController.js';
+import taskRoute from './taskRoute.js';
 
 const router = express.Router();
 
 router.get('/', checkScope(['get:management_plan']), controller.getPlantings());
+router.get('/task_options', checkScope(['get:task']), controller.getPlanAheadOptions());
 router.get('/occupancy', checkScope(['get:management_plan']), controller.getOccupancy());
 router.get(
   '/location/:location_id',
@@ -50,5 +52,14 @@ router.patch(
 );
 router.patch('/:id/abandon', checkScope(['delete:management_plan']), controller.abandonPlanting());
 router.post('/:id/harvest', checkScope(['add:task']), controller.logHarvest());
+router.post(
+  '/:id/task',
+  checkScope(['add:task']),
+  controller.preparePlanAheadTask(),
+  (req, res, next) => {
+    req.url = `/${res.locals.taskPath}`;
+    return taskRoute(req as never, res, next);
+  },
+);
 
 export default router;

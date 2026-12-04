@@ -1576,3 +1576,166 @@ export const setLocationDetails = async (
     }
   }
 };
+
+export const PLAN_AHEAD_TYPES = [
+  'FIELD_WORK_TASK',
+  'SOIL_AMENDMENT_TASK',
+  'IRRIGATION_TASK',
+] as const;
+export type PlanAheadType = (typeof PLAN_AHEAD_TYPES)[number];
+
+export interface PlanAheadOptions {
+  field_work_types: { id: number; name: string }[];
+  irrigation_types: { id: number; name: string; measuring_type: string; custom: boolean }[];
+  soil_amendment_methods: { id: number; key: string }[];
+  soil_amendment_purposes: { id: number; key: string }[];
+  soil_amendment_products: { id: number; name: string }[];
+}
+
+export const getPlanAheadOptions = async (farm_id: string): Promise<PlanAheadOptions> => {
+  const ownOrShared = (builder: Knex.QueryBuilder) =>
+    builder.where((inner) => inner.whereNull('farm_id').orWhere('farm_id', farm_id));
+  const fieldWorkTypes = await knex('field_work_type')
+    .modify(ownOrShared)
+    .where('deleted', false)
+    .whereNot('field_work_type_translation_key', 'TERMINATION')
+    .orderBy('field_work_type_id');
+  const irrigationTypes = await knex('irrigation_type')
+    .modify(ownOrShared)
+    .where('deleted', false)
+    .orderBy('irrigation_type_id');
+  const products = await knex('product')
+    .join('product_farm', 'product_farm.product_id', 'product.product_id')
+    .where({ 'product_farm.farm_id': farm_id, 'product.type': 'soil_amendment_task' })
+    .where('product.deleted', false)
+    .select('product.product_id', 'product.name')
+    .orderBy('product.name');
+  return {
+    field_work_types: fieldWorkTypes.map(
+      (row: { field_work_type_id: number; field_work_name: string }) => ({
+        id: row.field_work_type_id,
+        name: row.field_work_name,
+      }),
+    ),
+    irrigation_types: irrigationTypes.map(
+      (row: {
+        irrigation_type_id: number;
+        irrigation_type_name: string;
+        default_measuring_type: string;
+        farm_id: string | null;
+      }) => ({
+        id: row.irrigation_type_id,
+        name: row.irrigation_type_name,
+        measuring_type: row.default_measuring_type,
+        custom: row.farm_id !== null,
+      }),
+    ),
+    soil_amendment_methods: await knex('soil_amendment_method').select('id', 'key').orderBy('id'),
+    soil_amendment_purposes: await knex('soil_amendment_purpose').select('id', 'key').orderBy('id'),
+    soil_amendment_products: products.map((row: { product_id: number; name: string }) => ({
+      id: row.product_id,
+      name: row.name,
+    })),
+  };
+};
+
+export interface PlanAheadBody {
+  type: PlanAheadType;
+  due_date: string;
+  field_work_type_id?: number;
+  irrigation_type_id?: number;
+  measuring_type?: 'VOLUME' | 'DEPTH';
+  method_id?: number;
+  product_id?: number;
+  purpose_ids?: number[];
+  quantity?: number;
+  quantity_unit?: string;
+}
+
+const RATE_UNITS: Record<string, string> = { kg: 'kg/ha', lb: 'lb/ac', l: 'l/ha', gal: 'gal/ac' };
+const WEIGHT_UNITS = ['kg', 'lb'];
+
+export const getPlanAheadTaskRequest = async (
+  farm_id: string,
+  planting_id: number,
+  body: PlanAheadBody,
+): Promise<{ path: string; body: Record<string, unknown> }> => {
+  if (!PLAN_AHEAD_TYPES.includes(body.type)) {
+    throw new CropPlanError(400, `type must be one of ${PLAN_AHEAD_TYPES.join(', ')}`);
+  }
+  const [plan] = await getPlanRows(farm_id, { management_plan_ids: [planting_id] });
+  if (!plan) {
+    throw new CropPlanError(404, 'Planting not found');
+  }
+  if (plan.complete_date || plan.abandon_date) {
+    throw new CropPlanError(409, 'This planting has ended');
+  }
+  const finalRow = plan.crop_management_plan.planting_management_plans.find(
+    (row) => row.is_final_planting_management_plan === true,
+  ) as unknown as { planting_management_plan_id: string; location_id: string | null };
+  if (!finalRow?.location_id) {
+    throw new CropPlanError(409, 'This planting has no location');
+  }
+  const taskType = await knex('task_type')
+    .where({ farm_id: null, task_translation_key: body.type })
+    .first();
+  const task: Record<string, unknown> = {
+    due_date: body.due_date,
+    task_type_id: taskType.task_type_id,
+    assignee_user_id: null,
+    locations: [{ location_id: finalRow.location_id }],
+    managementPlans: [{ planting_management_plan_id: finalRow.planting_management_plan_id }],
+  };
+  if (body.type === 'FIELD_WORK_TASK') {
+    task.field_work_task = { field_work_type_id: body.field_work_type_id };
+    return { path: 'field_work_task', body: task };
+  }
+  if (body.type === 'IRRIGATION_TASK') {
+    const irrigationType = await knex('irrigation_type')
+      .where({ irrigation_type_id: body.irrigation_type_id ?? null, deleted: false })
+      .first();
+    if (!irrigationType) {
+      throw new CropPlanError(400, 'Pick a type of irrigation');
+    }
+    task.irrigation_task = {
+      irrigation_type_id: irrigationType.irrigation_type_id,
+      irrigation_type_name: irrigationType.irrigation_type_name,
+      measuring_type: body.measuring_type ?? irrigationType.default_measuring_type,
+      location_id: finalRow.location_id,
+    };
+    return { path: 'irrigation_task', body: task };
+  }
+  const area = await knex('figure')
+    .join('area', 'area.figure_id', 'figure.figure_id')
+    .where('figure.location_id', finalRow.location_id)
+    .select('area.total_area')
+    .first();
+  if (!body.quantity_unit || !RATE_UNITS[body.quantity_unit]) {
+    throw new CropPlanError(
+      400,
+      `quantity_unit must be one of ${Object.keys(RATE_UNITS).join(', ')}`,
+    );
+  }
+  const isWeight = WEIGHT_UNITS.includes(body.quantity_unit);
+  task.soil_amendment_task = { method_id: body.method_id ?? null };
+  task.soil_amendment_task_products = [
+    {
+      product_id: body.product_id,
+      ...(isWeight
+        ? {
+            weight: body.quantity,
+            weight_unit: body.quantity_unit,
+            application_rate_weight_unit: RATE_UNITS[body.quantity_unit],
+          }
+        : {
+            volume: body.quantity,
+            volume_unit: body.quantity_unit,
+            application_rate_volume_unit: RATE_UNITS[body.quantity_unit],
+          }),
+      percent_of_location_amended: 100,
+      total_area_amended: area ? Number(area.total_area) : null,
+      purpose_relationships: (body.purpose_ids ?? []).map((purpose_id) => ({ purpose_id })),
+    },
+  ];
+  return { path: 'soil_amendment_task', body: task };
+};

@@ -176,6 +176,29 @@ export interface LocationDetails {
   irrigation_types: { id: number; name: string; custom: boolean }[];
 }
 
+export type PlanAheadType = 'FIELD_WORK_TASK' | 'SOIL_AMENDMENT_TASK' | 'IRRIGATION_TASK';
+
+export interface PlanAheadOptions {
+  field_work_types: { id: number; name: string }[];
+  irrigation_types: { id: number; name: string; measuring_type: string; custom: boolean }[];
+  soil_amendment_methods: { id: number; key: string }[];
+  soil_amendment_purposes: { id: number; key: string }[];
+  soil_amendment_products: { id: number; name: string }[];
+}
+
+export interface PlanAheadBody {
+  type: PlanAheadType;
+  due_date: string;
+  field_work_type_id?: number;
+  irrigation_type_id?: number;
+  measuring_type?: 'VOLUME' | 'DEPTH';
+  method_id?: number;
+  product_id?: number;
+  purpose_ids?: number[];
+  quantity?: number;
+  quantity_unit?: string;
+}
+
 export type CompleteTaskPath =
   | 'plant_task'
   | 'transplant_task'
@@ -317,6 +340,13 @@ export const cropPlanProtoApi = api.injectEndpoints({
       query: ({ id, ...body }) => ({ url: `/planting/${id}/harvest`, method: 'POST', body }),
       invalidatesTags: ['Plantings', 'FarmCrops'],
     }),
+    getPlanAheadOptions: build.query<PlanAheadOptions, void>({
+      query: () => '/planting/task_options',
+    }),
+    addPlanAheadTask: build.mutation<unknown, { id: number } & PlanAheadBody>({
+      query: ({ id, ...body }) => ({ url: `/planting/${id}/task`, method: 'POST', body }),
+      invalidatesTags: ['Plantings'],
+    }),
     completeTask: build.mutation<
       unknown,
       { path: CompleteTaskPath; task_id: number; body: object }
@@ -351,4 +381,6 @@ export const {
   useDeleteFarmCropMutation,
   useDeleteVarietyMutation,
   useLogHarvestMutation,
+  useGetPlanAheadOptionsQuery,
+  useAddPlanAheadTaskMutation,
 } = cropPlanProtoApi;

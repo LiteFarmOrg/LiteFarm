@@ -30,6 +30,9 @@ import PlantIcon from '../../assets/images/task/Plant.svg?react';
 import TransplantIcon from '../../assets/images/task/Transplant.svg?react';
 import HarvestIcon from '../../assets/images/task/Harvest.svg?react';
 import FieldWorkIcon from '../../assets/images/task/FieldWork.svg?react';
+import SoilAmendmentIcon from '../../assets/images/task/SoilAmendment.svg?react';
+import IrrigationIcon from '../../assets/images/task/Irrigation.svg?react';
+import PlanAheadSheet, { PLAN_AHEAD } from './PlanAheadSheet';
 import {
   BASE,
   Back,
@@ -62,6 +65,9 @@ const TASK_WORDS: Record<string, string> = {
   TRANSPLANT_TASK: 'Transplant',
   HARVEST_TASK: 'Harvest',
   TERMINATION_TASK: 'Termination',
+  FIELD_WORK_TASK: 'Field work',
+  SOIL_AMENDMENT_TASK: 'Soil amendment',
+  IRRIGATION_TASK: 'Irrigation',
 };
 
 const TASK_ICONS: Record<string, typeof PlantIcon> = {
@@ -69,10 +75,11 @@ const TASK_ICONS: Record<string, typeof PlantIcon> = {
   TRANSPLANT_TASK: TransplantIcon,
   HARVEST_TASK: HarvestIcon,
   TERMINATION_TASK: FieldWorkIcon,
+  SOIL_AMENDMENT_TASK: SoilAmendmentIcon,
+  IRRIGATION_TASK: IrrigationIcon,
 };
 
 const ABANDON_REASONS = ['FLOODED', 'PESTS', 'DROUGHT', 'FROST', 'OTHER'];
-const PREP = ['Field prep', 'Soil amendment', 'Irrigation'];
 
 type NextStep = {
   text: string;
@@ -106,6 +113,7 @@ export default function PlantingPage() {
   const [logHarvest, { isLoading: logging }] = useLogHarvestMutation();
 
   const [dialog, setDialog] = useState<'harvest' | 'abandon' | 'menu' | 'seedling' | null>(null);
+  const [planAhead, setPlanAhead] = useState<(typeof PLAN_AHEAD)[number] | null>(null);
   const [seedlingPick, setSeedlingPick] = useState('');
   const [harvestDate, setHarvestDate] = useState(today());
   const [amount, setAmount] = useState('');
@@ -455,17 +463,13 @@ export default function PlantingPage() {
           <>
             <p className={styles.qaLab}>Plan ahead</p>
             <div className={styles.quickadd} aria-label="Plan ahead">
-              {PREP.map((prep) => (
+              {PLAN_AHEAD.map((item) => (
                 <button
-                  key={prep}
-                  onClick={() =>
-                    notInPrototype(
-                      `+ ${prep} task`,
-                      'due date offset from sowing (UX prototype: 2 weeks, 1 week, same day)',
-                    )
-                  }
+                  key={item.type}
+                  onClick={() => setPlanAhead(item)}
+                  data-testid={`plan-ahead-${item.type}`}
                 >
-                  + {prep}
+                  + {item.label}
                 </button>
               ))}
             </div>
@@ -531,6 +535,19 @@ export default function PlantingPage() {
             list group their tasks (<FigmaLink node="85809:88837">Figma F2.8</FigmaLink>)?
           </ForUx>
         </>
+      )}
+
+      {planAhead && (
+        <PlanAheadSheet
+          planting={planting}
+          label={planAhead.label}
+          type={planAhead.type}
+          offset={planAhead.offset}
+          locationName={nameOf(planting.final.location_id)}
+          subtitle={title}
+          beforeTransplant={transplantOpen}
+          onClose={() => setPlanAhead(null)}
+        />
       )}
 
       {dialog === 'menu' && (

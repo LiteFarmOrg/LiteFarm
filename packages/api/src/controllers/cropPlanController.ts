@@ -13,7 +13,7 @@
  *  GNU General Public License for more details, see <https://www.gnu.org/licenses/>.
  */
 
-import { Response } from 'express';
+import { NextFunction, Response } from 'express';
 import { transaction } from 'objection';
 import knex from '../util/knex.js';
 import managementPlanController from './managementPlanController.js';
@@ -29,6 +29,9 @@ import {
   getLocationDetails,
   getLocationRecord,
   getOccupancy,
+  getPlanAheadOptions,
+  getPlanAheadTaskRequest,
+  type PlanAheadBody,
   getPlantings,
   logHarvest,
   editFarmCrop,
@@ -405,6 +408,37 @@ const cropPlanController = {
       }
       const [abandoned] = await getPlantings(farm_id, { ids: [id] });
       return res.status(200).json(abandoned);
+    };
+  },
+
+  getPlanAheadOptions() {
+    return async (req: LiteFarmRequest, res: Response) => {
+      try {
+        return res.status(200).json(await getPlanAheadOptions(req.headers.farm_id!));
+      } catch (error) {
+        return sendError(res, error);
+      }
+    };
+  },
+
+  preparePlanAheadTask() {
+    return async (
+      req: LiteFarmRequest<unknown, { id: string }, unknown, PlanAheadBody>,
+      res: Response,
+      next: NextFunction,
+    ) => {
+      try {
+        const request = await getPlanAheadTaskRequest(
+          req.headers.farm_id!,
+          Number(req.params.id),
+          req.body,
+        );
+        req.body = request.body as never;
+        res.locals.taskPath = request.path;
+        return next();
+      } catch (error) {
+        return sendError(res, error);
+      }
     };
   },
 };

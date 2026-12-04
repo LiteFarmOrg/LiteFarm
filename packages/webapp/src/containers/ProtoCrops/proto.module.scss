@@ -1757,3 +1757,16 @@
   box-shadow: var(--p-shadow-sm);
   cursor: pointer;
 }
+
+.two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: end;
+}
+
+.dcardSub {
+  margin: 4px 0 -4px;
+  font-size: 14px;
+  font-weight: 600;
+}

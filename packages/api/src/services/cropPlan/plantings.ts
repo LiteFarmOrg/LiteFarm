@@ -1993,3 +1993,265 @@ const movePlanting = async (
     }
   }
 };
+
+const METHOD_COLUMNS = {
+  ROW_METHOD: [
+    'same_length',
+    'number_of_rows',
+    'row_length',
+    'row_length_unit',
+    'specify_rows',
+    'total_rows_length',
+    'total_rows_length_unit',
+    'plant_spacing',
+    'plant_spacing_unit',
+    'planting_depth',
+    'planting_depth_unit',
+  ],
+  BED_METHOD: [
+    'number_of_beds',
+    'number_of_rows_in_bed',
+    'bed_length',
+    'bed_length_unit',
+    'plant_spacing',
+    'plant_spacing_unit',
+    'planting_depth',
+    'planting_depth_unit',
+  ],
+  BROADCAST_METHOD: ['percentage_planted', 'area_used', 'area_used_unit', 'seeding_rate'],
+  CONTAINER_METHOD: [
+    'in_ground',
+    'total_plants',
+    'plant_spacing',
+    'plant_spacing_unit',
+    'number_of_containers',
+    'plants_per_container',
+    'container_type',
+    'planting_soil',
+    'planting_depth',
+    'planting_depth_unit',
+  ],
+} as const;
+export type PlantingMethodType = keyof typeof METHOD_COLUMNS;
+const METHOD_REQUIRED: Record<PlantingMethodType, string[]> = {
+  ROW_METHOD: ['same_length', 'plant_spacing'],
+  BED_METHOD: ['number_of_beds', 'number_of_rows_in_bed', 'bed_length', 'plant_spacing'],
+  BROADCAST_METHOD: ['percentage_planted', 'area_used', 'seeding_rate'],
+  CONTAINER_METHOD: ['in_ground'],
+};
+const METHOD_TABLES: Record<PlantingMethodType, string> = {
+  ROW_METHOD: 'row_method',
+  BED_METHOD: 'bed_method',
+  BROADCAST_METHOD: 'broadcast_method',
+  CONTAINER_METHOD: 'container_method',
+};
+
+export interface PlantingDetails {
+  method: { type: PlantingMethodType | null; values: Record<string, unknown> };
+  planting_notes: string | null;
+  estimated_seeds: number | null;
+  estimated_seeds_unit: string | null;
+  seed_supplier: string | null;
+  organic: boolean | null;
+  treated: 'YES' | 'NO' | 'NOT_SURE' | null;
+  genetically_engineered: boolean | null;
+  searched: boolean | null;
+  estimated_yield: number | null;
+  estimated_yield_unit: string | null;
+  harvest_notes: string | null;
+  location_area_m2: number | null;
+  average_seed_weight: number | null;
+  yield_per_plant: number | null;
+}
+
+const getDetailRows = async (farm_id: string, planting_id: number) => {
+  const [plan] = await getPlanRows(farm_id, { management_plan_ids: [planting_id] });
+  const [planting] = await getPlantings(farm_id, { ids: [planting_id] });
+  if (!plan || !planting) {
+    throw new CropPlanError(404, 'Planting not found');
+  }
+  const finalPmp = getFinalPmp(plan);
+  const endTask = planting.tasks.find(
+    (task) => task.type === (planting.cover_crop ? 'TERMINATION_TASK' : 'HARVEST_TASK'),
+  );
+  return { plan, planting, finalPmp, endTask };
+};
+
+export const getPlantingDetails = async (
+  farm_id: string,
+  planting_id: number,
+): Promise<PlantingDetails> => {
+  const { finalPmp, endTask } = await getDetailRows(farm_id, planting_id);
+  const pmp = await knex('planting_management_plan')
+    .where({ planting_management_plan_id: finalPmp.planting_management_plan_id })
+    .first();
+  const type = (pmp.planting_method as PlantingMethodType | null) ?? null;
+  const methodRow =
+    type && METHOD_TABLES[type]
+      ? await knex(METHOD_TABLES[type])
+          .where({ planting_management_plan_id: pmp.planting_management_plan_id })
+          .first()
+      : null;
+  const mp = await knex('management_plan')
+    .join('crop_variety', 'crop_variety.crop_variety_id', 'management_plan.crop_variety_id')
+    .join('crop', 'crop.crop_id', 'crop_variety.crop_id')
+    .join(
+      'crop_management_plan',
+      'crop_management_plan.management_plan_id',
+      'management_plan.management_plan_id',
+    )
+    .where('management_plan.management_plan_id', planting_id)
+    .select(
+      'management_plan.seed_supplier',
+      'management_plan.organic',
+      'management_plan.treated',
+      'management_plan.genetically_engineered',
+      'management_plan.searched',
+      'crop_management_plan.estimated_yield',
+      'crop_management_plan.estimated_yield_unit',
+      'crop.average_seed_weight',
+      'crop.yield_per_plant',
+    )
+    .first();
+  const area = pmp.location_id
+    ? await knex('figure')
+        .join('area', 'area.figure_id', 'figure.figure_id')
+        .where('figure.location_id', pmp.location_id)
+        .select('area.total_area')
+        .first()
+    : null;
+  const task = endTask ? await knex('task').where({ task_id: endTask.task_id }).first() : null;
+  const num = (value: unknown) => (value == null ? null : Number(value));
+  return {
+    method: {
+      type,
+      values: methodRow
+        ? Object.fromEntries(
+            METHOD_COLUMNS[type!].map((column) => [
+              column,
+              typeof methodRow[column] === 'string' && /^-?\d+(\.\d+)?$/.test(methodRow[column])
+                ? Number(methodRow[column])
+                : methodRow[column],
+            ]),
+          )
+        : {},
+    },
+    planting_notes: pmp.notes ?? null,
+    estimated_seeds: num(pmp.estimated_seeds),
+    estimated_seeds_unit: pmp.estimated_seeds_unit ?? null,
+    seed_supplier: mp.seed_supplier,
+    organic: mp.organic,
+    treated: mp.treated,
+    genetically_engineered: mp.genetically_engineered,
+    searched: mp.searched,
+    estimated_yield: num(mp.estimated_yield),
+    estimated_yield_unit: mp.estimated_yield_unit ?? null,
+    harvest_notes: task?.notes ?? null,
+    location_area_m2: area ? Number(area.total_area) : null,
+    average_seed_weight: num(mp.average_seed_weight),
+    yield_per_plant: num(mp.yield_per_plant),
+  };
+};
+
+export type PlantingDetailsEdit = Partial<
+  Omit<PlantingDetails, 'method' | 'location_area_m2' | 'average_seed_weight' | 'yield_per_plant'>
+> & { method?: { type: PlantingMethodType | null; values?: Record<string, unknown> } };
+
+export const setPlantingDetails = async (
+  trx: Transaction,
+  user_id: string,
+  farm_id: string,
+  planting_id: number,
+  body: PlantingDetailsEdit,
+) => {
+  const { planting, finalPmp, endTask } = await getDetailRows(farm_id, planting_id);
+  const pmpId = finalPmp.planting_management_plan_id;
+  if (body.method !== undefined) {
+    const type = body.method.type;
+    if (type !== null && !METHOD_TABLES[type]) {
+      throw new CropPlanError(
+        400,
+        `method.type must be one of ${Object.keys(METHOD_TABLES).join(', ')}`,
+      );
+    }
+    for (const [other, table] of Object.entries(METHOD_TABLES)) {
+      if (other !== type) {
+        await trx(table).where({ planting_management_plan_id: pmpId }).delete();
+      }
+    }
+    let saved: PlantingMethodType | null = null;
+    if (type) {
+      const allowed: readonly string[] = METHOD_COLUMNS[type];
+      const values = Object.fromEntries(
+        Object.entries(body.method.values ?? {}).filter(([column]) => allowed.includes(column)),
+      );
+      const table = METHOD_TABLES[type];
+      const existing = await trx(table).where({ planting_management_plan_id: pmpId }).first();
+      const merged = { ...(existing ?? {}), ...values };
+      const complete = METHOD_REQUIRED[type].every((column) => merged[column] != null);
+      if (existing && complete) {
+        if (Object.keys(values).length) {
+          await trx(table).where({ planting_management_plan_id: pmpId }).update(values);
+        }
+        saved = type;
+      } else if (complete) {
+        await trx(table).insert({ planting_management_plan_id: pmpId, ...values });
+        saved = type;
+      } else if (existing) {
+        await trx(table).where({ planting_management_plan_id: pmpId }).delete();
+      }
+    }
+    await trx('planting_management_plan')
+      .where({ planting_management_plan_id: pmpId })
+      .update({ planting_method: saved, is_planting_method_known: saved !== null });
+  }
+  const pmpValues: Record<string, unknown> = {};
+  if (body.planting_notes !== undefined) {
+    pmpValues.notes = body.planting_notes;
+  }
+  if (body.estimated_seeds !== undefined) {
+    pmpValues.estimated_seeds = body.estimated_seeds;
+  }
+  if (body.estimated_seeds_unit !== undefined) {
+    pmpValues.estimated_seeds_unit = body.estimated_seeds_unit;
+  }
+  if (Object.keys(pmpValues).length) {
+    await trx('planting_management_plan')
+      .where({ planting_management_plan_id: pmpId })
+      .update(pmpValues);
+  }
+  const mpValues = Object.fromEntries(
+    (['seed_supplier', 'organic', 'treated', 'genetically_engineered', 'searched'] as const)
+      .filter((column) => body[column] !== undefined)
+      .map((column) => [column, body[column]]),
+  );
+  if (body.treated != null && !['YES', 'NO', 'NOT_SURE'].includes(body.treated)) {
+    throw new CropPlanError(400, 'treated must be YES, NO or NOT_SURE');
+  }
+  if (Object.keys(mpValues).length) {
+    await trx('management_plan')
+      .where({ management_plan_id: planting_id })
+      .update({ ...mpValues, ...audit(user_id) });
+  }
+  const cmpValues = Object.fromEntries(
+    (['estimated_yield', 'estimated_yield_unit'] as const)
+      .filter((column) => body[column] !== undefined)
+      .map((column) => [column, body[column]]),
+  );
+  if (Object.keys(cmpValues).length) {
+    await trx('crop_management_plan').where({ management_plan_id: planting_id }).update(cmpValues);
+  }
+  if (body.harvest_notes !== undefined) {
+    if (!endTask) {
+      throw new CropPlanError(
+        409,
+        planting.cover_crop
+          ? 'This planting has no Termination task'
+          : 'This planting has no Harvest task',
+      );
+    }
+    await trx('task')
+      .where({ task_id: endTask.task_id })
+      .update({ notes: body.harvest_notes, ...audit(user_id) });
+  }
+};

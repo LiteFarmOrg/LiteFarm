@@ -1,0 +1,509 @@
+/*
+ *  Copyright 2026 LiteFarm.org
+ *  This file is part of LiteFarm.
+ *
+ *  LiteFarm is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  LiteFarm is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ *  GNU General Public License for more details, see <https://www.gnu.org/licenses/>.
+ */
+import { useState } from 'react';
+import {
+  PlantingDetails,
+  PlantingDetailsEdit,
+  PlantingMethodType,
+  ProtoPlanting,
+  useGetPlantingDetailsQuery,
+  useSetPlantingDetailsMutation,
+} from '../../store/api/cropPlanProtoApi';
+import { FyiForDevs, Seg, errorText, styles, useNotInPrototype } from './common';
+
+type Values = Record<string, number | string | boolean | null>;
+
+const METHODS: { v: PlantingMethodType; t: string }[] = [
+  { v: 'ROW_METHOD', t: 'Rows' },
+  { v: 'BED_METHOD', t: 'Beds' },
+  { v: 'BROADCAST_METHOD', t: 'Broadcast or drill' },
+  { v: 'CONTAINER_METHOD', t: 'Container' },
+];
+
+const REQUIRED: Record<PlantingMethodType, [string, string][]> = {
+  ROW_METHOD: [
+    ['same_length', 'Are your rows all the same length?'],
+    ['plant_spacing', 'Plant spacing'],
+  ],
+  BED_METHOD: [
+    ['number_of_beds', '# of beds'],
+    ['number_of_rows_in_bed', 'Rows per bed'],
+    ['bed_length', 'Length of bed'],
+    ['plant_spacing', 'Plant spacing'],
+  ],
+  BROADCAST_METHOD: [
+    ['percentage_planted', 'Percentage of the location planted'],
+    ['seeding_rate', 'Seeding rate'],
+  ],
+  CONTAINER_METHOD: [['in_ground', 'Are the plants in the ground?']],
+};
+
+const YES_NO = [
+  { v: 'YES', t: 'Yes' },
+  { v: 'NO', t: 'No' },
+] as const;
+
+const toYesNo = (value: boolean | null | undefined) =>
+  value == null ? null : value ? ('YES' as const) : ('NO' as const);
+
+const round = (value: number) => Math.round(value * 1000) / 1000;
+
+const NumberField = ({
+  label,
+  value,
+  unit,
+  scale = 1,
+  onSave,
+  testId,
+  optional,
+}: {
+  label: string;
+  value: number | string | boolean | null | undefined;
+  unit?: string;
+  scale?: number;
+  onSave: (value: number | null) => void;
+  testId: string;
+  optional?: boolean;
+}) => {
+  const shown = typeof value === 'number' ? String(round(value / scale)) : '';
+  const [text, setText] = useState<string | null>(null);
+  return (
+    <div className={styles.field}>
+      <label className={styles.lab}>
+        {label} {optional && <span className={styles.opt}>Optional</span>}
+      </label>
+      <span className={styles.inp}>
+        <input
+          type="number"
+          inputMode="decimal"
+          min="0"
+          value={text ?? shown}
+          onChange={(event) => setText(event.target.value)}
+          onBlur={() => {
+            if (text !== null && text !== shown) {
+              onSave(text === '' ? null : Number(text) * scale);
+            }
+            setText(null);
+          }}
+          data-testid={testId}
+        />
+        {unit && <span className={styles.unit}>{unit}</span>}
+      </span>
+    </div>
+  );
+};
+
+const TextField = ({
+  label,
+  value,
+  onSave,
+  testId,
+  placeholder,
+  multiline,
+}: {
+  label: string;
+  value: string | null;
+  onSave: (value: string | null) => void;
+  testId: string;
+  placeholder?: string;
+  multiline?: boolean;
+}) => {
+  const [text, setText] = useState<string | null>(null);
+  const props = {
+    value: text ?? value ?? '',
+    placeholder,
+    onChange: (event: { target: { value: string } }) => setText(event.target.value),
+    onBlur: () => {
+      if (text !== null && text !== (value ?? '')) {
+        onSave(text.trim() ? text : null);
+      }
+      setText(null);
+    },
+    'data-testid': testId,
+  };
+  return (
+    <div className={styles.field}>
+      <label className={styles.lab}>
+        {label} <span className={styles.opt}>Optional</span>
+      </label>
+      {multiline ? (
+        <textarea className={styles.textarea} {...props} />
+      ) : (
+        <span className={styles.inp}>
+          <input type="text" {...props} />
+        </span>
+      )}
+    </div>
+  );
+};
+
+export const plantsOf = (type: PlantingMethodType | null, values: Values) => {
+  const n = (key: string) => (typeof values[key] === 'number' ? (values[key] as number) : 0);
+  if (type === 'ROW_METHOD') {
+    const length =
+      values.same_length === false ? n('total_rows_length') : n('number_of_rows') * n('row_length');
+    return n('plant_spacing') ? Math.floor(length / n('plant_spacing')) : null;
+  }
+  if (type === 'BED_METHOD') {
+    return n('plant_spacing')
+      ? Math.floor(
+          (n('number_of_beds') * n('number_of_rows_in_bed') * n('bed_length')) / n('plant_spacing'),
+        )
+      : null;
+  }
+  if (type === 'CONTAINER_METHOD') {
+    const total =
+      values.in_ground === false
+        ? n('number_of_containers') * n('plants_per_container')
+        : n('total_plants');
+    return total || null;
+  }
+  return null;
+};
+
+const massText = (kg: number) => (kg < 1 ? `${round(kg * 1000)} g` : `${round(kg)} kg`);
+
+function MethodCard({
+  details,
+  send,
+  onClose,
+}: {
+  details: PlantingDetails;
+  send: (body: PlantingDetailsEdit) => void;
+  onClose: () => void;
+}) {
+  const [draftType, setDraftType] = useState<PlantingMethodType | null>(details.method.type);
+  const [draft, setDraft] = useState<Values>({});
+  const type = draftType;
+  const values: Values = {
+    ...(details.method.type === type ? details.method.values : {}),
+    ...draft,
+  };
+  const setValues = (next: Values) => {
+    setDraft({ ...draft, ...next });
+    send({ method: { type, values: { ...values, ...next } } });
+  };
+  const missing = type ? REQUIRED[type].filter(([key]) => values[key] == null) : [];
+  const plants = plantsOf(type, values);
+  const seedNeed =
+    plants && details.average_seed_weight ? plants * details.average_seed_weight : null;
+  const harvest = plants && details.yield_per_plant ? plants * details.yield_per_plant : null;
+  const [unitPick, setUnitPick] = useState<string | null>(null);
+  const seedUnit =
+    unitPick ??
+    (details.estimated_seeds != null && details.estimated_seeds_unit === 'kg' ? 'kg' : 'g');
+  const length = (key: string, label: string) => (
+    <NumberField
+      label={label}
+      value={values[key]}
+      unit="m"
+      onSave={(value) => setValues({ [key]: value, [`${key}_unit`]: 'm' })}
+      testId={`method-${key}`}
+    />
+  );
+  const spacing = (
+    <NumberField
+      label="Plant spacing"
+      value={values.plant_spacing}
+      unit="cm"
+      scale={0.01}
+      onSave={(value) => setValues({ plant_spacing: value, plant_spacing_unit: 'cm' })}
+      testId="method-plant_spacing"
+    />
+  );
+  const count = (key: string, label: string) => (
+    <NumberField
+      label={label}
+      value={values[key]}
+      onSave={(value) => setValues({ [key]: value == null ? null : Math.round(value) })}
+      testId={`method-${key}`}
+    />
+  );
+
+  return (
+    <div className={styles.dcard} data-testid="card-method">
+      <div className={styles.dcardHead}>
+        <h3>Planting method &amp; seeding</h3>
+        <button className={styles.link} onClick={onClose}>
+          close
+        </button>
+      </div>
+      <div className={styles.field}>
+        <span className={styles.lab}>How is it planted?</span>
+        <Seg
+          value={type}
+          options={METHODS}
+          onChange={(value) => {
+            setDraftType(value);
+            setDraft({});
+            send({ method: { type: value, values: {} } });
+          }}
+        />
+      </div>
+      {type && missing.length > 0 && (
+        <>
+          <p className={styles.help} data-testid="method-missing">
+            Saved once these are filled: {missing.map(([, label]) => label).join(', ')}.
+          </p>
+          <FyiForDevs>
+            today&apos;s method tables require these columns (NOT NULL), so the method is saved only
+            once they are filled; until then the planting row has no planting_method
+          </FyiForDevs>
+        </>
+      )}
+      {type === 'ROW_METHOD' && (
+        <>
+          <div className={styles.two}>
+            {count('number_of_rows', '# of rows')}
+            {length('row_length', 'Length of row')}
+          </div>
+          <div className={styles.field}>
+            <span className={styles.lab}>Are your rows all the same length?</span>
+            <Seg
+              value={toYesNo(values.same_length as boolean | null)}
+              options={[...YES_NO]}
+              onChange={(value) => setValues({ same_length: value === 'YES' })}
+            />
+          </div>
+          {values.same_length === false && length('total_rows_length', 'Total length of rows')}
+          {spacing}
+        </>
+      )}
+      {type === 'BED_METHOD' && (
+        <>
+          <div className={styles.two}>
+            {count('number_of_beds', '# of beds')}
+            {count('number_of_rows_in_bed', 'Rows per bed')}
+          </div>
+          {length('bed_length', 'Length of bed')}
+          {spacing}
+        </>
+      )}
+      {type === 'BROADCAST_METHOD' && (
+        <>
+          <NumberField
+            label="Percentage of the location planted"
+            value={values.percentage_planted}
+            unit="%"
+            onSave={(value) =>
+              setValues({
+                percentage_planted: value,
+                area_used:
+                  value != null && details.location_area_m2 != null
+                    ? (details.location_area_m2 * value) / 100
+                    : null,
+                area_used_unit: 'ha',
+              })
+            }
+            testId="method-percentage_planted"
+          />
+          <NumberField
+            label="Seeding rate"
+            value={values.seeding_rate}
+            unit="kg/ha"
+            scale={0.0001}
+            onSave={(value) => setValues({ seeding_rate: value })}
+            testId="method-seeding_rate"
+          />
+        </>
+      )}
+      {type === 'CONTAINER_METHOD' && (
+        <>
+          <div className={styles.field}>
+            <span className={styles.lab}>Are the plants in the ground?</span>
+            <Seg
+              value={toYesNo(values.in_ground as boolean | null)}
+              options={[...YES_NO]}
+              onChange={(value) => setValues({ in_ground: value === 'YES' })}
+            />
+          </div>
+          {values.in_ground === true && (
+            <>
+              {count('total_plants', '# of plants')}
+              {spacing}
+            </>
+          )}
+          {values.in_ground === false && (
+            <>
+              <div className={styles.two}>
+                {count('number_of_containers', '# of containers')}
+                {count('plants_per_container', 'Plants per container')}
+              </div>
+              <TextField
+                label="Container type"
+                value={(values.container_type as string) ?? null}
+                onSave={(value) => setValues({ container_type: value })}
+                testId="method-container_type"
+              />
+            </>
+          )}
+        </>
+      )}
+      {plants != null && (
+        <p className={styles.note} data-testid="method-estimate">
+          About {plants} plants.
+          {seedNeed != null && ` Estimated seed required ${massText(seedNeed)}.`}
+          {harvest != null && ` Estimated harvest ${massText(harvest)}.`}
+        </p>
+      )}
+      {type && (
+        <>
+          <h3 className={styles.dcardSub}>Seeding guidance</h3>
+          {type !== 'BROADCAST_METHOD' && (
+            <NumberField
+              label="Planting depth"
+              value={values.planting_depth}
+              unit="cm"
+              scale={0.01}
+              onSave={(value) => setValues({ planting_depth: value, planting_depth_unit: 'cm' })}
+              testId="method-planting_depth"
+            />
+          )}
+          <TextField
+            label="Planting notes"
+            value={details.planting_notes}
+            onSave={(value) => send({ planting_notes: value })}
+            testId="method-planting_notes"
+            multiline
+          />
+        </>
+      )}
+      <h3 className={styles.dcardSub}>Seed amount</h3>
+      <div className={styles.two}>
+        <NumberField
+          label="Amount"
+          value={details.estimated_seeds}
+          scale={seedUnit === 'g' ? 0.001 : 1}
+          onSave={(value) => send({ estimated_seeds: value, estimated_seeds_unit: seedUnit })}
+          testId="seed-amount"
+        />
+        <div className={styles.field}>
+          <span className={styles.lab}>Unit</span>
+          <Seg
+            value={seedUnit}
+            options={[
+              { v: 'g', t: 'g' },
+              { v: 'kg', t: 'kg' },
+            ]}
+            onChange={(value) => {
+              setUnitPick(value);
+              send({ estimated_seeds_unit: value });
+            }}
+          />
+        </div>
+      </div>
+      <TextField
+        label="Supplier"
+        value={details.seed_supplier}
+        onSave={(value) => send({ seed_supplier: value })}
+        testId="seed-supplier"
+      />
+      {seedNeed != null && (
+        <p className={styles.help}>
+          Estimated need from the planting method: {massText(seedNeed)}.
+        </p>
+      )}
+      <h3 className={styles.dcardSub}>Organic certification</h3>
+      <div className={styles.field}>
+        <span className={styles.lab}>Is the seed or crop certified organic?</span>
+        <Seg
+          value={toYesNo(details.organic)}
+          options={[...YES_NO]}
+          onChange={(value) =>
+            send({ organic: value === 'YES', ...(value === 'YES' && { searched: null }) })
+          }
+        />
+      </div>
+      {details.organic === false && (
+        <div className={styles.field}>
+          <span className={styles.lab}>Did you perform a commercial availability search?</span>
+          <Seg
+            value={toYesNo(details.searched)}
+            options={[...YES_NO]}
+            onChange={(value) => send({ searched: value === 'YES' })}
+          />
+        </div>
+      )}
+      <div className={styles.field}>
+        <span className={styles.lab}>Is this crop genetically engineered?</span>
+        <Seg
+          value={toYesNo(details.genetically_engineered)}
+          options={[...YES_NO]}
+          onChange={(value) => send({ genetically_engineered: value === 'YES' })}
+        />
+      </div>
+      <div className={styles.field}>
+        <span className={styles.lab}>Have the seeds for this crop been treated?</span>
+        <Seg
+          value={details.treated}
+          options={[...YES_NO, { v: 'NOT_SURE', t: 'Not sure' }]}
+          onChange={(value) => send({ treated: value })}
+        />
+      </div>
+    </div>
+  );
+}
+
+type Card = 'method';
+
+export default function PlantingDetailsCards({ planting }: { planting: ProtoPlanting }) {
+  const notInPrototype = useNotInPrototype();
+  const { data: details } = useGetPlantingDetailsQuery(planting.id);
+  const [save] = useSetPlantingDetailsMutation();
+  const [open, setOpen] = useState<Card[]>([]);
+  const [error, setError] = useState('');
+
+  const send = async (body: PlantingDetailsEdit) => {
+    setError('');
+    const result = await save({ id: planting.id, ...body });
+    if ('error' in result) {
+      setError(errorText(result.error));
+    }
+  };
+  const toggle = (card: Card) =>
+    setOpen(open.includes(card) ? open.filter((other) => other !== card) : [...open, card]);
+
+  const endCard = planting.cover_crop
+    ? ['Termination', 'Method and notes']
+    : ['Harvest', 'Expected yield, harvest notes'];
+
+  return (
+    <div className={styles.section}>
+      <h2>Add details when they matter</h2>
+      {details && open.includes('method') ? (
+        <MethodCard details={details} send={send} onClose={() => toggle('method')} />
+      ) : (
+        <button
+          className={styles.addrowTwo}
+          onClick={() => toggle('method')}
+          data-testid="open-method"
+        >
+          <span>+ Planting method &amp; seeding</span>
+          <span className={styles.d}>
+            {details?.method.type
+              ? METHODS.find((method) => method.v === details.method.type)?.t
+              : 'Spacing, seed amount, seeding guidance'}
+          </span>
+        </button>
+      )}
+      <button className={styles.addrowTwo} onClick={() => notInPrototype(endCard[0])}>
+        <span>+ {endCard[0]}</span>
+        <span className={styles.d}>{endCard[1]}</span>
+      </button>
+      {error && <p className={styles.errmsg}>{error}</p>}
+      <p className={styles.help}>All optional. Fill in what helps.</p>
+    </div>
+  );
+}

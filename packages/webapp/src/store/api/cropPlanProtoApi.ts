@@ -187,6 +187,42 @@ export interface PlantingEdit {
   nursery_location_id?: string | null;
 }
 
+export type PlantingMethodType =
+  | 'ROW_METHOD'
+  | 'BED_METHOD'
+  | 'BROADCAST_METHOD'
+  | 'CONTAINER_METHOD';
+
+export interface PlantingDetails {
+  method: {
+    type: PlantingMethodType | null;
+    values: Record<string, number | string | boolean | null>;
+  };
+  planting_notes: string | null;
+  estimated_seeds: number | null;
+  estimated_seeds_unit: string | null;
+  seed_supplier: string | null;
+  organic: boolean | null;
+  treated: 'YES' | 'NO' | 'NOT_SURE' | null;
+  genetically_engineered: boolean | null;
+  searched: boolean | null;
+  estimated_yield: number | null;
+  estimated_yield_unit: string | null;
+  harvest_notes: string | null;
+  location_area_m2: number | null;
+  average_seed_weight: number | null;
+  yield_per_plant: number | null;
+}
+
+export type PlantingDetailsEdit = Partial<
+  Omit<PlantingDetails, 'method' | 'location_area_m2' | 'average_seed_weight' | 'yield_per_plant'>
+> & {
+  method?: {
+    type: PlantingMethodType | null;
+    values?: Record<string, number | string | boolean | null>;
+  };
+};
+
 export type PlanAheadType = 'FIELD_WORK_TASK' | 'SOIL_AMENDMENT_TASK' | 'IRRIGATION_TASK';
 
 export interface PlanAheadOptions {
@@ -359,6 +395,14 @@ export const cropPlanProtoApi = api.injectEndpoints({
       query: (id) => ({ url: `/planting/${id}`, method: 'DELETE' }),
       invalidatesTags: ['Plantings', 'FarmCrops'],
     }),
+    getPlantingDetails: build.query<PlantingDetails, number>({
+      query: (id) => `/planting/${id}/details`,
+      providesTags: ['Plantings'],
+    }),
+    setPlantingDetails: build.mutation<PlantingDetails, { id: number } & PlantingDetailsEdit>({
+      query: ({ id, ...body }) => ({ url: `/planting/${id}/details`, method: 'PATCH', body }),
+      invalidatesTags: ['Plantings'],
+    }),
     getPlanAheadOptions: build.query<PlanAheadOptions, void>({
       query: () => '/planting/task_options',
     }),
@@ -404,4 +448,6 @@ export const {
   useAddPlanAheadTaskMutation,
   useEditPlantingMutation,
   useDeletePlantingMutation,
+  useGetPlantingDetailsQuery,
+  useSetPlantingDetailsMutation,
 } = cropPlanProtoApi;

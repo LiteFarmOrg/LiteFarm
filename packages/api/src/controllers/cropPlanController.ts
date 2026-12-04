@@ -36,6 +36,9 @@ import {
   logHarvest,
   editFarmCrop,
   editPlanting,
+  getPlantingDetails,
+  setPlantingDetails,
+  type PlantingDetailsEdit,
   type PlantingEdit,
   type FarmCropEdit,
   setLocationDetails,
@@ -462,6 +465,36 @@ const cropPlanController = {
         );
         const [planting] = await getPlantings(farm_id, { ids: [id] });
         return res.status(200).json(planting);
+      } catch (error) {
+        return sendError(res, error);
+      }
+    };
+  },
+
+  getPlantingDetails() {
+    return async (req: LiteFarmRequest<unknown, { id: string }>, res: Response) => {
+      try {
+        return res
+          .status(200)
+          .json(await getPlantingDetails(req.headers.farm_id!, Number(req.params.id)));
+      } catch (error) {
+        return sendError(res, error);
+      }
+    };
+  },
+
+  setPlantingDetails() {
+    return async (
+      req: LiteFarmRequest<unknown, { id: string }, unknown, PlantingDetailsEdit>,
+      res: Response,
+    ) => {
+      try {
+        const farm_id = req.headers.farm_id!;
+        const id = Number(req.params.id);
+        await transaction(knex, (trx) =>
+          setPlantingDetails(trx as never, req.auth!.user_id!, farm_id, id, req.body),
+        );
+        return res.status(200).json(await getPlantingDetails(farm_id, id));
       } catch (error) {
         return sendError(res, error);
       }

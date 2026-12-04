@@ -36,6 +36,7 @@ import IrrigationIcon from '../../assets/images/task/Irrigation.svg?react';
 import PlanAheadSheet, { PLAN_AHEAD } from './PlanAheadSheet';
 import EditDetailsSheet from './EditDetailsSheet';
 import VarietyPickSheet from './VarietyPickSheet';
+import PlantingDetailsCards from './PlantingDetailsCards';
 import {
   BASE,
   Back,
@@ -468,20 +469,7 @@ export default function PlantingPage() {
         </div>
         <span className={styles.help}>planting #{planting.id}</span>
       </div>
-      <div className={styles.section}>
-        <h2>Add details when they matter</h2>
-        {[
-          ['Planting method & seeding', 'Spacing, seed amount, seeding guidance'],
-          planting.cover_crop
-            ? ['Termination', 'Method and notes']
-            : ['Harvest', 'Expected yield, harvest notes'],
-        ].map(([label, detail]) => (
-          <button key={label} className={styles.addrowTwo} onClick={() => notInPrototype(label)}>
-            <span>+ {label}</span>
-            <span className={styles.d}>{detail}</span>
-          </button>
-        ))}
-      </div>
+      <PlantingDetailsCards planting={planting} />
 
       <div className={styles.section}>
         <h2>Tasks</h2>

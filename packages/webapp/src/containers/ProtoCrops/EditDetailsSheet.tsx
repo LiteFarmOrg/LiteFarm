@@ -22,6 +22,7 @@ import {
   useGetFarmCropsQuery,
   useGetOccupancyQuery,
 } from '../../store/api/cropPlanProtoApi';
+import { daysOf, estimateHarvest } from './harvestEstimate';
 import {
   DateInput,
   ForDevs,
@@ -33,20 +34,12 @@ import {
   errorText,
   pct,
   styles,
-  transplantOffsetOf,
   useCroplandLocations,
   varietyName,
 } from './common';
 
 const NO_VARIETY = 'none';
 const day = (date: string | null | undefined) => (date ? date.slice(0, 10) : '');
-
-export const daysOf = (farmCrop: ProtoFarmCrop | undefined, variety_id: string | null) => {
-  const variety = variety_id
-    ? farmCrop?.varieties.find((other) => other.id === variety_id)
-    : undefined;
-  return variety?.days_to_harvest ?? farmCrop?.days_to_harvest ?? null;
-};
 
 export default function EditDetailsSheet({
   planting,
@@ -93,11 +86,15 @@ export default function EditDetailsSheet({
   const free = occ ? Math.max(0, 100 - (occ.used - (mine?.share_percent ?? 0))) : 100;
 
   const reestimate = (variety_id: string | null, sowingDate: string, transplantDate: string) => {
-    const newDays = daysOf(farmCrop, variety_id);
-    const from = transplanted ? transplantDate : sowingDate;
-    if (!planting.cover_crop && newDays != null && from) {
-      const offset = !transplanted && farmCrop ? transplantOffsetOf(farmCrop) : 0;
-      setEnd(addDays(from, newDays + offset));
+    const estimate = estimateHarvest(
+      farmCrop,
+      variety_id,
+      planting.starting_from,
+      sowingDate,
+      transplantDate,
+    );
+    if (!planting.cover_crop && estimate) {
+      setEnd(estimate);
     }
   };
 

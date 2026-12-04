@@ -34,6 +34,7 @@ import SoilAmendmentIcon from '../../assets/images/task/SoilAmendment.svg?react'
 import IrrigationIcon from '../../assets/images/task/Irrigation.svg?react';
 import PlanAheadSheet, { PLAN_AHEAD } from './PlanAheadSheet';
 import EditDetailsSheet from './EditDetailsSheet';
+import VarietyPickSheet from './VarietyPickSheet';
 import {
   BASE,
   Back,
@@ -113,9 +114,9 @@ export default function PlantingPage() {
   const [abandonPlanting, { isLoading: abandoning }] = useAbandonPlantingMutation();
   const [logHarvest, { isLoading: logging }] = useLogHarvestMutation();
 
-  const [dialog, setDialog] = useState<'harvest' | 'abandon' | 'menu' | 'seedling' | 'edit' | null>(
-    null,
-  );
+  const [dialog, setDialog] = useState<
+    'harvest' | 'abandon' | 'menu' | 'seedling' | 'edit' | 'variety' | null
+  >(null);
   const [planAhead, setPlanAhead] = useState<(typeof PLAN_AHEAD)[number] | null>(null);
   const [seedlingPick, setSeedlingPick] = useState('');
   const [harvestDate, setHarvestDate] = useState(today());
@@ -379,7 +380,8 @@ export default function PlantingPage() {
             {!ended && (
               <button
                 className={clsx(styles.link, styles.inlineLink)}
-                onClick={() => notInPrototype('changing the variety')}
+                onClick={() => setDialog('variety')}
+                data-testid="change-variety"
               >
                 {variety ? 'change' : 'add'}
               </button>
@@ -567,6 +569,15 @@ export default function PlantingPage() {
 
       {dialog === 'edit' && (
         <EditDetailsSheet planting={planting} farmCrop={farmCrop} onClose={() => setDialog(null)} />
+      )}
+
+      {dialog === 'variety' && (
+        <VarietyPickSheet
+          planting={planting}
+          farmCrop={farmCrop}
+          locationName={nameOf(planting.final.location_id)}
+          onClose={() => setDialog(null)}
+        />
       )}
 
       {dialog === 'menu' && (

@@ -456,7 +456,73 @@ function MethodCard({
   );
 }
 
-type Card = 'method';
+const LB = 0.45359237;
+
+function HarvestCard({
+  details,
+  send,
+  onClose,
+}: {
+  details: PlantingDetails;
+  send: (body: PlantingDetailsEdit) => void;
+  onClose: () => void;
+}) {
+  const [unitPick, setUnitPick] = useState<string | null>(null);
+  const unit =
+    unitPick ??
+    (details.estimated_yield != null && details.estimated_yield_unit === 'lb' ? 'lb' : 'kg');
+  const plants = plantsOf(details.method.type, details.method.values);
+  const fromMethod = plants && details.yield_per_plant ? plants * details.yield_per_plant : null;
+  return (
+    <div className={styles.dcard} data-testid="card-harvest">
+      <div className={styles.dcardHead}>
+        <h3>Harvest</h3>
+        <button className={styles.link} onClick={onClose}>
+          close
+        </button>
+      </div>
+      <div className={styles.two}>
+        <NumberField
+          label="Estimated harvest"
+          value={details.estimated_yield}
+          scale={unit === 'lb' ? LB : 1}
+          onSave={(value) => send({ estimated_yield: value, estimated_yield_unit: unit })}
+          testId="harvest-estimated-yield"
+        />
+        <div className={styles.field}>
+          <span className={styles.lab}>Unit</span>
+          <Seg
+            value={unit}
+            options={[
+              { v: 'kg', t: 'kg' },
+              { v: 'lb', t: 'lb' },
+            ]}
+            onChange={(value) => {
+              setUnitPick(value);
+              send({ estimated_yield_unit: value });
+            }}
+          />
+        </div>
+      </div>
+      {fromMethod != null && (
+        <p className={styles.help} data-testid="harvest-from-method">
+          Calculated from {plants} plants: {round(unit === 'lb' ? fromMethod / LB : fromMethod)}{' '}
+          {unit}.
+        </p>
+      )}
+      <TextField
+        label="Harvest notes"
+        value={details.harvest_notes}
+        onSave={(value) => send({ harvest_notes: value })}
+        testId="harvest-notes"
+        placeholder="What to watch for, how to cut, where it goes."
+        multiline
+      />
+    </div>
+  );
+}
+
+type Card = 'method' | 'end';
 
 export default function PlantingDetailsCards({ planting }: { planting: ProtoPlanting }) {
   const notInPrototype = useNotInPrototype();
@@ -498,10 +564,26 @@ export default function PlantingDetailsCards({ planting }: { planting: ProtoPlan
           </span>
         </button>
       )}
-      <button className={styles.addrowTwo} onClick={() => notInPrototype(endCard[0])}>
-        <span>+ {endCard[0]}</span>
-        <span className={styles.d}>{endCard[1]}</span>
-      </button>
+      {details && open.includes('end') && !planting.cover_crop ? (
+        <HarvestCard details={details} send={send} onClose={() => toggle('end')} />
+      ) : (
+        <button
+          className={styles.addrowTwo}
+          onClick={() => (planting.cover_crop ? notInPrototype(endCard[0]) : toggle('end'))}
+          data-testid="open-end"
+        >
+          <span>+ {endCard[0]}</span>
+          <span className={styles.d}>
+            {!planting.cover_crop && details?.estimated_yield != null
+              ? `About ${round(
+                  details.estimated_yield_unit === 'lb'
+                    ? details.estimated_yield / LB
+                    : details.estimated_yield,
+                )} ${details.estimated_yield_unit === 'lb' ? 'lb' : 'kg'}`
+              : endCard[1]}
+          </span>
+        </button>
+      )}
       {error && <p className={styles.errmsg}>{error}</p>}
       <p className={styles.help}>All optional. Fill in what helps.</p>
     </div>

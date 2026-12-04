@@ -175,13 +175,19 @@ export default function CropPage() {
 
   const when = (planting: ProtoPlanting) => {
     const sow = planting.starting_from === 'SEEDLING' ? 'Planting' : 'Sowing';
-    const base =
-      planting.status === 'PLANNED'
-        ? `${sow} ${formatShort(planting.sowing_date)}`
-        : `Sown ${formatShort(planting.sowing_date)}`;
+    const date = !planting.sowing_date
+      ? 'date not known'
+      : planting.sowing_date_precision === 'MONTH'
+        ? `in ${new Date(`${planting.sowing_date.slice(0, 7)}-01T00:00:00Z`).toLocaleDateString('en', { month: 'short', year: 'numeric', timeZone: 'UTC' })}`
+        : formatShort(planting.sowing_date);
+    const base = planting.status === 'PLANNED' ? `${sow} ${date}` : `Sown ${date}`;
+    const endDate = planting.cover_crop ? planting.termination_date : planting.harvest_date;
+    if (!endDate) {
+      return base;
+    }
     const end = planting.cover_crop
-      ? ` · terminate around ${formatShort(planting.termination_date)}`
-      : ` · harvest around ${formatShort(planting.harvest_date)}`;
+      ? ` · terminate around ${formatShort(endDate)}`
+      : ` · harvest around ${formatShort(endDate)}`;
     return base + end;
   };
 

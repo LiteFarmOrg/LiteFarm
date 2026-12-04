@@ -17,6 +17,7 @@ import { Route, Routes } from 'react-router-dom';
 import CropsLanding from './CropsLanding';
 import { AddCropSearch, NewCropForm, PlanOrLog } from './AddCrop';
 import PlanEssentials from './PlanEssentials';
+import LogEssentials from './LogEssentials';
 import CropPage from './CropPage';
 import PlantingPage from './PlantingPage';
 import VarietyPage from './VarietyPage';
@@ -36,6 +37,7 @@ export default function ProtoCrops() {
         <Route path=":farmCropId" element={<CropPage />} />
         <Route path=":farmCropId/start" element={<PlanOrLog />} />
         <Route path=":farmCropId/plan" element={<PlanEssentials />} />
+        <Route path=":farmCropId/log" element={<LogEssentials />} />
         <Route path=":farmCropId/variety/:varietyId" element={<VarietyPage />} />
       </Routes>
     </NoticeProvider>

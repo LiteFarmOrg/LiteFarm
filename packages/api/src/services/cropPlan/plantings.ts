@@ -208,15 +208,18 @@ type PlanRowWithStartingFrom = ManagementPlanRow & {
   };
 };
 
-const getStartingFrom = (row: PlanRowWithStartingFrom): StartingFrom => {
+const getStartingFrom = (row: PlanRowWithStartingFrom): StartingFrom | 'NOT_SURE' => {
   if (row.crop_management_plan.is_seed === false) {
     return 'SEEDLING';
+  }
+  if (row.crop_management_plan.is_seed === null) {
+    return 'NOT_SURE';
   }
   return row.crop_management_plan.needs_transplant ? 'SEED_TRANSPLANT' : 'DIRECT_SEED';
 };
 
 export type PlantingWithTasks = Planting & {
-  starting_from: StartingFrom;
+  starting_from: StartingFrom | 'NOT_SURE';
   transplant_date: string | null;
   tasks: PlantingTask[];
 };
@@ -720,6 +723,144 @@ export const createPlantings = async (
             }),
         { relate: ['locations', 'managementPlans'] },
       );
+    ids.push(plan.management_plan_id);
+  }
+  return ids;
+};
+
+export interface LogBody {
+  farm_crop_id: number;
+  variety_ids: (string | null)[];
+  starting_from: StartingFrom | 'NOT_SURE';
+  sowing_date: string | null;
+  sowing_date_precision?: 'DAY' | 'MONTH';
+  approximate_age?: string | null;
+  location_id: string;
+}
+
+export const logPlantings = async (
+  trx: Transaction,
+  user_id: string,
+  farm_id: string,
+  body: LogBody,
+): Promise<number[]> => {
+  /* @ts-expect-error known issue with models */
+  const farmCrop = await FarmCropModel.query(trx)
+    .findOne({ id: body.farm_crop_id, farm_id, deleted: false })
+    .withGraphFetched('crop');
+  if (!farmCrop) {
+    throw new CropPlanError(404, 'Farm crop not found');
+  }
+  if (![...STARTING_FROM, 'NOT_SURE'].includes(body.starting_from)) {
+    throw new CropPlanError(
+      400,
+      `starting_from must be one of ${[...STARTING_FROM, 'NOT_SURE'].join(', ')}`,
+    );
+  }
+  if (!body.location_id) {
+    throw new CropPlanError(400, 'location_id is required');
+  }
+  if (!body.variety_ids?.length) {
+    throw new CropPlanError(400, 'variety_ids needs at least one entry (null = no variety)');
+  }
+  const perennial = farmCrop.crop.lifecycle === 'PERENNIAL';
+  if (!body.sowing_date && !perennial) {
+    throw new CropPlanError(400, 'An annual needs a sowing date, to the day or the month');
+  }
+  const today = await getFarmToday(farm_id);
+  if (body.sowing_date && body.sowing_date > today) {
+    throw new CropPlanError(400, 'sowing_date is in the future: plan it instead');
+  }
+
+  const cropVarieties = await trx('crop_variety').where({
+    farm_id,
+    crop_id: farmCrop.crop_id,
+    deleted: false,
+  });
+  const resolvedVarieties: CropVarietyRow[] = body.variety_ids.map((variety_id) => {
+    const row = cropVarieties.find((variety: CropVarietyRow) =>
+      variety_id === null
+        ? variety.represents_crop
+        : variety.crop_variety_id === variety_id && !variety.represents_crop,
+    );
+    if (!row) {
+      throw new CropPlanError(400, `Unknown variety ${variety_id}`);
+    }
+    return row;
+  });
+  const shares = splitShares(
+    body.variety_ids.map(() => body.location_id),
+    body.variety_ids.map(() => null),
+  );
+
+  let management_plan_group_id: string | null = null;
+  if (body.variety_ids.length > 1) {
+    /* @ts-expect-error known issue with models */
+    const group = await ManagementPlanGroupModel.query(trx).context({ user_id }).insert({});
+    management_plan_group_id = group.management_plan_group_id;
+  }
+  const harvestTaskType = await getTaskType(trx, 'HARVEST_TASK');
+  const is_seed = body.starting_from === 'NOT_SURE' ? null : body.starting_from !== 'SEEDLING';
+
+  const ids: number[] = [];
+  for (const [index, cropVariety] of resolvedVarieties.entries()) {
+    const daysToHarvest = cropVariety.represents_crop
+      ? farmCrop.days_to_harvest
+      : (cropVariety.harvest_days ?? farmCrop.days_to_harvest);
+    const harvestDate =
+      body.sowing_date && daysToHarvest != null ? addDays(body.sowing_date, daysToHarvest) : null;
+
+    /* @ts-expect-error known issue with models */
+    const plan = await ManagementPlanModel.query(trx)
+      .context({ user_id })
+      .upsertGraph(
+        {
+          crop_variety_id: cropVariety.crop_variety_id,
+          name: null,
+          management_plan_group_id,
+          start_date: body.sowing_date,
+          sowing_date_precision: body.sowing_date ? (body.sowing_date_precision ?? 'DAY') : 'DAY',
+          approximate_age: perennial ? body.approximate_age || null : null,
+          crop_management_plan: {
+            already_in_ground: true,
+            is_seed,
+            needs_transplant: body.starting_from === 'SEED_TRANSPLANT',
+            for_cover: false,
+            seed_date: is_seed !== false ? (body.sowing_date ?? undefined) : undefined,
+            plant_date: is_seed === false ? (body.sowing_date ?? undefined) : undefined,
+            harvest_date: harvestDate ?? undefined,
+            planting_management_plans: [
+              {
+                is_final_planting_management_plan: true,
+                planting_task_type: 'PLANT_TASK',
+                location_id: body.location_id,
+                ...shares[index],
+              },
+            ],
+          },
+        },
+        { noUpdate: true, noDelete: true, noInsert: ['location', 'crop_variety'] },
+      );
+    const finalPmp = plan.crop_management_plan.planting_management_plans[0];
+    if (harvestDate) {
+      /* @ts-expect-error known issue with models */
+      await TaskModel.query(trx)
+        .context({ user_id })
+        .upsertGraph(
+          {
+            due_date: harvestDate,
+            task_type_id: harvestTaskType.task_type_id,
+            owner_user_id: user_id,
+            assignee_user_id: null,
+            harvest_task: { harvest_everything: true },
+            locations: [{ location_id: body.location_id }],
+            managementPlans: [
+              { planting_management_plan_id: finalPmp.planting_management_plan_id },
+            ],
+          },
+          { relate: ['locations', 'managementPlans'] },
+        );
+    }
     ids.push(plan.management_plan_id);
   }
   return ids;

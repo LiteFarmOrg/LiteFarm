@@ -17,6 +17,7 @@ import { api } from './apiSlice';
 
 export type PlantingStatus = 'PLANNED' | 'ACTIVE' | 'HARVESTED' | 'ABANDONED';
 export type StartingFrom = 'DIRECT_SEED' | 'SEED_TRANSPLANT' | 'SEEDLING';
+export type LogStartingFrom = StartingFrom | 'NOT_SURE';
 
 export interface ProtoVariety {
   id: string;
@@ -68,10 +69,12 @@ export interface ProtoPlanting {
   status: PlantingStatus;
   cover_crop: boolean;
   sowing_date: string | null;
+  sowing_date_precision: 'DAY' | 'MONTH';
+  approximate_age: string | null;
   harvest_date: string | null;
   termination_date: string | null;
   transplant_date: string | null;
-  starting_from: StartingFrom;
+  starting_from: LogStartingFrom;
   nursery: ProtoPlantingLocation | null;
   final: ProtoPlantingLocation;
   planted_together_with: number[];
@@ -120,6 +123,16 @@ export interface PlantingBody {
     location_id: string;
     share_percent?: number | null;
   }[];
+}
+
+export interface LogBody {
+  farm_crop_id: number;
+  variety_ids: (string | null)[];
+  starting_from: LogStartingFrom;
+  sowing_date: string | null;
+  sowing_date_precision: 'DAY' | 'MONTH';
+  approximate_age: string | null;
+  location_id: string;
 }
 
 export interface OccupancyPlanting {
@@ -334,6 +347,10 @@ export const cropPlanProtoApi = api.injectEndpoints({
       query: (body) => ({ url: '/planting', method: 'POST', body }),
       invalidatesTags: ['Plantings', 'FarmCrops'],
     }),
+    logPlantings: build.mutation<ProtoPlanting[], LogBody>({
+      query: (body) => ({ url: '/planting/log', method: 'POST', body }),
+      invalidatesTags: ['Plantings', 'FarmCrops'],
+    }),
     setSeedlingLocation: build.mutation<ProtoPlanting, { id: number; location_id: string | null }>({
       query: ({ id, location_id }) => ({
         url: `/planting/${id}/seedling_location`,
@@ -438,6 +455,7 @@ export const {
   useGetLocationDetailsQuery,
   useSetLocationDetailsMutation,
   useAddPlantingsMutation,
+  useLogPlantingsMutation,
   useAbandonPlantingMutation,
   useSetSeedlingLocationMutation,
   useCompleteTaskMutation,

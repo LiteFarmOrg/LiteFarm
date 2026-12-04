@@ -34,6 +34,8 @@ import {
   type PlanAheadBody,
   getPlantings,
   logHarvest,
+  logPlantings,
+  type LogBody,
   editFarmCrop,
   editPlanting,
   getPlantingDetails,
@@ -234,6 +236,20 @@ const cropPlanController = {
         const farm_id = req.headers.farm_id!;
         const ids = await transaction(knex, (trx) =>
           createPlantings(trx as never, req.auth!.user_id!, farm_id, req.body),
+        );
+        return res.status(201).json(await getPlantings(farm_id, { ids }));
+      } catch (error) {
+        return sendError(res, error);
+      }
+    };
+  },
+
+  logPlantings() {
+    return async (req: LiteFarmRequest<unknown, unknown, unknown, LogBody>, res: Response) => {
+      try {
+        const farm_id = req.headers.farm_id!;
+        const ids = await transaction(knex, (trx) =>
+          logPlantings(trx as never, req.auth!.user_id!, farm_id, req.body),
         );
         return res.status(201).json(await getPlantings(farm_id, { ids }));
       } catch (error) {

@@ -17,6 +17,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import clsx from 'clsx';
 import {
   CompleteTaskPath,
+  ProtoPlanting,
   ProtoPlantingTask,
   useAbandonPlantingMutation,
   useSetSeedlingLocationMutation,
@@ -90,6 +91,20 @@ type NextStep = {
   task: ProtoPlantingTask;
   path: CompleteTaskPath;
   kind: 'simple' | 'harvest';
+};
+
+const sowingText = (planting: ProtoPlanting) => {
+  if (!planting.sowing_date) {
+    return 'Not known';
+  }
+  if (planting.sowing_date_precision === 'MONTH') {
+    const month = new Date(`${planting.sowing_date.slice(0, 7)}-01T00:00:00Z`).toLocaleDateString(
+      'en',
+      { month: 'long', year: 'numeric', timeZone: 'UTC' },
+    );
+    return `${month} (approximate)`;
+  }
+  return formatDate(planting.sowing_date);
 };
 
 const KV = ({ k, children, dim }: { k: string; children: ReactNode; dim?: boolean }) => (
@@ -254,7 +269,7 @@ export default function PlantingPage() {
       : planting.starting_from === 'SEEDLING'
         ? 'Planting date'
         : 'Sowing date'
-    : planting.starting_from === 'SEEDLING'
+    : planting.starting_from === 'SEEDLING' || planting.starting_from === 'NOT_SURE'
       ? 'Planted'
       : 'Sown';
 
@@ -327,7 +342,7 @@ export default function PlantingPage() {
       {next?.text === 'Mark as terminated' && (
         <ForUx>How does a cover crop planting end? No screen draws it</ForUx>
       )}
-      {!ended && !next && harvest?.completed && (
+      {!ended && !next && (harvest?.completed || !harvest) && (
         <>
           <button
             className={clsx(styles.btn, styles.primary, styles.block)}
@@ -350,7 +365,7 @@ export default function PlantingPage() {
           </ForDevs>
         </>
       )}
-      {!ended && !next && !harvest?.completed && (
+      {!ended && !next && harvest && !harvest.completed && (
         <ForDevs>
           no next step: every task is closed but the planting is still {planting.status}
         </ForDevs>
@@ -400,8 +415,11 @@ export default function PlantingPage() {
           {farmCrop?.can_be_cover_crop && (
             <KV k="Grown as">{planting.cover_crop ? 'Cover crop' : 'A crop to harvest'}</KV>
           )}
-          <KV k={dateLabel}>{formatDate(planting.sowing_date)}</KV>
-          {planting.starting_from === 'SEED_TRANSPLANT' && (
+          <KV k={dateLabel} dim={!planting.sowing_date}>
+            {sowingText(planting)}
+          </KV>
+          {planting.approximate_age && <KV k="Approximate age">{planting.approximate_age}</KV>}
+          {planting.starting_from === 'SEED_TRANSPLANT' && planting.nursery && (
             <>
               <KV k={planned || transplantOpen ? 'Transplant date' : 'Transplanted'}>
                 {formatDate(planting.transplant_date)}
@@ -464,7 +482,11 @@ export default function PlantingPage() {
           ) : planting.cover_crop ? (
             <KV k="Termination date">{formatDate(planting.termination_date)}</KV>
           ) : (
-            <KV k="Estimated harvest">around {formatDate(planting.harvest_date)}</KV>
+            <KV k="Estimated harvest" dim={!planting.harvest_date}>
+              {planting.harvest_date
+                ? `around ${formatDate(planting.harvest_date)}`
+                : 'No estimate'}
+            </KV>
           )}
         </div>
         <span className={styles.help}>planting #{planting.id}</span>

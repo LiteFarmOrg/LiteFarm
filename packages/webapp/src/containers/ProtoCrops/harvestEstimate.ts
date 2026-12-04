@@ -12,7 +12,7 @@
  *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
  *  GNU General Public License for more details, see <https://www.gnu.org/licenses/>.
  */
-import { ProtoFarmCrop, StartingFrom } from '../../store/api/cropPlanProtoApi';
+import { LogStartingFrom, ProtoFarmCrop } from '../../store/api/cropPlanProtoApi';
 import { addDays, transplantOffsetOf } from './common';
 
 export const daysOf = (farmCrop: ProtoFarmCrop | undefined, variety_id: string | null) => {
@@ -25,7 +25,7 @@ export const daysOf = (farmCrop: ProtoFarmCrop | undefined, variety_id: string |
 export const estimateHarvest = (
   farmCrop: ProtoFarmCrop | undefined,
   variety_id: string | null,
-  starting_from: StartingFrom,
+  starting_from: LogStartingFrom,
   sowing: string,
   transplant: string,
 ) => {

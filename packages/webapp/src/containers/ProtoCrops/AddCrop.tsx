@@ -42,7 +42,6 @@ import {
   photoOf,
   styles,
   useCatalogue,
-  useNotInPrototype,
   useCarriedLocation,
 } from './common';
 
@@ -58,7 +57,6 @@ const onFarmStatus = (farmCrop: ProtoFarmCrop) =>
 export function AddCropSearch() {
   const navigate = useNavigate();
   const { withLocation } = useCarriedLocation();
-  const notInPrototype = useNotInPrototype();
   const [params] = useSearchParams();
   const catalogue = useCatalogue();
   const { data: farmCrops = [] } = useGetFarmCropsQuery();
@@ -136,7 +134,7 @@ export function AddCropSearch() {
                   </button>
                   <button
                     className={clsx(styles.btn, styles.teal, styles.md)}
-                    onClick={() => notInPrototype('Log now (the Log form is out of scope)')}
+                    onClick={() => navigate(withLocation(`${BASE}/${farmCrop.id}/log`))}
                   >
                     Log now
                   </button>
@@ -420,7 +418,6 @@ export function NewCropForm() {
 
 export function PlanOrLog() {
   const navigate = useNavigate();
-  const notInPrototype = useNotInPrototype();
   const { farmCropId } = useParams();
   const [params] = useSearchParams();
   const fromNew = params.get('from') === 'new';
@@ -436,12 +433,7 @@ export function PlanOrLog() {
       className={styles.choice}
       role="radio"
       aria-checked={choice === value}
-      onClick={() => {
-        setChoice(value);
-        if (value === 'log') {
-          notInPrototype('Log now (the Log form is out of scope)');
-        }
-      }}
+      onClick={() => setChoice(value)}
     >
       <span className={styles.dot} />
       <span>
@@ -502,8 +494,7 @@ export function PlanOrLog() {
         </button>
         <button
           className={clsx(styles.btn, styles.primary, styles.sm)}
-          disabled={choice === 'log'}
-          onClick={() => navigate(withLocation(`${BASE}/${farmCropId}/plan`))}
+          onClick={() => navigate(withLocation(`${BASE}/${farmCropId}/${choice}`))}
         >
           Continue <ChevronRight />
         </button>

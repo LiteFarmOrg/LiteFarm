@@ -60,7 +60,6 @@ import {
   styles,
   today,
   useCroplandLocations,
-  useNotInPrototype,
   varietyName,
   SelectInput,
 } from './common';
@@ -116,7 +115,6 @@ const KV = ({ k, children, dim }: { k: string; children: ReactNode; dim?: boolea
 
 export default function PlantingPage() {
   const navigate = useNavigate();
-  const notInPrototype = useNotInPrototype();
   const { plantingId } = useParams();
   const id = Number(plantingId);
   const { data: planting, isLoading, isFetching } = useGetPlantingQuery(id);
@@ -370,10 +368,13 @@ export default function PlantingPage() {
           no next step: every task is closed but the planting is still {planting.status}
         </ForDevs>
       )}
-      {planting.status === 'HARVESTED' && (
+      {ended && (
         <button
           className={clsx(styles.btn, styles.primary, styles.block)}
-          onClick={() => notInPrototype('Duplicate for next season')}
+          onClick={() =>
+            navigate(`${BASE}/${planting.farm_crop_id}/plan?from=${planting.id}&mode=duplicate`)
+          }
+          data-testid="duplicate"
         >
           Duplicate for next season
         </button>
@@ -617,17 +618,18 @@ export default function PlantingPage() {
                 </span>
               </button>
             )}
-            {!ended && (
-              <button
-                className={styles.row}
-                onClick={() => notInPrototype('Copy to another location')}
-              >
-                <span className={styles.main}>
-                  <span className={styles.t}>Copy to another location</span>
-                  <span className={styles.m}>Same crop, variety and dates. You pick where.</span>
-                </span>
-              </button>
-            )}
+            <button
+              className={styles.row}
+              onClick={() =>
+                navigate(`${BASE}/${planting.farm_crop_id}/plan?from=${planting.id}&mode=copy`)
+              }
+              data-testid="copy-planting"
+            >
+              <span className={styles.main}>
+                <span className={styles.t}>Copy to another location</span>
+                <span className={styles.m}>Same crop, variety and dates. You pick where.</span>
+              </span>
+            </button>
             {!ended && (
               <button
                 className={styles.row}

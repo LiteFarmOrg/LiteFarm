@@ -19,10 +19,12 @@ import clsx from 'clsx';
 import {
   LocationOccupancy,
   ProtoFarmCrop,
+  ProtoPlanting,
   StartingFrom,
   useAddPlantingsMutation,
   useGetFarmCropsQuery,
   useGetOccupancyQuery,
+  useGetPlantingQuery,
 } from '../../store/api/cropPlanProtoApi';
 import NewVarietySheet from './NewVarietySheet';
 import {
@@ -53,7 +55,9 @@ import {
   varietyName,
   transplantOffsetOf,
   useCarriedLocation,
+  plantingName,
 } from './common';
+import { daysOf } from './harvestEstimate';
 
 type VarietyId = string | null;
 const keyOf = (id: VarietyId) => id ?? 'none';
@@ -90,7 +94,28 @@ const cropsIn = (occupancy: LocationOccupancy, farmCrops: ProtoFarmCrop[]) =>
     ),
   ].join(', ');
 
+type SourceMode = 'duplicate' | 'copy';
+const nextYear = (date: string | null | undefined) => {
+  if (!date) {
+    return '';
+  }
+  const day = date.slice(0, 10);
+  return `${Number(day.slice(0, 4)) + 1}${day.slice(4)}`;
+};
+
 export default function PlanEssentials() {
+  const [params] = useSearchParams();
+  const fromId = Number(params.get('from'));
+  const mode = params.get('mode') === 'copy' ? 'copy' : 'duplicate';
+  const { data: source } = useGetPlantingQuery(fromId, { skip: !fromId });
+  const { data: farmCrops = [] } = useGetFarmCropsQuery();
+  if (fromId && (!source || !farmCrops.length)) {
+    return <div className={styles.page}>Loading…</div>;
+  }
+  return <PlanForm source={fromId ? source : undefined} sourceMode={mode} />;
+}
+
+function PlanForm({ source, sourceMode }: { source?: ProtoPlanting; sourceMode: SourceMode }) {
   const navigate = useNavigate();
   const { farmCropId } = useParams();
   const farm_crop_id = Number(farmCropId);
@@ -100,25 +125,44 @@ export default function PlanEssentials() {
   const [addPlantings, { isLoading }] = useAddPlantingsMutation();
 
   const [params] = useSearchParams();
+  const duplicate = Boolean(source) && sourceMode === 'duplicate';
+  const shift = (date: string | null | undefined) =>
+    duplicate ? nextYear(date) : (date ?? '').slice(0, 10);
+  const carriedShare =
+    duplicate && source?.final.share_percent != null ? source.final.share_percent : null;
   const [selected, setSelected] = useState<VarietyId[]>(
-    params.get('variety') ? [params.get('variety')] : [],
+    source?.variety_id ? [source.variety_id] : params.get('variety') ? [params.get('variety')] : [],
   );
   const [pickerOpen, setPickerOpen] = useState(false);
   const [newVarietyOpen, setNewVarietyOpen] = useState(false);
-  const [startingFrom, setStartingFrom] = useState<StartingFrom>('DIRECT_SEED');
-  const [cover, setCover] = useState(false);
-  const [sowingDate, setSowingDate] = useState(today());
-  const [transplantDate, setTransplantDate] = useState('');
-  const [nurseryId, setNurseryId] = useState('');
+  const [startingFrom, setStartingFrom] = useState<StartingFrom>(
+    source && source.starting_from !== 'NOT_SURE' ? source.starting_from : 'DIRECT_SEED',
+  );
+  const [cover, setCover] = useState(source?.cover_crop ?? false);
+  const [sowingDate, setSowingDate] = useState(source ? shift(source.sowing_date) : today());
+  const [transplantDate, setTransplantDate] = useState(
+    source?.starting_from === 'SEED_TRANSPLANT' ? shift(source.transplant_date) : '',
+  );
+  const [nurseryId, setNurseryId] = useState(source?.nursery?.location_id ?? '');
   const { location_id: carriedLocationId } = useCarriedLocation();
-  const [finalId, setFinalId] = useState(carriedLocationId ?? '');
-  const [harvestDate, setHarvestDate] = useState('');
-  const [terminationDate, setTerminationDate] = useState('');
+  const [finalId, setFinalId] = useState(
+    source ? (duplicate ? (source.final.location_id ?? '') : '') : (carriedLocationId ?? ''),
+  );
+  const [harvestDate, setHarvestDate] = useState(
+    source && !source.cover_crop && daysOf(farmCrop, source.variety_id) == null
+      ? shift(source.harvest_date)
+      : '',
+  );
+  const [terminationDate, setTerminationDate] = useState(
+    source?.cover_crop ? shift(source.termination_date) : '',
+  );
   const [overrides, setOverrides] = useState<Record<string, string>>({});
   const [changing, setChanging] = useState<string | null>(null);
   const [sheetPick, setSheetPick] = useState('');
-  const [shareMode, setShareMode] = useState<'free' | 'custom' | null>(null);
-  const [customShare, setCustomShare] = useState('');
+  const [shareMode, setShareMode] = useState<'free' | 'custom' | null>(
+    carriedShare != null ? 'custom' : null,
+  );
+  const [customShare, setCustomShare] = useState(carriedShare != null ? String(carriedShare) : '');
   const [shares, setShares] = useState<Record<string, string>>({});
   const [splitEdit, setSplitEdit] = useState(false);
   const [error, setError] = useState('');
@@ -221,6 +265,12 @@ export default function PlanEssentials() {
   };
   const movedShare = (id: VarietyId) => typed(id) ?? movedDefault(id);
 
+  const keepsShare =
+    carriedShare != null &&
+    carriedShare !== 100 &&
+    !mainOcc &&
+    plantingIds.length === 1 &&
+    finalId === source?.final.location_id;
   const groupTotal = mainIds.reduce((sum, id) => sum + (mainShare(id) ?? 0), 0);
   const daysOfAll = plantingIds.map((id) => daysFor(id).days);
   const missingDays = !cover && daysOfAll.some((days) => days == null);
@@ -295,7 +345,10 @@ export default function PlanEssentials() {
       harvest_date: !cover && harvestDate ? harvestDate : null,
       termination_date: cover ? terminationDate || null : null,
       nursery: transplant && nurseryId ? { location_id: nurseryId } : null,
-      final: { location_id: finalId },
+      final: {
+        location_id: finalId,
+        ...(keepsShare && { share_percent: carriedShare }),
+      },
       final_overrides,
     });
     if ('error' in result) {
@@ -609,10 +662,43 @@ export default function PlanEssentials() {
 
   return (
     <div className={styles.page}>
-      <Back to={`${BASE}/${farm_crop_id}/start`}>Plan or log</Back>
+      {source ? (
+        <Back to={`${BASE}/planting/${source.id}`}>
+          {plantingName(farmCrop, source.variety_id)}
+        </Back>
+      ) : (
+        <Back to={`${BASE}/${farm_crop_id}/start`}>Plan or log</Back>
+      )}
       <div className={styles.head}>
-        <h1>Plan essentials</h1>
+        <h1>
+          {source
+            ? duplicate
+              ? 'Duplicate for next season'
+              : 'Copy to another location'
+            : 'Plan essentials'}
+        </h1>
+        {source && (
+          <p className={styles.sub}>
+            {duplicate
+              ? `From the ${(source.sowing_date ?? source.harvest_date ?? '').slice(0, 4)} planting in ${nameOf(source.final.location_id)}.`
+              : 'Same crop, variety and dates. You pick where.'}
+          </p>
+        )}
       </div>
+      {duplicate && (
+        <>
+          <ForUx>
+            Does Duplicate for next season repeat this planting&apos;s own tasks from last season?{' '}
+            <FigmaLink node="85809:87439">Figma S3.10</FigmaLink> lets the farmer tick which ones
+            repeat; this form copies none
+          </ForUx>
+          <ForUx>
+            Does Duplicate carry over the planting method, spacing and seed amount, as{' '}
+            <FigmaLink node="85809:87439">Figma S3.10</FigmaLink>&apos;s &quot;Carried over&quot;
+            says? This form copies only what it asks
+          </ForUx>
+        </>
+      )}
 
       <div className={styles.field}>
         <span className={styles.lab}>Crop</span>
@@ -748,7 +834,9 @@ export default function PlanEssentials() {
         {errors.date ? (
           <p className={styles.errmsg}>{errors.date}</p>
         ) : (
-          <p className={styles.help}>Past dates are fine.</p>
+          <p className={styles.help}>
+            {duplicate ? 'One year after last time. Change it if needed.' : 'Past dates are fine.'}
+          </p>
         )}
       </div>
 
@@ -785,7 +873,13 @@ export default function PlanEssentials() {
       )}
 
       <div className={styles.field}>
-        <label className={styles.lab}>{transplant ? 'Final field location' : 'Location'}</label>
+        <label className={styles.lab}>
+          {source && !duplicate
+            ? 'Where does the copy go?'
+            : transplant
+              ? 'Final field location'
+              : 'Location'}
+        </label>
         <SelectInput
           value={finalId}
           onChange={(value) => {
@@ -798,6 +892,11 @@ export default function PlanEssentials() {
           error={Boolean(errors.loc)}
         />
         {errors.loc && <p className={styles.errmsg}>{errors.loc}</p>}
+        {keepsShare && (
+          <p className={styles.help}>
+            Takes {pct(carriedShare)} of {nameOf(finalId)}, as last season.
+          </p>
+        )}
         {!errors.loc && plantingIds.length > 1 && (
           <p className={styles.help}>For every variety, unless you change one in the share list.</p>
         )}

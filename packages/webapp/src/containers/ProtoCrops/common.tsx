@@ -27,6 +27,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { Link, useSearchParams } from 'react-router-dom';
 import clsx from 'clsx';
 import { getCrops } from '../saga';
+import { uploadImage } from '../ImagePickerWrapper/saga';
 import { cropsSelector } from '../cropSlice';
 import styles from './proto.module.scss';
 import i18n from '../../locales/i18n';
@@ -460,4 +461,59 @@ export const errorText = (error: unknown) => {
     return String((data as { error: unknown }).error);
   }
   return JSON.stringify(error);
+};
+
+export const usePhotoUpload = () => {
+  const dispatch = useDispatch();
+  const [uploading, setUploading] = useState(false);
+  const upload = (file: File | undefined, onUploaded: (url: string) => void) => {
+    if (!file) {
+      return;
+    }
+    setUploading(true);
+    dispatch(
+      // @ts-expect-error
+      uploadImage({
+        file,
+        targetRoute: 'crop',
+        onUploadSuccess: (url: string) => {
+          setUploading(false);
+          onUploaded(url);
+        },
+        onUploadFail: () => setUploading(false),
+      }),
+    );
+  };
+  return { upload, uploading };
+};
+
+export const PagePhoto = ({
+  src,
+  name,
+  onChange,
+  testId,
+}: {
+  src?: string | null;
+  name: string;
+  onChange?: (url: string) => void;
+  testId: string;
+}) => {
+  const { upload, uploading } = usePhotoUpload();
+  return (
+    <div className={styles.pagePhoto} data-testid={testId}>
+      <CropThumb src={src} name={name} className={styles.pagePhotoImg} />
+      {onChange && (
+        <label className={styles.pagePhotoChange}>
+          {uploading ? 'Uploading…' : 'Change photo'}
+          <input
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(event) => upload(event.target.files?.[0], onChange)}
+            data-testid={`${testId}-input`}
+          />
+        </label>
+      )}
+    </div>
+  );
 };

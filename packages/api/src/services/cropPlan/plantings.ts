@@ -329,18 +329,30 @@ export const getFarmCrops = async (
   const varieties = await getCropVarietyRows(farm_id);
   const plans = await getPlanRows(farm_id);
   const today = await getFarmToday(farm_id);
-  return farmCrops.map((farmCrop) => ({
-    ...formatFarmCrop(
+  return farmCrops.map((farmCrop) => {
+    const formatted = formatFarmCrop(
       farmCrop,
       varieties.filter((variety) => variety.crop_id === farmCrop.crop_id),
-    ),
-    ...getCropDetails(farmCrop, farm_id),
-    counts: countStatuses(
-      plans
-        .filter((plan) => plan.crop_variety.crop_id === farmCrop.crop_id)
-        .map((plan) => getPlantingStatus(plan, today)),
-    ),
-  }));
+    );
+    return {
+      ...formatted,
+      varieties: formatted.varieties.map((variety) => ({
+        ...variety,
+        photo_url:
+          (
+            varieties.find((row) => row.crop_variety_id === variety.id) as
+              | { crop_variety_photo_url?: string | null }
+              | undefined
+          )?.crop_variety_photo_url ?? null,
+      })),
+      ...getCropDetails(farmCrop, farm_id),
+      counts: countStatuses(
+        plans
+          .filter((plan) => plan.crop_variety.crop_id === farmCrop.crop_id)
+          .map((plan) => getPlantingStatus(plan, today)),
+      ),
+    };
+  });
 };
 
 export interface NewCropBody {
@@ -415,7 +427,7 @@ export const addVariety = async (
   user_id: string,
   farm_id: string,
   farm_crop_id: number,
-  body: { name: string; days_to_harvest?: number | null },
+  body: { name: string; days_to_harvest?: number | null; photo_url?: string | null },
 ): Promise<string> => {
   /* @ts-expect-error known issue with models */
   const farmCrop = await FarmCropModel.query(trx)
@@ -435,6 +447,7 @@ export const addVariety = async (
       farm_id,
       crop_id: farmCrop.crop_id,
       crop_variety_name: body.name,
+      crop_variety_photo_url: body.photo_url ?? farmCrop.crop.crop_photo_url,
       harvest_days: mapShownDaysToStoredDays(
         body.days_to_harvest,
         getTransplantOffset(farmCrop.crop),

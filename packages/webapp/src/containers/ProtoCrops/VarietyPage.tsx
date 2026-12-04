@@ -26,6 +26,8 @@ import {
   BASE,
   Back,
   FigmaLink,
+  FyiForDevs,
+  PagePhoto,
   ForDevs,
   ForUx,
   Sheet,
@@ -107,10 +109,16 @@ export default function VarietyPage() {
           A variety of {crop} · {lifecycleText(farmCrop.lifecycle)}
         </p>
       </div>
-      <ForUx>
-        Does a variety keep its own photo? Today each variety has one, set when it is added and
-        changed on Edit; neither design draws one
-      </ForUx>
+      <PagePhoto
+        src={variety.photo_url ?? farmCrop.crop_photo_url}
+        name={variety.name ?? crop}
+        onChange={(url) => editVariety({ farm_crop_id, variety_id: variety.id, photo_url: url })}
+        testId="variety-photo"
+      />
+      <FyiForDevs>
+        Neither design draws a photo on the variety page; it goes at the top, as on today&apos;s
+        crop page. A variety added with no photo gets {crop}&apos;s, as today
+      </FyiForDevs>
       <button
         className={clsx(styles.btn, styles.primary, styles.block)}
         onClick={() => navigate(`${BASE}/${farm_crop_id}/plan?variety=${variety.id}`)}

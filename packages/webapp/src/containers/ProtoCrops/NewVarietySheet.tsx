@@ -20,7 +20,7 @@ import {
   ProtoVariety,
   useAddVarietyMutation,
 } from '../../store/api/cropPlanProtoApi';
-import { Sheet, cropName, errorText, styles } from './common';
+import { CropThumb, Sheet, cropName, errorText, styles, usePhotoUpload } from './common';
 
 export default function NewVarietySheet({
   farmCrop,
@@ -37,6 +37,8 @@ export default function NewVarietySheet({
   const [name, setName] = useState('');
   const [days, setDays] = useState('');
   const [error, setError] = useState('');
+  const [photo, setPhoto] = useState<string | null>(null);
+  const { upload, uploading } = usePhotoUpload();
   const crop = cropName(farmCrop);
 
   const save = async () => {
@@ -55,6 +57,7 @@ export default function NewVarietySheet({
       farm_crop_id: farmCrop.id,
       name: trimmed,
       days_to_harvest: days ? Number(days) : null,
+      photo_url: photo,
     });
     if ('error' in result) {
       setError(errorText(result.error));
@@ -66,6 +69,21 @@ export default function NewVarietySheet({
   return (
     <Sheet onClose={onClose}>
       <h2>New {crop} variety</h2>
+      <label className={clsx(styles.row, styles.rowFlat)} data-testid="new-variety-photo">
+        <CropThumb src={photo ?? farmCrop.crop_photo_url} name={name || crop} />
+        <span className={styles.main}>
+          <span className={styles.t}>
+            {uploading ? 'Uploading…' : photo ? 'Change photo' : '+ Add photo'}
+          </span>
+          <span className={styles.m}>Optional. Blank uses {crop}&apos;s photo.</span>
+        </span>
+        <input
+          type="file"
+          accept="image/*"
+          hidden
+          onChange={(event) => upload(event.target.files?.[0], setPhoto)}
+        />
+      </label>
       <div className={styles.field}>
         <label className={styles.lab}>Name</label>
         <div className={clsx(styles.inp, error && styles.inpErr)}>

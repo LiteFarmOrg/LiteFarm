@@ -32,6 +32,7 @@ import {
   FigmaVsUx,
   FigmaLink,
   UxLink,
+  PagePhoto,
   PlusCircle,
   Sheet,
   StatusTag,
@@ -193,10 +194,20 @@ export default function CropPage() {
           {lifeText(farmCrop)} · {varieties.length} variet{varieties.length === 1 ? 'y' : 'ies'}
         </p>
       </div>
-      <ForUx>
-        Does the crop page show the crop&apos;s photo? Today&apos;s crop page shows one at the top;
-        neither design draws one
-      </ForUx>
+      <PagePhoto
+        src={farmCrop.crop_photo_url}
+        name={crop}
+        onChange={
+          custom
+            ? (url) => editFarmCrop({ id: farm_crop_id, crop: { crop_photo_url: url } })
+            : undefined
+        }
+        testId="crop-photo"
+      />
+      <FyiForDevs>
+        Neither design draws a photo on the crop page; it goes at the top, as on today&apos;s crop
+        page. Only a custom crop&apos;s photo can be changed
+      </FyiForDevs>
       <button
         className={clsx(styles.btn, hasAny ? styles.teal : styles.primary, styles.block)}
         onClick={() => navigate(`${BASE}/${farm_crop_id}/start`)}

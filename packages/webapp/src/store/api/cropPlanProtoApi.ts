@@ -22,6 +22,7 @@ export interface ProtoVariety {
   id: string;
   name: string | null;
   days_to_harvest: number | null;
+  photo_url: string | null;
 }
 
 export interface ProtoFarmCrop {
@@ -193,7 +194,12 @@ export const cropPlanProtoApi = api.injectEndpoints({
     }),
     addVariety: build.mutation<
       ProtoVariety,
-      { farm_crop_id: number; name: string; days_to_harvest?: number | null }
+      {
+        farm_crop_id: number;
+        name: string;
+        days_to_harvest?: number | null;
+        photo_url?: string | null;
+      }
     >({
       query: ({ farm_crop_id, ...body }) => ({
         url: `/farm_crop/${farm_crop_id}/variety`,

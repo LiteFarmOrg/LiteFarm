@@ -85,7 +85,7 @@ const cropPlanController = {
         unknown,
         { id: string },
         unknown,
-        { name: string; days_to_harvest?: number }
+        { name: string; days_to_harvest?: number; photo_url?: string | null }
       >,
       res: Response,
     ) => {

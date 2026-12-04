@@ -133,6 +133,8 @@ export interface LogBody {
   sowing_date_precision: 'DAY' | 'MONTH';
   approximate_age: string | null;
   location_id: string;
+  harvested_on: string | null;
+  amount: number | null;
 }
 
 export interface OccupancyPlanting {

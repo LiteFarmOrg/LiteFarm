@@ -72,6 +72,8 @@ export default function LogEssentials() {
   const [date, setDate] = useState('');
   const [month, setMonth] = useState('');
   const [age, setAge] = useState('');
+  const [harvestedOn, setHarvestedOn] = useState('');
+  const [amount, setAmount] = useState('');
   const [startingFrom, setStartingFrom] = useState<LogStartingFrom>('DIRECT_SEED');
   const [error, setError] = useState('');
   const [tried, setTried] = useState(false);
@@ -94,7 +96,7 @@ export default function LogEssentials() {
   const pickerName = (id: VarietyId) => (id === null ? 'No variety' : varietyName(farmCrop, id));
 
   const validate = () => {
-    const found: Partial<Record<'date' | 'loc', string>> = {};
+    const found: Partial<Record<'date' | 'loc' | 'harvested', string>> = {};
     if (!locationId) {
       found.loc = "Pick a location. A planting can't exist without one.";
     }
@@ -105,6 +107,11 @@ export default function LogEssentials() {
         found.date = 'That date is in the future. To plan ahead, go back and pick Plan ahead.';
       }
     }
+    if (harvestedOn > today()) {
+      found.harvested = "Harvested on can't be in the future.";
+    } else if (harvestedOn && sowingDate && harvestedOn < sowingDate) {
+      found.harvested = 'Harvest comes after sowing.';
+    }
     return found;
   };
   const errors = tried ? validate() : {};
@@ -112,9 +119,12 @@ export default function LogEssentials() {
   const withHarvestTask = sowingDate
     ? plantingIds.filter((id) => daysOf(farmCrop, id) != null).length
     : 0;
-  const tasksLine = withHarvestTask
-    ? `Creates ${withHarvestTask > 1 ? `${withHarvestTask} Harvest tasks` : 'a Harvest task'} from the days to harvest. No tasks for what already happened.`
-    : 'No tasks for what already happened.';
+  const single = plantingIds.length === 1;
+  const tasksLine = harvestedOn
+    ? 'Harvested on is filled, so this saves as Past · Harvested, with a completed Harvest task.'
+    : withHarvestTask
+      ? `Creates ${withHarvestTask > 1 ? `${withHarvestTask} Harvest tasks` : 'a Harvest task'} from the days to harvest. No tasks for what already happened.`
+      : 'No tasks for what already happened.';
 
   const save = async () => {
     setError('');
@@ -130,6 +140,8 @@ export default function LogEssentials() {
       sowing_date_precision: dateMode === 'month' ? 'MONTH' : 'DAY',
       approximate_age: perennial ? age.trim() || null : null,
       location_id: locationId,
+      harvested_on: harvestedOn || null,
+      amount: harvestedOn && single && amount ? Number(amount) : null,
     });
     if ('error' in result) {
       setError(errorText(result.error));
@@ -366,6 +378,47 @@ export default function LogEssentials() {
         </ForUx>
       )}
 
+      <div className={styles.field}>
+        <label className={styles.lab}>
+          Harvested on <span className={styles.opt}>Optional</span>
+        </label>
+        <DateInput
+          value={harvestedOn}
+          onChange={setHarvestedOn}
+          testId="log-harvested-on"
+          error={Boolean(errors.harvested)}
+        />
+        {errors.harvested ? (
+          <p className={styles.errmsg}>{errors.harvested}</p>
+        ) : (
+          <p className={styles.help}>Leave empty if it is still growing.</p>
+        )}
+      </div>
+      {harvestedOn && single && (
+        <div className={styles.field}>
+          <label className={styles.lab}>
+            Amount harvested <span className={styles.opt}>Optional</span>
+          </label>
+          <span className={styles.inp}>
+            <input
+              type="number"
+              inputMode="decimal"
+              min="0"
+              value={amount}
+              onChange={(event) => setAmount(event.target.value)}
+              data-testid="log-amount"
+            />
+            <span className={styles.unit}>kg</span>
+          </span>
+        </div>
+      )}
+      {harvestedOn && !single && (
+        <ForUx>
+          With several varieties, does the Log form ask an amount harvested for each? We ask none:{' '}
+          <FigmaLink node="85809:86849">Figma S2.4</FigmaLink> draws one variety
+        </ForUx>
+      )}
+
       {error && <p className={styles.errmsg}>{error}</p>}
 
       <CtaBar info={tasksLine}>
@@ -378,7 +431,11 @@ export default function LogEssentials() {
           onClick={save}
           data-testid="save-log"
         >
-          {plantingIds.length > 1 ? `Save ${plantingIds.length} plantings` : 'Save planting'}
+          {harvestedOn
+            ? 'Save as Harvested'
+            : plantingIds.length > 1
+              ? `Save ${plantingIds.length} plantings`
+              : 'Save planting'}
         </button>
       </CtaBar>
 

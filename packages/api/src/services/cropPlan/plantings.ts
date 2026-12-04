@@ -736,6 +736,8 @@ export interface LogBody {
   sowing_date_precision?: 'DAY' | 'MONTH';
   approximate_age?: string | null;
   location_id: string;
+  harvested_on?: string | null;
+  amount?: number | null;
 }
 
 export const logPlantings = async (
@@ -770,6 +772,16 @@ export const logPlantings = async (
   const today = await getFarmToday(farm_id);
   if (body.sowing_date && body.sowing_date > today) {
     throw new CropPlanError(400, 'sowing_date is in the future: plan it instead');
+  }
+  const harvestedOn = body.harvested_on || null;
+  if (harvestedOn && harvestedOn > today) {
+    throw new CropPlanError(400, "harvested_on can't be in the future");
+  }
+  if (harvestedOn && body.sowing_date && harvestedOn < body.sowing_date) {
+    throw new CropPlanError(400, 'harvested_on comes before sowing_date');
+  }
+  if (body.amount != null && body.variety_ids.length > 1) {
+    throw new CropPlanError(400, 'amount is for a single planting');
   }
 
   const cropVarieties = await trx('crop_variety').where({
@@ -808,7 +820,8 @@ export const logPlantings = async (
       ? farmCrop.days_to_harvest
       : (cropVariety.harvest_days ?? farmCrop.days_to_harvest);
     const harvestDate =
-      body.sowing_date && daysToHarvest != null ? addDays(body.sowing_date, daysToHarvest) : null;
+      harvestedOn ??
+      (body.sowing_date && daysToHarvest != null ? addDays(body.sowing_date, daysToHarvest) : null);
 
     /* @ts-expect-error known issue with models */
     const plan = await ManagementPlanModel.query(trx)
@@ -819,6 +832,7 @@ export const logPlantings = async (
           name: null,
           management_plan_group_id,
           start_date: body.sowing_date,
+          complete_date: harvestedOn,
           sowing_date_precision: body.sowing_date ? (body.sowing_date_precision ?? 'DAY') : 'DAY',
           approximate_age: perennial ? body.approximate_age || null : null,
           crop_management_plan: {
@@ -851,8 +865,15 @@ export const logPlantings = async (
             due_date: harvestDate,
             task_type_id: harvestTaskType.task_type_id,
             owner_user_id: user_id,
-            assignee_user_id: null,
-            harvest_task: { harvest_everything: true },
+            ...(harvestedOn
+              ? {
+                  complete_date: harvestedOn,
+                  assignee_user_id: user_id,
+                  harvest_task: body.amount
+                    ? { actual_quantity: body.amount, actual_quantity_unit: 'kg' }
+                    : { harvest_everything: false },
+                }
+              : { assignee_user_id: null, harvest_task: { harvest_everything: true } }),
             locations: [{ location_id: body.location_id }],
             managementPlans: [
               { planting_management_plan_id: finalPmp.planting_management_plan_id },

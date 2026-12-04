@@ -36,7 +36,6 @@ import {
   FigmaLink,
   UxLink,
   Seg,
-  ForUx,
   cropName,
   errorText,
   lifecycleText,
@@ -308,14 +307,6 @@ export function NewCropForm() {
               onChange={(event) => pickPhoto(event.target.files?.[0])}
             />
           </label>
-          <ForUx>
-            <FigmaLink node="85809:88480">Figma&apos;s custom crop form</FigmaLink> asks no crop
-            group, genus or species. Figma asks for them later, as optional details on the crop page
-            (<FigmaLink node="85809:86735">S1.1</FigmaLink>,{' '}
-            <FigmaLink node="85809:87864">S6.2</FigmaLink>). Today&apos;s app asks for them when the
-            crop is made, and requires the crop group. Is it intended that a custom crop can be
-            added without them?
-          </ForUx>
         </>
       ) : (
         catalogueCrop && (

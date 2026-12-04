@@ -2059,6 +2059,8 @@ export interface PlantingDetails {
   estimated_yield: number | null;
   estimated_yield_unit: string | null;
   harvest_notes: string | null;
+  termination_method: string | null;
+  termination_notes: string | null;
   location_area_m2: number | null;
   average_seed_weight: number | null;
   yield_per_plant: number | null;
@@ -2081,7 +2083,7 @@ export const getPlantingDetails = async (
   farm_id: string,
   planting_id: number,
 ): Promise<PlantingDetails> => {
-  const { finalPmp, endTask } = await getDetailRows(farm_id, planting_id);
+  const { planting, finalPmp, endTask } = await getDetailRows(farm_id, planting_id);
   const pmp = await knex('planting_management_plan')
     .where({ planting_management_plan_id: finalPmp.planting_management_plan_id })
     .first();
@@ -2107,6 +2109,7 @@ export const getPlantingDetails = async (
       'management_plan.treated',
       'management_plan.genetically_engineered',
       'management_plan.searched',
+      'management_plan.termination_method',
       'crop_management_plan.estimated_yield',
       'crop_management_plan.estimated_yield_unit',
       'crop.average_seed_weight',
@@ -2146,7 +2149,9 @@ export const getPlantingDetails = async (
     searched: mp.searched,
     estimated_yield: num(mp.estimated_yield),
     estimated_yield_unit: mp.estimated_yield_unit ?? null,
-    harvest_notes: task?.notes ?? null,
+    harvest_notes: planting.cover_crop ? null : (task?.notes ?? null),
+    termination_method: mp.termination_method ?? null,
+    termination_notes: planting.cover_crop ? (task?.notes ?? null) : null,
     location_area_m2: area ? Number(area.total_area) : null,
     average_seed_weight: num(mp.average_seed_weight),
     yield_per_plant: num(mp.yield_per_plant),
@@ -2221,7 +2226,16 @@ export const setPlantingDetails = async (
       .update(pmpValues);
   }
   const mpValues = Object.fromEntries(
-    (['seed_supplier', 'organic', 'treated', 'genetically_engineered', 'searched'] as const)
+    (
+      [
+        'seed_supplier',
+        'organic',
+        'treated',
+        'genetically_engineered',
+        'searched',
+        'termination_method',
+      ] as const
+    )
       .filter((column) => body[column] !== undefined)
       .map((column) => [column, body[column]]),
   );
@@ -2240,6 +2254,14 @@ export const setPlantingDetails = async (
   );
   if (Object.keys(cmpValues).length) {
     await trx('crop_management_plan').where({ management_plan_id: planting_id }).update(cmpValues);
+  }
+  if (body.termination_notes !== undefined) {
+    if (!planting.cover_crop || !endTask) {
+      throw new CropPlanError(409, 'This planting has no Termination task');
+    }
+    await trx('task')
+      .where({ task_id: endTask.task_id })
+      .update({ notes: body.termination_notes, ...audit(user_id) });
   }
   if (body.harvest_notes !== undefined) {
     if (!endTask) {

@@ -21,7 +21,7 @@ import {
   useGetPlantingDetailsQuery,
   useSetPlantingDetailsMutation,
 } from '../../store/api/cropPlanProtoApi';
-import { FyiForDevs, Seg, errorText, styles, useNotInPrototype } from './common';
+import { FigmaLink, FigmaVsUx, ForUx, FyiForDevs, Seg, UxLink, errorText, styles } from './common';
 
 type Values = Record<string, number | string | boolean | null>;
 
@@ -522,10 +522,62 @@ function HarvestCard({
   );
 }
 
+const TERMINATION_METHODS = [
+  { v: 'MOWING', t: 'Mowing' },
+  { v: 'ROLLER_CRIMPING', t: 'Roller-crimping' },
+  { v: 'TILLAGE', t: 'Tillage' },
+  { v: 'WINTER_KILL', t: 'Winter-kill' },
+  { v: 'OTHER', t: 'Other' },
+];
+
+function TerminationCard({
+  details,
+  send,
+  onClose,
+}: {
+  details: PlantingDetails;
+  send: (body: PlantingDetailsEdit) => void;
+  onClose: () => void;
+}) {
+  return (
+    <div className={styles.dcard} data-testid="card-termination">
+      <div className={styles.dcardHead}>
+        <h3>Termination</h3>
+        <button className={styles.link} onClick={onClose}>
+          close
+        </button>
+      </div>
+      <div className={styles.field}>
+        <span className={styles.lab}>
+          How will it be terminated? <span className={styles.opt}>Optional</span>
+        </span>
+        <Seg
+          value={details.termination_method}
+          options={TERMINATION_METHODS}
+          onChange={(value) => send({ termination_method: value })}
+        />
+      </div>
+      <TextField
+        label="Termination notes"
+        value={details.termination_notes}
+        onSave={(value) => send({ termination_notes: value })}
+        testId="termination-notes"
+        placeholder="When to terminate, what to watch for."
+        multiline
+      />
+      <FyiForDevs>
+        no design or today&apos;s app has a list of termination methods, so this short one is made
+        up. The method is stored in management_plan.termination_method, a column added by the
+        prototype-only migration 20261203000000_termination_method.js; the notes are the Termination
+        task&apos;s notes
+      </FyiForDevs>
+    </div>
+  );
+}
+
 type Card = 'method' | 'end';
 
 export default function PlantingDetailsCards({ planting }: { planting: ProtoPlanting }) {
-  const notInPrototype = useNotInPrototype();
   const { data: details } = useGetPlantingDetailsQuery(planting.id);
   const [save] = useSetPlantingDetailsMutation();
   const [open, setOpen] = useState<Card[]>([]);
@@ -564,14 +616,14 @@ export default function PlantingDetailsCards({ planting }: { planting: ProtoPlan
           </span>
         </button>
       )}
-      {details && open.includes('end') && !planting.cover_crop ? (
+      {details && open.includes('end') && !planting.cover_crop && (
         <HarvestCard details={details} send={send} onClose={() => toggle('end')} />
-      ) : (
-        <button
-          className={styles.addrowTwo}
-          onClick={() => (planting.cover_crop ? notInPrototype(endCard[0]) : toggle('end'))}
-          data-testid="open-end"
-        >
+      )}
+      {details && open.includes('end') && planting.cover_crop && (
+        <TerminationCard details={details} send={send} onClose={() => toggle('end')} />
+      )}
+      {!(details && open.includes('end')) && (
+        <button className={styles.addrowTwo} onClick={() => toggle('end')} data-testid="open-end">
           <span>+ {endCard[0]}</span>
           <span className={styles.d}>
             {!planting.cover_crop && details?.estimated_yield != null
@@ -580,9 +632,22 @@ export default function PlantingDetailsCards({ planting }: { planting: ProtoPlan
                     ? details.estimated_yield / LB
                     : details.estimated_yield,
                 )} ${details.estimated_yield_unit === 'lb' ? 'lb' : 'kg'}`
-              : endCard[1]}
+              : planting.cover_crop && details?.termination_method
+                ? TERMINATION_METHODS.find((method) => method.v === details.termination_method)?.t
+                : endCard[1]}
           </span>
         </button>
+      )}
+      {planting.cover_crop && (
+        <>
+          <FigmaVsUx>
+            <FigmaLink node="85809:86963" /> draws no Termination card on a planting page; the{' '}
+            <UxLink /> has &quot;+ Termination · Method and notes&quot; as a stub
+          </FigmaVsUx>
+          <ForUx>
+            Is there a Termination card on a cover crop&apos;s planting page, and what does it hold?
+          </ForUx>
+        </>
       )}
       {error && <p className={styles.errmsg}>{error}</p>}
       <p className={styles.help}>All optional. Fill in what helps.</p>

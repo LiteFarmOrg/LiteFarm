@@ -426,15 +426,18 @@ export const useCroplandLocations = () => {
   const { data } = useGetLocationsQuery();
   return useMemo(() => {
     const all = (data ?? []) as unknown as Record<string, unknown>[];
-    const cropland: ProtoLocation[] = all
-      .filter((location) => CROPLAND_TYPES.some((type) => location[type]))
+    const allCropland = all.filter((location) => CROPLAND_TYPES.some((type) => location[type]));
+    const cropland: ProtoLocation[] = allCropland
+      .filter((location) => !location.deleted)
       .map((location) => ({
         location_id: location.location_id as string,
         name: location.name as string,
         type: TYPE_TEXT[CROPLAND_TYPES.find((type) => location[type])!],
         ha: haOf(location),
       }));
-    const names = new Map(cropland.map((location) => [location.location_id, location.name]));
+    const names = new Map(
+      allCropland.map((location) => [location.location_id as string, location.name as string]),
+    );
     return {
       cropland,
       nameOf: (id: string | null | undefined) => (id ? (names.get(id) ?? id) : 'no location'),

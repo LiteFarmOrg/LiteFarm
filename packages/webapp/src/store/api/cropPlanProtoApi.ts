@@ -185,6 +185,7 @@ export interface LocationRecord {
 
 export interface LocationDetails {
   organic_status: 'Organic' | 'Non-Organic' | 'Transitional' | null;
+  transition_date: string | null;
   has_organic_status: boolean;
   notes: string | null;
   irrigation_type_id: number | null;
@@ -320,6 +321,7 @@ export const cropPlanProtoApi = api.injectEndpoints({
       {
         location_id: string;
         organic_status?: string;
+        transition_date?: string;
         notes?: string | null;
         irrigation_type_id?: number | null;
       }

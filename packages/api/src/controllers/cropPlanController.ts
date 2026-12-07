@@ -320,7 +320,12 @@ const cropPlanController = {
         unknown,
         { location_id: string },
         unknown,
-        { organic_status?: string; notes?: string | null; irrigation_type_id?: number | null }
+        {
+          organic_status?: string;
+          transition_date?: string;
+          notes?: string | null;
+          irrigation_type_id?: number | null;
+        }
       >,
       res: Response,
     ) => {

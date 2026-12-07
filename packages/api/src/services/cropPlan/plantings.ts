@@ -1644,6 +1644,7 @@ const ORGANIC_TABLES = ['field', 'garden', 'greenhouse'] as const;
 
 export interface LocationDetails {
   organic_status: string | null;
+  transition_date: string | null;
   has_organic_status: boolean;
   notes: string | null;
   irrigation_type_id: number | null;
@@ -1658,7 +1659,7 @@ export const getLocationDetails = async (
   if (!location) {
     throw new CropPlanError(404, 'Location not found');
   }
-  let organic: { organic_status: string | null } | undefined;
+  let organic: { organic_status: string | null; transition_date: Date | null } | undefined;
   for (const table of ORGANIC_TABLES) {
     organic = organic ?? (await knex(table).where({ location_id }).first());
   }
@@ -1669,6 +1670,9 @@ export const getLocationDetails = async (
     .orderBy('irrigation_type_name');
   return {
     organic_status: organic?.organic_status ?? null,
+    transition_date: organic?.transition_date
+      ? organic.transition_date.toISOString().split('T')[0]
+      : null,
     has_organic_status: Boolean(organic),
     notes: location.notes ?? null,
     irrigation_type_id: defaults?.irrigation_type_id ?? null,
@@ -1691,24 +1695,67 @@ export const setLocationDetails = async (
   user_id: string,
   farm_id: string,
   location_id: string,
-  body: { organic_status?: string; notes?: string | null; irrigation_type_id?: number | null },
+  body: {
+    organic_status?: string;
+    transition_date?: string;
+    notes?: string | null;
+    irrigation_type_id?: number | null;
+  },
 ) => {
   const location = await trx('location').where({ location_id, farm_id, deleted: false }).first();
   if (!location) {
     throw new CropPlanError(404, 'Location not found');
   }
-  if (body.organic_status !== undefined) {
-    if (!['Organic', 'Non-Organic', 'Transitional'].includes(body.organic_status)) {
+  if (body.organic_status !== undefined || body.transition_date !== undefined) {
+    if (
+      body.organic_status !== undefined &&
+      !['Organic', 'Non-Organic', 'Transitional'].includes(body.organic_status)
+    ) {
       throw new CropPlanError(400, 'Unknown organic status');
     }
-    let updated = 0;
-    for (const table of ORGANIC_TABLES) {
-      updated += await trx(table)
-        .where({ location_id })
-        .update({ organic_status: body.organic_status });
+    let table: (typeof ORGANIC_TABLES)[number] | undefined;
+    let current: { organic_status: string | null; transition_date: Date | null } | undefined;
+    for (const name of ORGANIC_TABLES) {
+      const row = await trx(name).where({ location_id }).first();
+      if (row && !table) {
+        table = name;
+        current = row;
+      }
     }
-    if (!updated) {
+    if (!table || !current) {
       throw new CropPlanError(409, 'This location has no organic status');
+    }
+    const status = body.organic_status ?? current.organic_status;
+    const transition_date =
+      body.transition_date ?? (status === 'Transitional' ? current.transition_date : undefined);
+    if (status === 'Transitional' && !transition_date) {
+      throw new CropPlanError(400, 'Transitioning needs a transition date');
+    }
+    await trx(table)
+      .where({ location_id })
+      .update({
+        organic_status: status,
+        ...(transition_date !== undefined && { transition_date }),
+      });
+    if (status !== current.organic_status) {
+      const effective_date = new Date().toISOString().split('T')[0];
+      const existing = await trx('organic_history')
+        .where({ location_id, effective_date, deleted: false })
+        .first();
+      if (existing) {
+        await trx('organic_history')
+          .where({ organic_history_id: existing.organic_history_id })
+          .update({ organic_status: status, ...audit(user_id) });
+      } else {
+        await trx('organic_history').insert({
+          location_id,
+          organic_status: status,
+          effective_date,
+          created_by_user_id: user_id,
+          created_at: new Date().toISOString(),
+          ...audit(user_id),
+        });
+      }
     }
   }
   if (body.notes !== undefined) {

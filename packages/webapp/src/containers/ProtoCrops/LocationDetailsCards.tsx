@@ -18,22 +18,7 @@ import {
   useGetLocationDetailsQuery,
   useSetLocationDetailsMutation,
 } from '../../store/api/cropPlanProtoApi';
-import { FigmaLink, ForDevs, ForUx, Seg, SelectInput, errorText, styles } from './common';
-
-const SOIL_TEXTURES = [
-  { v: 'sand', t: 'Sand' },
-  { v: 'loamySand', t: 'Loamy sand' },
-  { v: 'sandyLoam', t: 'Sandy loam' },
-  { v: 'loam', t: 'Loam' },
-  { v: 'siltLoam', t: 'Silt loam' },
-  { v: 'silt', t: 'Silt' },
-  { v: 'sandyClayLoam', t: 'Sandy clay loam' },
-  { v: 'clayLoam', t: 'Clay loam' },
-  { v: 'siltyClayLoam', t: 'Silty clay loam' },
-  { v: 'sandyClay', t: 'Sandy clay' },
-  { v: 'siltyClay', t: 'Silty clay' },
-  { v: 'clay', t: 'Clay' },
-];
+import { DateInput, FigmaLink, ForUx, Seg, SelectInput, errorText, styles } from './common';
 
 const IRRIGATION_TEXT: Record<string, string> = {
   CHANNEL: 'Channel',
@@ -57,12 +42,12 @@ export default function LocationDetailsCards({ locationId }: { locationId: strin
   const { data: details } = useGetLocationDetailsQuery(locationId);
   const [save] = useSetLocationDetailsMutation();
   const [open, setOpen] = useState<Card[]>([]);
-  const [texture, setTexture] = useState('');
   const [notes, setNotes] = useState<string | null>(null);
   const [error, setError] = useState('');
 
   const send = async (body: {
     organic_status?: string;
+    transition_date?: string;
     notes?: string | null;
     irrigation_type_id?: number | null;
   }) => {
@@ -86,86 +71,93 @@ export default function LocationDetailsCards({ locationId }: { locationId: strin
   );
 
   return (
-    <div className={styles.section}>
-      <h2>Add details when they matter</h2>
-      {open.includes('soil') ? (
-        <div className={styles.dcard} data-testid="card-soil">
-          {head('soil', 'Soil and irrigation')}
-          <div className={styles.field}>
-            <label className={styles.lab}>Soil texture</label>
-            <SelectInput
-              value={texture}
-              onChange={setTexture}
-              options={SOIL_TEXTURES}
-              placeholder="Pick a soil texture"
-              testId="soil-texture"
-            />
-          </div>
-          <ForDevs>
-            Where is a location&apos;s soil texture stored? Nothing in LiteFarm stores one: only the
-            old soil task records a texture, so this choice is not saved
-          </ForDevs>
-          <div className={styles.field}>
-            <label className={styles.lab}>Default irrigation</label>
-            <SelectInput
-              value={details?.irrigation_type_id ? String(details.irrigation_type_id) : ''}
-              onChange={(value) => send({ irrigation_type_id: Number(value) })}
-              options={(details?.irrigation_types ?? []).map((type) => ({
-                v: String(type.id),
-                t: type.custom ? type.name : (IRRIGATION_TEXT[type.name] ?? type.name),
-              }))}
-              placeholder="Pick an irrigation type"
-              testId="default-irrigation"
-            />
-          </div>
-          {details?.has_organic_status && (
-            <>
-              <div className={styles.field}>
-                <label className={styles.lab}>Organic status</label>
-                <Seg
-                  value={details.organic_status}
-                  options={[...ORGANIC]}
-                  onChange={(value) => send({ organic_status: value })}
-                />
-              </div>
-              <ForUx>
-                Does Transitioning ask when the transition started, as today&apos;s location form
-                does?
-              </ForUx>
-            </>
+    <>
+      {details?.has_organic_status && (
+        <div className={styles.section}>
+          <h2>Organic status</h2>
+          <Seg
+            value={details.organic_status}
+            options={[...ORGANIC]}
+            onChange={(value) =>
+              send(
+                value === 'Transitional'
+                  ? {
+                      organic_status: value,
+                      transition_date:
+                        details.transition_date?.slice(0, 10) ??
+                        new Date().toISOString().split('T')[0],
+                    }
+                  : { organic_status: value },
+              )
+            }
+          />
+          {details.organic_status === 'Transitional' && (
+            <div className={styles.field}>
+              <label className={styles.lab}>Eligible transition date</label>
+              <DateInput
+                value={details.transition_date?.slice(0, 10) ?? ''}
+                onChange={(value) => value && send({ transition_date: value })}
+                testId="transition-date"
+              />
+            </div>
           )}
         </div>
-      ) : (
-        <button className={styles.addrow} onClick={() => toggle('soil')} data-testid="open-soil">
-          + Soil and irrigation
-        </button>
       )}
-      {open.includes('notes') ? (
-        <div className={styles.dcard} data-testid="card-notes">
-          {head('notes', 'Notes')}
-          <div className={styles.field}>
-            <label className={styles.lab}>Notes</label>
-            <textarea
-              className={styles.textarea}
-              value={notes ?? details?.notes ?? ''}
-              onChange={(event) => setNotes(event.target.value)}
-              onBlur={() => notes !== null && send({ notes: notes || null })}
-              data-testid="location-notes"
-            />
+      <div className={styles.section}>
+        <h2>Add details when they matter</h2>
+        {open.includes('soil') ? (
+          <div className={styles.dcard} data-testid="card-soil">
+            {head('soil', 'Soil and irrigation')}
+            <div className={styles.field}>
+              <label className={styles.lab}>Default irrigation</label>
+              <SelectInput
+                value={details?.irrigation_type_id ? String(details.irrigation_type_id) : ''}
+                onChange={(value) => send({ irrigation_type_id: Number(value) })}
+                options={(details?.irrigation_types ?? []).map((type) => ({
+                  v: String(type.id),
+                  t: type.custom ? type.name : (IRRIGATION_TEXT[type.name] ?? type.name),
+                }))}
+                placeholder="Pick an irrigation type"
+                testId="default-irrigation"
+              />
+            </div>
           </div>
-        </div>
-      ) : (
-        <button className={styles.addrow} onClick={() => toggle('notes')} data-testid="open-notes">
-          + Notes
-        </button>
-      )}
-      {open.length > 0 && (
-        <ForUx>
-          Do these cards save as soon as a field changes?{' '}
-          <FigmaLink node="85809:88084">S6.4</FigmaLink> draws no Save button
-        </ForUx>
-      )}
-      {error && <p className={styles.errmsg}>{error}</p>}
-    </div>
+        ) : (
+          <button className={styles.addrow} onClick={() => toggle('soil')} data-testid="open-soil">
+            + Soil and irrigation
+          </button>
+        )}
+        {open.includes('notes') ? (
+          <div className={styles.dcard} data-testid="card-notes">
+            {head('notes', 'Notes')}
+            <div className={styles.field}>
+              <label className={styles.lab}>Notes</label>
+              <textarea
+                className={styles.textarea}
+                value={notes ?? details?.notes ?? ''}
+                onChange={(event) => setNotes(event.target.value)}
+                onBlur={() => notes !== null && send({ notes: notes || null })}
+                data-testid="location-notes"
+              />
+            </div>
+          </div>
+        ) : (
+          <button
+            className={styles.addrow}
+            onClick={() => toggle('notes')}
+            data-testid="open-notes"
+          >
+            + Notes
+          </button>
+        )}
+        {open.length > 0 && (
+          <ForUx>
+            Do these cards save as soon as a field changes?{' '}
+            <FigmaLink node="85809:88084">S6.4</FigmaLink> draws no Save button
+          </ForUx>
+        )}
+        {error && <p className={styles.errmsg}>{error}</p>}
+      </div>
+    </>
   );
 }

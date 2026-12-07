@@ -62,6 +62,7 @@ import {
   useCroplandLocations,
   varietyName,
   SelectInput,
+  startOf,
 } from './common';
 
 const TASK_WORDS: Record<string, string> = {
@@ -93,17 +94,19 @@ type NextStep = {
 };
 
 const sowingText = (planting: ProtoPlanting) => {
-  if (!planting.sowing_date) {
+  const start = startOf(planting);
+  if (!start) {
     return 'Not known';
   }
   if (planting.sowing_date_precision === 'MONTH') {
-    const month = new Date(`${planting.sowing_date.slice(0, 7)}-01T00:00:00Z`).toLocaleDateString(
-      'en',
-      { month: 'long', year: 'numeric', timeZone: 'UTC' },
-    );
+    const month = new Date(`${start.slice(0, 7)}-01T00:00:00Z`).toLocaleDateString('en', {
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
     return `${month} (approximate)`;
   }
-  return formatDate(planting.sowing_date);
+  return formatDate(start);
 };
 
 const KV = ({ k, children, dim }: { k: string; children: ReactNode; dim?: boolean }) => (
@@ -416,7 +419,7 @@ export default function PlantingPage() {
           {farmCrop?.can_be_cover_crop && (
             <KV k="Grown as">{planting.cover_crop ? 'Cover crop' : 'A crop to harvest'}</KV>
           )}
-          <KV k={dateLabel} dim={!planting.sowing_date}>
+          <KV k={dateLabel} dim={!startOf(planting)}>
             {sowingText(planting)}
           </KV>
           {planting.approximate_age && <KV k="Approximate age">{planting.approximate_age}</KV>}

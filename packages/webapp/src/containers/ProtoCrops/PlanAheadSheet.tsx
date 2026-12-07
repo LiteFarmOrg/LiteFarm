@@ -30,6 +30,7 @@ import {
   formatDate,
   styles,
   today,
+  startOf,
 } from './common';
 
 export const PLAN_AHEAD: { label: string; type: PlanAheadType; offset: number }[] = [
@@ -47,9 +48,8 @@ const words = (key: string) =>
       key.slice(1).toLowerCase().replace(/_/g, ' ').replace('furrow hole', 'furrow / hole');
 
 export const planAheadDueDate = (planting: ProtoPlanting, offset: number) => {
-  const fromSowing = planting.sowing_date
-    ? addDays(planting.sowing_date.slice(0, 10), offset)
-    : today();
+  const start = startOf(planting);
+  const fromSowing = start ? addDays(start.slice(0, 10), offset) : today();
   return fromSowing < today() ? today() : fromSowing;
 };
 

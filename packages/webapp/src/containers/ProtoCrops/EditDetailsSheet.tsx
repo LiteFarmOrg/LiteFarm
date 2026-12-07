@@ -36,6 +36,7 @@ import {
   styles,
   useCroplandLocations,
   varietyName,
+  startOf,
 } from './common';
 
 const NO_VARIETY = 'none';
@@ -60,7 +61,7 @@ export default function EditDetailsSheet({
   const inFinalLocation = planting.status === 'ACTIVE' && (!transplanted || transplantDone);
 
   const [variety, setVariety] = useState(planting.variety_id ?? NO_VARIETY);
-  const [sowing, setSowing] = useState(day(planting.sowing_date));
+  const [sowing, setSowing] = useState(day(startOf(planting)));
   const [transplant, setTransplant] = useState(day(planting.transplant_date));
   const [end, setEnd] = useState(
     day(planting.cover_crop ? planting.termination_date : planting.harvest_date),
@@ -121,8 +122,12 @@ export default function EditDetailsSheet({
     if (varietyId !== planting.variety_id) {
       body.variety_id = varietyId;
     }
-    if (sowing !== day(planting.sowing_date)) {
-      body.sowing_date = sowing;
+    if (sowing !== day(startOf(planting))) {
+      if (planting.starting_from === 'SEEDLING') {
+        body.planting_date = sowing;
+      } else {
+        body.sowing_date = sowing;
+      }
     }
     if (transplanted && transplant !== day(planting.transplant_date)) {
       body.transplant_date = transplant;

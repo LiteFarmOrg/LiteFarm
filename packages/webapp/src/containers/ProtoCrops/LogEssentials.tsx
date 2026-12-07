@@ -136,7 +136,9 @@ export default function LogEssentials() {
       farm_crop_id,
       variety_ids: plantingIds,
       starting_from: startingFrom,
-      sowing_date: sowingDate,
+      ...(startingFrom === 'SEEDLING'
+        ? { planting_date: sowingDate }
+        : { sowing_date: sowingDate }),
       sowing_date_precision: dateMode === 'month' ? 'MONTH' : 'DAY',
       approximate_age: perennial ? age.trim() || null : null,
       location_id: locationId,

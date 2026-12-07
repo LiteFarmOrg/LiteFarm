@@ -40,6 +40,7 @@ import {
   styles,
   useCroplandLocations,
   useNotInPrototype,
+  startOf,
 } from './common';
 
 export default function VarietyPage() {
@@ -65,7 +66,7 @@ export default function VarietyPage() {
   const crop = cropName(farmCrop);
   const own = plantings
     .filter((planting) => planting.variety_id === variety.id)
-    .sort((a, b) => (a.sowing_date ?? '').localeCompare(b.sowing_date ?? ''));
+    .sort((a, b) => (startOf(a) ?? '').localeCompare(startOf(b) ?? ''));
 
   const onDelete = async () => {
     setError('');
@@ -137,7 +138,8 @@ export default function VarietyPage() {
                     {nameOf(planting.final.location_id)} · {pct(planting.final.share_percent)}
                   </span>
                   <span className={styles.m}>
-                    Sowing {formatShort(planting.sowing_date)}
+                    {planting.starting_from === 'SEEDLING' ? 'Planting' : 'Sowing'}{' '}
+                    {formatShort(startOf(planting))}
                     {planting.harvest_date
                       ? ` · harvest around ${formatShort(planting.harvest_date)}`
                       : ''}

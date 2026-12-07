@@ -69,6 +69,7 @@ export interface ProtoPlanting {
   status: PlantingStatus;
   cover_crop: boolean;
   sowing_date: string | null;
+  planting_date: string | null;
   sowing_date_precision: 'DAY' | 'MONTH';
   approximate_age: string | null;
   harvest_date: string | null;
@@ -112,7 +113,8 @@ export interface PlantingBody {
   variety_ids: (string | null)[];
   starting_from: StartingFrom;
   cover_crop?: boolean;
-  sowing_date: string;
+  sowing_date?: string;
+  planting_date?: string;
   transplant_date?: string | null;
   harvest_date?: string | null;
   termination_date?: string | null;
@@ -129,7 +131,8 @@ export interface LogBody {
   farm_crop_id: number;
   variety_ids: (string | null)[];
   starting_from: LogStartingFrom;
-  sowing_date: string | null;
+  sowing_date?: string | null;
+  planting_date?: string | null;
   sowing_date_precision: 'DAY' | 'MONTH';
   approximate_age: string | null;
   location_id: string;
@@ -195,6 +198,7 @@ export interface LocationDetails {
 export interface PlantingEdit {
   variety_id?: string | null;
   sowing_date?: string;
+  planting_date?: string;
   transplant_date?: string | null;
   harvest_date?: string | null;
   termination_date?: string | null;

@@ -21,7 +21,7 @@ import {
 } from '../../store/api/cropPlanProtoApi';
 import NewVarietySheet from './NewVarietySheet';
 import { daysOf, estimateHarvest } from './harvestEstimate';
-import { Sheet, cropName, errorText, formatShort, styles } from './common';
+import { Sheet, cropName, errorText, formatShort, styles, startOf } from './common';
 
 const NO_VARIETY = 'none';
 const STATUS_WORDS: Record<string, string> = { PLANNED: 'Planned', ACTIVE: 'Active' };
@@ -64,7 +64,7 @@ export default function VarietyPickSheet({
         farmCrop,
         pickedId,
         planting.starting_from,
-        planting.sowing_date ?? '',
+        startOf(planting) ?? '',
         planting.transplant_date ?? '',
       );
   const harvestMoves = Boolean(newHarvest && oldHarvest && newHarvest !== oldHarvest);

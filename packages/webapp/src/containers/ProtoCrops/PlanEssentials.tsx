@@ -56,6 +56,7 @@ import {
   transplantOffsetOf,
   useCarriedLocation,
   plantingName,
+  startOf,
 } from './common';
 import { daysOf } from './harvestEstimate';
 
@@ -139,7 +140,7 @@ function PlanForm({ source, sourceMode }: { source?: ProtoPlanting; sourceMode: 
     source && source.starting_from !== 'NOT_SURE' ? source.starting_from : 'DIRECT_SEED',
   );
   const [cover, setCover] = useState(source?.cover_crop ?? false);
-  const [sowingDate, setSowingDate] = useState(source ? shift(source.sowing_date) : today());
+  const [sowingDate, setSowingDate] = useState(source ? shift(startOf(source)) : today());
   const [transplantDate, setTransplantDate] = useState(
     source?.starting_from === 'SEED_TRANSPLANT' ? shift(source.transplant_date) : '',
   );
@@ -340,7 +341,9 @@ function PlanForm({ source, sourceMode }: { source?: ProtoPlanting; sourceMode: 
       variety_ids: plantingIds,
       starting_from: startingFrom,
       cover_crop: cover,
-      sowing_date: sowingDate,
+      ...(startingFrom === 'SEEDLING'
+        ? { planting_date: sowingDate }
+        : { sowing_date: sowingDate }),
       transplant_date: transplant ? transplantDate || null : null,
       harvest_date: !cover && harvestDate ? harvestDate : null,
       termination_date: cover ? terminationDate || null : null,
@@ -680,7 +683,7 @@ function PlanForm({ source, sourceMode }: { source?: ProtoPlanting; sourceMode: 
         {source && (
           <p className={styles.sub}>
             {duplicate
-              ? `From the ${(source.sowing_date ?? source.harvest_date ?? '').slice(0, 4)} planting in ${nameOf(source.final.location_id)}.`
+              ? `From the ${(startOf(source) ?? source.harvest_date ?? '').slice(0, 4)} planting in ${nameOf(source.final.location_id)}.`
               : 'Same crop, variety and dates. You pick where.'}
           </p>
         )}

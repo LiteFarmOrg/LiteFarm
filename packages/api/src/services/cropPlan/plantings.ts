@@ -201,6 +201,22 @@ const getTasksByPlan = async (management_plan_ids: number[]) => {
   return byPlan;
 };
 
+export const startOf = (planting: {
+  starting_from: string;
+  sowing_date: string | null;
+  planting_date: string | null;
+}) =>
+  planting.starting_from === 'SEEDLING'
+    ? planting.planting_date
+    : planting.starting_from === 'NOT_SURE'
+      ? (planting.sowing_date ?? planting.planting_date)
+      : planting.sowing_date;
+
+const withStartDate = <T extends { starting_from: string; sowing_date?: string | null }>(
+  body: T & { planting_date?: string | null },
+): T =>
+  body.starting_from === 'SEEDLING' ? { ...body, sowing_date: body.planting_date ?? null } : body;
+
 export type PlantingWithTasks = Planting & {
   transplant_date: string | null;
   tasks: PlantingTask[];
@@ -457,6 +473,7 @@ export interface PlantingBody {
   starting_from: StartingFrom;
   cover_crop?: boolean;
   sowing_date: string;
+  planting_date?: string | null;
   sowing_date_precision?: 'DAY' | 'MONTH';
   transplant_date?: string | null;
   harvest_date?: string | null;
@@ -516,8 +533,12 @@ export const createPlantings = async (
   if (!STARTING_FROM.includes(body.starting_from)) {
     throw new CropPlanError(400, `starting_from must be one of ${STARTING_FROM.join(', ')}`);
   }
+  body = withStartDate(body);
   if (!body.sowing_date || !body.final?.location_id) {
-    throw new CropPlanError(400, 'sowing_date and final.location_id are required');
+    throw new CropPlanError(
+      400,
+      `${body.starting_from === 'SEEDLING' ? 'planting_date' : 'sowing_date'} and final.location_id are required`,
+    );
   }
   if (!body.variety_ids?.length) {
     throw new CropPlanError(400, 'variety_ids needs at least one entry (null = no variety)');
@@ -714,6 +735,7 @@ export interface LogBody {
   variety_ids: (string | null)[];
   starting_from: StartingFrom | 'NOT_SURE';
   sowing_date: string | null;
+  planting_date?: string | null;
   sowing_date_precision?: 'DAY' | 'MONTH';
   approximate_age?: string | null;
   location_id: string;
@@ -747,6 +769,7 @@ export const logPlantings = async (
     throw new CropPlanError(400, 'variety_ids needs at least one entry (null = no variety)');
   }
   const perennial = farmCrop.crop.lifecycle === 'PERENNIAL';
+  body = withStartDate(body);
   if (!body.sowing_date && !perennial) {
     throw new CropPlanError(400, 'An annual needs a sowing date, to the day or the month');
   }
@@ -1010,7 +1033,7 @@ const POS = '9999-12-31';
 
 const spanOf = (planting: PlantingWithTasks, today: string): [string, string] => {
   const start =
-    planting.starting_from === 'SEED_TRANSPLANT' ? planting.transplant_date : planting.sowing_date;
+    planting.starting_from === 'SEED_TRANSPLANT' ? planting.transplant_date : startOf(planting);
   let end = planting.cover_crop ? planting.termination_date : planting.harvest_date;
   if (planting.status === 'ACTIVE' && end && end < today) {
     end = null;
@@ -1232,7 +1255,7 @@ export const getLocationRecord = async (
           planting.status === 'ABANDONED'
             ? toDay(end?.abandon_date)
             : (lastHarvest ?? toDay(end?.complete_date)),
-        sowing_date: planting.sowing_date,
+        sowing_date: startOf(planting),
       };
     })
     .sort((a, b) => (b.ended ?? b.sowing_date ?? '').localeCompare(a.ended ?? a.sowing_date ?? ''));
@@ -1944,6 +1967,7 @@ const getFinalPmp = (plan: ManagementPlanRow): PlanPmpRow => {
 export interface PlantingEdit {
   variety_id?: string | null;
   sowing_date?: string;
+  planting_date?: string;
   transplant_date?: string | null;
   harvest_date?: string | null;
   termination_date?: string | null;
@@ -2005,7 +2029,10 @@ export const editPlanting = async (
       .update({ crop_variety_id: variety.crop_variety_id, ...audit(user_id) });
   }
 
-  const sowing = body.sowing_date ?? planting.sowing_date?.slice(0, 10) ?? null;
+  const sowing =
+    (planting.starting_from === 'SEEDLING' ? body.planting_date : body.sowing_date) ??
+    startOf(planting)?.slice(0, 10) ??
+    null;
   const transplant =
     body.transplant_date !== undefined ? body.transplant_date : planting.transplant_date;
   const end = planting.cover_crop
@@ -2057,7 +2084,7 @@ export const editPlanting = async (
         .update({ due_date: date, ...audit(user_id) });
     }
   }
-  const oldSowing = planting.sowing_date?.slice(0, 10);
+  const oldSowing = startOf(planting)?.slice(0, 10);
   if (oldSowing && oldSowing !== sowing) {
     const shift = Math.round((Date.parse(sowing) - Date.parse(oldSowing)) / 86400000);
     const planned = dueDates.map(([type]) => taskOf(type)?.task_id);

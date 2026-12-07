@@ -365,6 +365,17 @@ export const daysBetween = (from: string, to: string) =>
       86400000,
   );
 
+export const startOf = (planting: {
+  starting_from: string;
+  sowing_date: string | null;
+  planting_date: string | null;
+}) =>
+  planting.starting_from === 'SEEDLING'
+    ? planting.planting_date
+    : planting.starting_from === 'NOT_SURE'
+      ? (planting.sowing_date ?? planting.planting_date)
+      : planting.sowing_date;
+
 export const formatDate = (date: string | null | undefined) => {
   if (!date) {
     return '—';

@@ -48,6 +48,7 @@ import {
   pct,
   styles,
   useCroplandLocations,
+  startOf,
 } from './common';
 
 const LIVE = ['PLANNED', 'ACTIVE'];
@@ -138,7 +139,10 @@ export default function CropPage() {
                         : ''}
                       {nameOf(planting.final.location_id)}
                     </span>
-                    <span className={styles.m}>Sowing {formatShort(planting.sowing_date)}</span>
+                    <span className={styles.m}>
+                      {planting.starting_from === 'SEEDLING' ? 'Planting' : 'Sowing'}{' '}
+                      {formatShort(startOf(planting))}
+                    </span>
                   </span>
                   <StatusTag status={planting.status} />
                 </Link>
@@ -156,9 +160,13 @@ export default function CropPage() {
 
   const season = plantings
     .filter((planting) => LIVE.includes(planting.status))
-    .sort((a, b) => (a.sowing_date ?? '').localeCompare(b.sowing_date ?? ''));
+    .sort((a, b) => (startOf(a) ?? '').localeCompare(startOf(b) ?? ''));
   const endOf = (planting: ProtoPlanting) =>
-    planting.harvest_date ?? planting.termination_date ?? planting.sowing_date ?? '';
+    planting.harvest_date ?? planting.termination_date ?? startOf(planting) ?? '';
+  const doneWord = (planting: ProtoPlanting) =>
+    planting.starting_from === 'SEEDLING' || planting.starting_from === 'NOT_SURE'
+      ? 'Planted'
+      : 'Sown';
   const past = plantings
     .filter((planting) => planting.status === 'HARVESTED' || planting.status === 'ABANDONED')
     .sort((a, b) => endOf(b).localeCompare(endOf(a)));
@@ -175,12 +183,13 @@ export default function CropPage() {
 
   const when = (planting: ProtoPlanting) => {
     const sow = planting.starting_from === 'SEEDLING' ? 'Planting' : 'Sowing';
-    const date = !planting.sowing_date
+    const start = startOf(planting);
+    const date = !start
       ? 'date not known'
       : planting.sowing_date_precision === 'MONTH'
-        ? `in ${new Date(`${planting.sowing_date.slice(0, 7)}-01T00:00:00Z`).toLocaleDateString('en', { month: 'short', year: 'numeric', timeZone: 'UTC' })}`
-        : formatShort(planting.sowing_date);
-    const base = planting.status === 'PLANNED' ? `${sow} ${date}` : `Sown ${date}`;
+        ? `in ${new Date(`${start.slice(0, 7)}-01T00:00:00Z`).toLocaleDateString('en', { month: 'short', year: 'numeric', timeZone: 'UTC' })}`
+        : formatShort(start);
+    const base = planting.status === 'PLANNED' ? `${sow} ${date}` : `${doneWord(planting)} ${date}`;
     const endDate = planting.cover_crop ? planting.termination_date : planting.harvest_date;
     if (!endDate) {
       return base;
@@ -292,7 +301,7 @@ export default function CropPage() {
                     </span>
                     <span className={styles.m}>
                       {planting.status === 'ABANDONED'
-                        ? `Sown ${formatDate(planting.sowing_date)} · abandoned`
+                        ? `${doneWord(planting)} ${formatDate(startOf(planting))} · abandoned`
                         : `Harvested ${formatDate(planting.harvest_date)}`}
                     </span>
                   </span>

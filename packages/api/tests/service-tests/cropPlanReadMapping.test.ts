@@ -20,7 +20,7 @@ import {
   mapCropVarietyToVariety,
   formatFarmCrop,
   mapManagementPlansToPlantings,
-} from '../../src/services/cropPlan/mapCropPlanRows.js';
+} from '../../src/services/cropPlan/readMapping.js';
 import { PlantingManagementPlanRow } from '../../src/services/cropPlan/locations.js';
 
 const TODAY = '2026-11-24';

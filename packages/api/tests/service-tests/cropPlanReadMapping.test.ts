@@ -20,7 +20,7 @@ import {
   mapCropVarietyToVariety,
   formatFarmCrop,
   mapManagementPlansToPlantings,
-} from '../../src/services/cropPlan/mapCropPlanRows.js';
+} from '../../src/services/cropPlan/readMapping.js';
 import { PlantingManagementPlanRow } from '../../src/services/cropPlan/locations.js';
 
 const TODAY = '2026-11-24';
@@ -83,6 +83,8 @@ const managementPlan = (overrides: Partial<ManagementPlanRow> = {}): ManagementP
   crop_variety: hiddenVariety,
   crop_management_plan: {
     already_in_ground: false,
+    is_seed: true,
+    needs_transplant: false,
     for_cover: null,
     seed_date: new Date('2027-05-01'),
     plant_date: null,
@@ -180,7 +182,9 @@ describe('mapManagementPlansToPlantings', () => {
       name: 'Lettuce spring 1',
       status: 'PLANNED',
       cover_crop: false,
+      starting_from: 'DIRECT_SEED',
       sowing_date: '2027-05-01',
+      planting_date: null,
       sowing_date_precision: 'DAY',
       approximate_age: null,
       harvest_date: '2027-06-20',
@@ -195,24 +199,74 @@ describe('mapManagementPlansToPlantings', () => {
     });
   });
 
-  test('maps a cover crop with a plant date and a termination date', () => {
+  test('maps a cover crop with a termination date', () => {
     const plan = managementPlan({
       crop_management_plan: {
         already_in_ground: false,
+        is_seed: true,
+        needs_transplant: false,
         for_cover: true,
-        seed_date: null,
-        plant_date: new Date('2027-05-10'),
+        seed_date: new Date('2027-05-10'),
+        plant_date: null,
         harvest_date: null,
         termination_date: new Date('2027-09-15'),
         planting_management_plans: [gardenRow],
       },
     });
     const [planting] = mapManagementPlansToPlantings([plan], [farmCrop], TODAY);
-    expect(planting.sowing_date).toBe('2027-05-10');
     expect(planting.harvest_date).toBeNull();
     expect(planting.termination_date).toBe('2027-09-15');
     expect(planting.cover_crop).toBe(true);
   });
+
+  test('sends a Seedling plan with both dates in their own fields', () => {
+    const plan = managementPlan();
+    const [planting] = mapManagementPlansToPlantings(
+      [
+        {
+          ...plan,
+          crop_management_plan: {
+            ...plan.crop_management_plan,
+            is_seed: false,
+            seed_date: new Date('2025-01-24'),
+            plant_date: new Date('2025-02-25'),
+          },
+        },
+      ],
+      [farmCrop],
+      TODAY,
+    );
+    expect(planting).toMatchObject({
+      starting_from: 'SEEDLING',
+      sowing_date: '2025-01-24',
+      planting_date: '2025-02-25',
+    });
+  });
+
+  test.each([
+    [true, false, 'DIRECT_SEED'],
+    [true, true, 'SEED_TRANSPLANT'],
+    [false, false, 'SEEDLING'],
+    [false, true, 'SEEDLING'],
+    [null, false, 'NOT_SURE'],
+    [null, true, 'NOT_SURE'],
+  ] as const)(
+    'is_seed %s and needs_transplant %s start from %s',
+    (is_seed, needs_transplant, startingFrom) => {
+      const plan = managementPlan();
+      const [planting] = mapManagementPlansToPlantings(
+        [
+          {
+            ...plan,
+            crop_management_plan: { ...plan.crop_management_plan, is_seed, needs_transplant },
+          },
+        ],
+        [farmCrop],
+        TODAY,
+      );
+      expect(planting.starting_from).toBe(startingFrom);
+    },
+  );
 
   test('passes the seed supplier and certification answers from the plan', () => {
     const [planting] = mapManagementPlansToPlantings(

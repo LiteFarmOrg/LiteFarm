@@ -34,7 +34,7 @@ import {
   type CropVarietyRow,
   type FarmCropRow,
   type ManagementPlanRow,
-} from './mapCropPlanRows.js';
+} from './readMapping.js';
 import { getPlantingStatus } from './status.js';
 import type { FarmCrop, Lifecycle, Planting, PlantingStatus } from './types.js';
 
@@ -201,25 +201,7 @@ const getTasksByPlan = async (management_plan_ids: number[]) => {
   return byPlan;
 };
 
-type PlanRowWithStartingFrom = ManagementPlanRow & {
-  crop_management_plan: ManagementPlanRow['crop_management_plan'] & {
-    is_seed: boolean | null;
-    needs_transplant: boolean;
-  };
-};
-
-const getStartingFrom = (row: PlanRowWithStartingFrom): StartingFrom | 'NOT_SURE' => {
-  if (row.crop_management_plan.is_seed === false) {
-    return 'SEEDLING';
-  }
-  if (row.crop_management_plan.is_seed === null) {
-    return 'NOT_SURE';
-  }
-  return row.crop_management_plan.needs_transplant ? 'SEED_TRANSPLANT' : 'DIRECT_SEED';
-};
-
 export type PlantingWithTasks = Planting & {
-  starting_from: StartingFrom | 'NOT_SURE';
   transplant_date: string | null;
   tasks: PlantingTask[];
 };
@@ -232,12 +214,11 @@ const withTasks = async (
   return plantings.map((planting) => {
     const row = rows.find(
       (plan) => plan.management_plan_id === planting.id,
-    ) as PlanRowWithStartingFrom & {
+    ) as ManagementPlanRow & {
       crop_management_plan: { transplant_date: Date | null };
     };
     return {
       ...planting,
-      starting_from: getStartingFrom(row),
       transplant_date: row.crop_management_plan.transplant_date
         ? row.crop_management_plan.transplant_date.toISOString().split('T')[0]
         : null,

@@ -21,6 +21,8 @@ export type PlantingStatus = (typeof PLANTING_STATUSES)[number];
 
 export type Lifecycle = 'ANNUAL' | 'PERENNIAL';
 
+export type StartingFrom = 'DIRECT_SEED' | 'SEED_TRANSPLANT' | 'SEEDLING' | 'NOT_SURE';
+
 export type SowingDatePrecision = 'DAY' | 'MONTH';
 
 export type Treated = 'YES' | 'NO' | 'NOT_SURE';
@@ -64,7 +66,9 @@ export interface Planting {
   name: string | null;
   status: PlantingStatus;
   cover_crop: boolean;
+  starting_from: StartingFrom;
   sowing_date: string | null;
+  planting_date: string | null;
   sowing_date_precision: SowingDatePrecision;
   approximate_age: string | null;
   harvest_date: string | null;

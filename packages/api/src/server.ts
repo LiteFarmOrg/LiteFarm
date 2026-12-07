@@ -218,6 +218,7 @@ app.set('json replacer', (key: string, value: string) => {
     'harvest_date',
     'issue_date',
     'plant_date',
+    'planting_date',
     'seed_date',
     'sowing_date',
     'start_date',

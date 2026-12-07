@@ -20,6 +20,7 @@ import type {
   Lifecycle,
   Planting,
   SowingDatePrecision,
+  StartingFrom,
   Treated,
   Variety,
 } from './types.js';
@@ -67,6 +68,8 @@ export interface ManagementPlanRow {
   crop_variety: CropVarietyRow;
   crop_management_plan: {
     already_in_ground: boolean;
+    is_seed: boolean | null;
+    needs_transplant: boolean;
     for_cover: boolean | null;
     seed_date: DateValue;
     plant_date: DateValue;
@@ -78,6 +81,19 @@ export interface ManagementPlanRow {
 
 const toDateString = (date: DateValue): string | null =>
   date ? date.toISOString().split('T')[0] : null;
+
+const getStartingFrom = ({
+  is_seed,
+  needs_transplant,
+}: ManagementPlanRow['crop_management_plan']): StartingFrom => {
+  if (is_seed === false) {
+    return 'SEEDLING';
+  }
+  if (is_seed === null) {
+    return 'NOT_SURE';
+  }
+  return needs_transplant ? 'SEED_TRANSPLANT' : 'DIRECT_SEED';
+};
 
 export const mapCropVarietyToVariety = (cropVariety: CropVarietyRow): Variety | null => {
   if (cropVariety.represents_crop) {
@@ -124,8 +140,9 @@ const mapManagementPlanToPlanting = (
     name: managementPlan.name,
     status: getPlantingStatus(managementPlan, today),
     cover_crop: cropManagementPlan.for_cover ?? false,
-    // Pending UX: a Seedling planting may also need plant_date ("Planting date" in Figma) (LF-5575)
-    sowing_date: toDateString(cropManagementPlan.seed_date ?? cropManagementPlan.plant_date),
+    starting_from: getStartingFrom(cropManagementPlan),
+    sowing_date: toDateString(cropManagementPlan.seed_date),
+    planting_date: toDateString(cropManagementPlan.plant_date),
     sowing_date_precision: managementPlan.sowing_date_precision,
     approximate_age: managementPlan.approximate_age,
     harvest_date: toDateString(cropManagementPlan.harvest_date),

@@ -141,12 +141,14 @@ export default function CropDetailsCards({ farmCrop }: { farmCrop: ProtoFarmCrop
           + Crop group
         </button>
       )}
-      <button
-        className={styles.addrow}
-        onClick={() => notInPrototype('Nominate for the LiteFarm catalogue')}
-      >
-        + Nominate for the LiteFarm catalogue
-      </button>
+      {custom && (
+        <button
+          className={styles.addrow}
+          onClick={() => notInPrototype('Nominate for the LiteFarm catalogue')}
+        >
+          + Nominate for the LiteFarm catalogue
+        </button>
+      )}
       {error && <p className={styles.errmsg}>{error}</p>}
     </div>
   );

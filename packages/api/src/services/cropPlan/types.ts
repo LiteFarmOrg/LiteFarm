@@ -17,8 +17,6 @@ import type { CropLifecycleType, IsTreated } from '../../models/types.js';
 
 export type DateValue = Date | null | undefined;
 
-// UX may change here: HARVESTED may be renamed & a cover crop may need its own word
-// Separate status for stale plantings may also be added
 export enum PlantingStatus {
   PLANNED = 'PLANNED',
   ACTIVE = 'ACTIVE',

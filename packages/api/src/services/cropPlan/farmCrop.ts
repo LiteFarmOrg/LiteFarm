@@ -13,13 +13,19 @@
  *  GNU General Public License for more details, see <https://www.gnu.org/licenses/>.
  */
 
-import type { Transaction } from 'objection';
+import type { Model, QueryBuilder, Transaction } from 'objection';
 import CropModel from '../../models/cropModel.js';
 import CropVarietyModel from '../../models/cropVarietyModel.js';
 import FarmCropModel from '../../models/farmCropModel.js';
+import ManagementPlanModel from '../../models/managementPlanModel.js';
 import { customError } from '../../util/customErrors.js';
 import type { CropLifecycleType } from '../../models/types.js';
-import type { FarmCropRecord } from './readMapping.js';
+import { formatFarmCrop } from './readMapping.js';
+import type { CropVarietyRow, FarmCropRecord, FarmCropRow } from './readMapping.js';
+import { countPlantingStatuses, getPlantingStatus } from './status.js';
+import type { PlanStatusRow } from './status.js';
+import type { FarmCropWithCounts } from './types.js';
+import { getFarmToday } from './farmToday.js';
 
 export interface FarmCropData {
   farm_id: string;
@@ -120,4 +126,54 @@ export const getCropVarietyIdForPlanting = async (
     throw customError('Variety does not belong to this farm crop');
   }
   return variety.crop_variety_id;
+};
+
+type PlanWithCrop = PlanStatusRow & { crop_variety: { crop_id: number } };
+
+export const getFarmCrops = async (farm_id: string): Promise<FarmCropWithCounts[]> => {
+  /* @ts-expect-error known issue with models */
+  const farmCrops: FarmCropRow[] = await FarmCropModel.query()
+    .whereNotDeleted()
+    .where({ farm_id })
+    .withGraphFetched('crop')
+    .orderBy('id');
+
+  /* @ts-expect-error known issue with models */
+  const cropVarieties: CropVarietyRow[] = await CropVarietyModel.query()
+    .context({ showHidden: true })
+    .whereNotDeleted()
+    .where({ farm_id });
+
+  /* @ts-expect-error known issue with models */
+  const plans: PlanWithCrop[] = await ManagementPlanModel.query()
+    .select(
+      'management_plan.start_date',
+      'management_plan.complete_date',
+      'management_plan.abandon_date',
+    )
+    .withGraphJoined('[crop_management_plan, crop_variety]', { joinOperation: 'innerJoin' })
+    .modifyGraph('crop_management_plan', (builder: QueryBuilder<Model>) =>
+      builder.select('already_in_ground'),
+    )
+    // Plans have no farm_id; this filter plus the inner join keeps only this farm's plans
+    .modifyGraph('crop_variety', (builder: QueryBuilder<Model>) =>
+      builder.select('crop_id').where({ farm_id, deleted: false }),
+    )
+    .whereNotDeleted();
+
+  const today = await getFarmToday(farm_id);
+
+  return farmCrops.map((farmCrop) => {
+    const statuses = plans
+      .filter((plan) => plan.crop_variety.crop_id === farmCrop.crop_id)
+      .map((plan) => getPlantingStatus(plan, today));
+
+    return {
+      ...formatFarmCrop(
+        farmCrop,
+        cropVarieties.filter(({ crop_id }) => crop_id === farmCrop.crop_id),
+      ),
+      counts: countPlantingStatuses(statuses),
+    };
+  });
 };

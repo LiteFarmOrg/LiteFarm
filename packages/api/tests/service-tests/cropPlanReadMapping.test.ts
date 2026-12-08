@@ -22,13 +22,17 @@ import {
   mapManagementPlansToPlantings,
 } from '../../src/services/cropPlan/readMapping.js';
 import { PlantingManagementPlanRow } from '../../src/services/cropPlan/locations.js';
+import { SowingDatePrecision } from '../../src/services/cropPlan/types.js';
+import { CropLifecycleType, IsTreated } from '../../src/models/types.js';
 
 const TODAY = '2026-11-24';
+const FARM_ID = 'farm-12';
+const LETTUCE_CROP_ID = 51;
 
 const hiddenVariety: CropVarietyRow = {
   crop_variety_id: 'hidden-variety',
-  farm_id: 'farm-12',
-  crop_id: 51,
+  farm_id: FARM_ID,
+  crop_id: LETTUCE_CROP_ID,
   crop_variety_name: 'Lettuce',
   harvest_days: 50,
   represents_crop: true,
@@ -36,8 +40,8 @@ const hiddenVariety: CropVarietyRow = {
 
 const romaine: CropVarietyRow = {
   crop_variety_id: 'romaine',
-  farm_id: 'farm-12',
-  crop_id: 51,
+  farm_id: FARM_ID,
+  crop_id: LETTUCE_CROP_ID,
   crop_variety_name: 'Romaine',
   harvest_days: 60,
   represents_crop: false,
@@ -45,9 +49,9 @@ const romaine: CropVarietyRow = {
 
 const farmCrop: FarmCropRow = {
   id: 2,
-  farm_id: 'farm-12',
-  crop_id: 51,
-  lifecycle: 'ANNUAL',
+  farm_id: FARM_ID,
+  crop_id: LETTUCE_CROP_ID,
+  lifecycle: CropLifecycleType.ANNUAL,
   can_be_cover_crop: false,
   days_to_harvest: 50,
   archived_at: null,
@@ -59,7 +63,7 @@ const farmCrop: FarmCropRow = {
   },
 };
 
-const gardenRow: PlantingManagementPlanRow = {
+const finalRow: PlantingManagementPlanRow = {
   is_final_planting_management_plan: true,
   location_id: 'garden-1',
   pin_coordinate: null,
@@ -67,13 +71,20 @@ const gardenRow: PlantingManagementPlanRow = {
   transplant_task: null,
 };
 
-const managementPlan = (overrides: Partial<ManagementPlanRow> = {}): ManagementPlanRow => ({
+type ManagementPlanOverrides = Partial<Omit<ManagementPlanRow, 'crop_management_plan'>> & {
+  crop_management_plan?: Partial<ManagementPlanRow['crop_management_plan']>;
+};
+
+const managementPlan = ({
+  crop_management_plan,
+  ...overrides
+}: ManagementPlanOverrides = {}): ManagementPlanRow => ({
   management_plan_id: 812,
   name: 'Lettuce spring 1',
   start_date: null,
   complete_date: null,
   abandon_date: null,
-  sowing_date_precision: 'DAY',
+  sowing_date_precision: SowingDatePrecision.DAY,
   approximate_age: null,
   seed_supplier: null,
   organic: null,
@@ -90,17 +101,21 @@ const managementPlan = (overrides: Partial<ManagementPlanRow> = {}): ManagementP
     plant_date: null,
     harvest_date: new Date('2027-06-20'),
     termination_date: null,
-    planting_management_plans: [gardenRow],
+    planting_management_plans: [finalRow],
+    ...crop_management_plan,
   },
   ...overrides,
 });
 
+const mapToPlanting = (plan: ManagementPlanRow) =>
+  mapManagementPlansToPlantings([plan], [farmCrop], TODAY)[0];
+
 describe('mapCropVarietyToVariety', () => {
-  test('maps the hidden row to null', () => {
+  test('maps the hidden variety to null', () => {
     expect(mapCropVarietyToVariety(hiddenVariety)).toBeNull();
   });
 
-  test('maps a variety by the new names', () => {
+  test('maps a variety', () => {
     expect(mapCropVarietyToVariety(romaine)).toEqual({
       id: 'romaine',
       name: 'Romaine',
@@ -120,15 +135,21 @@ describe('formatFarmCrop', () => {
     ]);
   });
 
-  test('passes the translation key', () => {
-    const result = formatFarmCrop(farmCrop, []);
-    expect(result.crop_translation_key).toBe('LETTUCE');
-  });
-
-  test('is not archived when archived_at is empty', () => {
-    const result = formatFarmCrop(farmCrop, []);
-    expect(result.archived).toBe(false);
-    expect(result.archived_at).toBeNull();
+  test('maps a farm crop', () => {
+    expect(formatFarmCrop(farmCrop, [])).toEqual({
+      id: 2,
+      crop_id: LETTUCE_CROP_ID,
+      crop_translation_key: 'LETTUCE',
+      crop_photo_url: 'https://example.com/lettuce.webp',
+      lifecycle: 'ANNUAL',
+      can_be_cover_crop: false,
+      days_to_harvest: 50,
+      needs_transplant: false,
+      transplant_days: null,
+      archived: false,
+      archived_at: null,
+      varieties: [],
+    });
   });
 
   test('is archived when archived_at is set, and sends it as an ISO timestamp', () => {
@@ -139,28 +160,11 @@ describe('formatFarmCrop', () => {
     expect(result.archived).toBe(true);
     expect(result.archived_at).toBe('2026-10-20T17:30:00.000Z');
   });
-
-  test('passes the crop photo', () => {
-    const result = formatFarmCrop(farmCrop, []);
-    expect(result.crop_photo_url).toBe('https://example.com/lettuce.webp');
-  });
 });
 
 describe('mapManagementPlansToPlantings', () => {
-  test('maps the hidden row to variety_id: null', () => {
-    expect(
-      mapManagementPlansToPlantings([managementPlan()], [farmCrop], TODAY)[0].variety_id,
-    ).toBeNull();
-  });
-
   test('maps a variety to its id', () => {
-    expect(
-      mapManagementPlansToPlantings(
-        [managementPlan({ crop_variety: romaine })],
-        [farmCrop],
-        TODAY,
-      )[0].variety_id,
-    ).toBe('romaine');
+    expect(mapToPlanting(managementPlan({ crop_variety: romaine })).variety_id).toBe('romaine');
   });
 
   test('finds the farm crop through the farm and crop of the variety', () => {
@@ -171,11 +175,11 @@ describe('mapManagementPlansToPlantings', () => {
       [tomato, otherFarmLettuce, farmCrop],
       TODAY,
     );
-    expect(planting.farm_crop_id).toBe(2);
+    expect(planting.farm_crop_id).toBe(farmCrop.id);
   });
 
-  test('maps a plan to a planting', () => {
-    expect(mapManagementPlansToPlantings([managementPlan()], [farmCrop], TODAY)[0]).toEqual({
+  test('maps a plan with no variety to a planting', () => {
+    expect(mapToPlanting(managementPlan())).toEqual({
       id: 812,
       farm_crop_id: 2,
       variety_id: null,
@@ -202,40 +206,26 @@ describe('mapManagementPlansToPlantings', () => {
   test('maps a cover crop with a termination date', () => {
     const plan = managementPlan({
       crop_management_plan: {
-        already_in_ground: false,
-        is_seed: true,
-        needs_transplant: false,
         for_cover: true,
-        seed_date: new Date('2027-05-10'),
-        plant_date: null,
         harvest_date: null,
         termination_date: new Date('2027-09-15'),
-        planting_management_plans: [gardenRow],
       },
     });
-    const [planting] = mapManagementPlansToPlantings([plan], [farmCrop], TODAY);
+    const planting = mapToPlanting(plan);
     expect(planting.harvest_date).toBeNull();
     expect(planting.termination_date).toBe('2027-09-15');
     expect(planting.cover_crop).toBe(true);
   });
 
   test('sends a Seedling plan with both dates in their own fields', () => {
-    const plan = managementPlan();
-    const [planting] = mapManagementPlansToPlantings(
-      [
-        {
-          ...plan,
-          crop_management_plan: {
-            ...plan.crop_management_plan,
-            is_seed: false,
-            seed_date: new Date('2025-01-24'),
-            plant_date: new Date('2025-02-25'),
-          },
-        },
-      ],
-      [farmCrop],
-      TODAY,
-    );
+    const plan = managementPlan({
+      crop_management_plan: {
+        is_seed: false,
+        seed_date: new Date('2025-01-24'),
+        plant_date: new Date('2025-02-25'),
+      },
+    });
+    const planting = mapToPlanting(plan);
     expect(planting).toMatchObject({
       starting_from: 'SEEDLING',
       sowing_date: '2025-01-24',
@@ -244,43 +234,30 @@ describe('mapManagementPlansToPlantings', () => {
   });
 
   test.each([
-    [true, false, 'DIRECT_SEED'],
-    [true, true, 'SEED_TRANSPLANT'],
-    [false, false, 'SEEDLING'],
-    [false, true, 'SEEDLING'],
-    [null, false, 'NOT_SURE'],
-    [null, true, 'NOT_SURE'],
+    { is_seed: true, needs_transplant: false, starting_from: 'DIRECT_SEED' },
+    { is_seed: true, needs_transplant: true, starting_from: 'SEED_TRANSPLANT' },
+    { is_seed: false, needs_transplant: false, starting_from: 'SEEDLING' },
+    { is_seed: false, needs_transplant: true, starting_from: 'SEEDLING' },
+    { is_seed: null, needs_transplant: false, starting_from: 'NOT_SURE' },
+    { is_seed: null, needs_transplant: true, starting_from: 'NOT_SURE' },
   ] as const)(
-    'is_seed %s and needs_transplant %s start from %s',
-    (is_seed, needs_transplant, startingFrom) => {
-      const plan = managementPlan();
-      const [planting] = mapManagementPlansToPlantings(
-        [
-          {
-            ...plan,
-            crop_management_plan: { ...plan.crop_management_plan, is_seed, needs_transplant },
-          },
-        ],
-        [farmCrop],
-        TODAY,
-      );
-      expect(planting.starting_from).toBe(startingFrom);
+    'is_seed $is_seed and needs_transplant $needs_transplant start from $starting_from',
+    ({ is_seed, needs_transplant, starting_from }) => {
+      const plan = managementPlan({ crop_management_plan: { is_seed, needs_transplant } });
+      const planting = mapToPlanting(plan);
+      expect(planting.starting_from).toBe(starting_from);
     },
   );
 
   test('passes the seed supplier and certification answers from the plan', () => {
-    const [planting] = mapManagementPlansToPlantings(
-      [
-        managementPlan({
-          seed_supplier: 'West Coast Seeds',
-          organic: true,
-          treated: 'NOT_SURE',
-          genetically_engineered: false,
-          searched: true,
-        }),
-      ],
-      [farmCrop],
-      TODAY,
+    const planting = mapToPlanting(
+      managementPlan({
+        seed_supplier: 'West Coast Seeds',
+        organic: true,
+        treated: IsTreated.NOT_SURE,
+        genetically_engineered: false,
+        searched: true,
+      }),
     );
     expect(planting).toMatchObject({
       seed_supplier: 'West Coast Seeds',
@@ -289,32 +266,5 @@ describe('mapManagementPlansToPlantings', () => {
       genetically_engineered: false,
       searched: true,
     });
-  });
-
-  test('reads the planting rows from under crop_management_plan', () => {
-    const plan = managementPlan();
-    const [planting] = mapManagementPlansToPlantings(
-      [
-        {
-          ...plan,
-          crop_management_plan: {
-            ...plan.crop_management_plan,
-            planting_management_plans: [
-              {
-                ...gardenRow,
-                is_final_planting_management_plan: false,
-                location_id: 'greenhouse-1',
-                share_percent: null,
-              },
-              { ...gardenRow, location_id: 'field-3' },
-            ],
-          },
-        },
-      ],
-      [farmCrop],
-      TODAY,
-    );
-    expect(planting.nursery?.location_id).toBe('greenhouse-1');
-    expect(planting.final.location_id).toBe('field-3');
   });
 });

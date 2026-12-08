@@ -13,7 +13,12 @@
  *  GNU General Public License for more details, see <https://www.gnu.org/licenses/>.
  */
 
-import { getPlantingStatus, PlanStatusRow } from '../../src/services/cropPlan/status.js';
+import {
+  countPlantingStatuses,
+  getPlantingStatus,
+  PlanStatusRow,
+} from '../../src/services/cropPlan/status.js';
+import { PlantingStatus } from '../../src/services/cropPlan/types.js';
 
 const TODAY = '2026-11-24';
 const EARLIER_PAST = new Date('2026-10-01');
@@ -84,5 +89,30 @@ describe('getPlantingStatus', () => {
 
   test('is PLANNED when already in the ground with a future start date', () => {
     expect(statusOf({ ...inGround, start_date: FUTURE })).toBe('PLANNED');
+  });
+});
+
+describe('countPlantingStatuses', () => {
+  test('counts each status', () => {
+    expect(
+      countPlantingStatuses([
+        PlantingStatus.ACTIVE,
+        PlantingStatus.PLANNED,
+        PlantingStatus.PLANNED,
+        PlantingStatus.HARVESTED,
+      ]),
+    ).toEqual({ active: 1, planned: 2, past: 1 });
+  });
+
+  test('counts HARVESTED and ABANDONED as past', () => {
+    expect(countPlantingStatuses([PlantingStatus.HARVESTED, PlantingStatus.ABANDONED])).toEqual({
+      active: 0,
+      planned: 0,
+      past: 2,
+    });
+  });
+
+  test('is all 0 for no statuses', () => {
+    expect(countPlantingStatuses([])).toEqual({ active: 0, planned: 0, past: 0 });
   });
 });

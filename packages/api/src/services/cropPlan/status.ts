@@ -14,7 +14,7 @@
  */
 
 import { PlantingStatus } from './types.js';
-import type { DateValue } from './types.js';
+import type { DateValue, PlantingCounts } from './types.js';
 import { toDateString } from '../../util/date.js';
 
 export interface PlanStatusRow {
@@ -45,4 +45,19 @@ export const getPlantingStatus = (plan: PlanStatusRow, today: string): PlantingS
     return PlantingStatus.ACTIVE;
   }
   return PlantingStatus.PLANNED;
+};
+
+const COUNT_KEY: Record<PlantingStatus, keyof PlantingCounts> = {
+  [PlantingStatus.ACTIVE]: 'active',
+  [PlantingStatus.PLANNED]: 'planned',
+  [PlantingStatus.HARVESTED]: 'past',
+  [PlantingStatus.ABANDONED]: 'past',
+};
+
+export const countPlantingStatuses = (statuses: PlantingStatus[]): PlantingCounts => {
+  const counts: PlantingCounts = { active: 0, planned: 0, past: 0 };
+  for (const status of statuses) {
+    counts[COUNT_KEY[status]] += 1;
+  }
+  return counts;
 };

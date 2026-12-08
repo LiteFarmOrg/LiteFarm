@@ -68,6 +68,14 @@ export interface FarmCrop {
   varieties: Variety[];
 }
 
+export interface PlantingCounts {
+  active: number;
+  planned: number;
+  past: number;
+}
+
+export type FarmCropWithCounts = FarmCrop & { counts: PlantingCounts };
+
 export interface Planting {
   id: number;
   farm_crop_id: number;

@@ -274,7 +274,13 @@ export const SelectInput = ({
 type Notice = { text: string; undecided?: string } | null;
 const NoticeContext = createContext<(text: string, undecided?: string) => void>(() => undefined);
 
-export const NoticeProvider = ({ children }: { children: ReactNode }) => {
+export const NoticeProvider = ({
+  children,
+  isCompactSideMenu,
+}: {
+  children: ReactNode;
+  isCompactSideMenu?: boolean;
+}) => {
   const [notice, setNotice] = useState<Notice>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   const show = useCallback((text: string, undecided?: string) => {
@@ -284,7 +290,7 @@ export const NoticeProvider = ({ children }: { children: ReactNode }) => {
   }, []);
   return (
     <NoticeContext.Provider value={show}>
-      <div className={styles.root}>
+      <div className={clsx(styles.root, isCompactSideMenu && styles.compactSideMenu)}>
         {children}
         {notice && (
           <div className={styles.toast} role="status" data-testid="not-in-prototype">

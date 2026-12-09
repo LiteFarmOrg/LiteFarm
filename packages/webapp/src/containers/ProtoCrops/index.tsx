@@ -24,9 +24,9 @@ import VarietyPage from './VarietyPage';
 import { LocationRecord, LocationsList } from './LocationPages';
 import { NoticeProvider } from './common';
 
-export default function ProtoCrops() {
+export default function ProtoCrops({ isCompactSideMenu }: { isCompactSideMenu?: boolean }) {
   return (
-    <NoticeProvider>
+    <NoticeProvider isCompactSideMenu={isCompactSideMenu}>
       <Routes>
         <Route index element={<CropsLanding />} />
         <Route path="add" element={<AddCropSearch />} />

@@ -279,7 +279,7 @@
 .ctabar {
   position: fixed;
   bottom: 0;
-  left: 50%;
+  left: calc((100vw - var(--global-side-menu-width)) / 2 + var(--global-side-menu-width));
   transform: translateX(-50%);
   width: 100%;
   max-width: 430px;
@@ -1387,7 +1387,7 @@
 
 .sheet {
   position: fixed;
-  left: 50%;
+  left: calc((100vw - var(--global-side-menu-width)) / 2 + var(--global-side-menu-width));
   transform: translateX(-50%);
   bottom: 0;
   width: 100%;
@@ -1401,6 +1401,14 @@
   gap: 14px;
   max-height: 88vh;
   overflow-y: auto;
+}
+
+.compactSideMenu .sheet,
+.compactSideMenu .ctabar,
+.compactSideMenu .toast {
+  left: calc(
+    (100vw - var(--global-compact-side-menu-width)) / 2 + var(--global-compact-side-menu-width)
+  );
 }
 
 .acts {
@@ -1484,7 +1492,7 @@
 
 .toast {
   position: fixed;
-  left: 50%;
+  left: calc((100vw - var(--global-side-menu-width)) / 2 + var(--global-side-menu-width));
   transform: translateX(-50%);
   bottom: 108px;
   z-index: 2100;

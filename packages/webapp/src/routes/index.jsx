@@ -260,7 +260,10 @@ const AppRouteGate = ({ userFarm, isInvitationFlow, isCompactSideMenu }) => {
           <Route path="/home" element={<Home />} />
           <Route path="/profile" element={<Account />} />
           <Route path="/consent" element={<ConsentForm />} />
-          <Route path="/proto/crops/*" element={<ProtoCrops />} />
+          <Route
+            path="/proto/crops/*"
+            element={<ProtoCrops isCompactSideMenu={isCompactSideMenu} />}
+          />
           <Route path="/crop_catalogue" element={<CropCatalogue />} />
           <Route path="/crop_varieties/crop/:crop_id" element={<CropVarieties />} />
           <Route path="/crop/:variety_id/detail" element={<CropDetail />} />

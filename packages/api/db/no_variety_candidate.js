@@ -67,12 +67,19 @@ const OLD_CROP_NAMES = [
 // pg_temp.normalize_name(name): lowercase, accents removed, only letters and digits kept.
 // e.g., 'Lime, sweet' → 'limesweet', ' Limão-Tahiti!' → 'limaotahiti', NULL → ''.
 // Lives in this connection's temporary schema, so it is never saved to the database.
+// COLLATE "und-x-icu" makes lower() and [:alnum:] follow Unicode rules instead of the database's
+// locale, so letters in any script count. Under the C locale only ASCII letters count, and a Hindi
+// name would normalize to ''.
 const createNormalizeNameFunction = async (knex) => {
   await knex.raw(`
     CREATE OR REPLACE FUNCTION pg_temp.normalize_name(name text) RETURNS text
     LANGUAGE sql IMMUTABLE AS $$
       SELECT regexp_replace(
-        translate(lower(coalesce(name, '')), 'áàâãäåéèêëíìîïóòôõöúùûüçñý', 'aaaaaaeeeeiiiiooooouuuucny'),
+        translate(
+          lower(coalesce(name, '') COLLATE "und-x-icu"),
+          'áàâãäåéèêëíìîïóòôõöúùûüçñý',
+          'aaaaaaeeeeiiiiooooouuuucny'
+        ),
         '[^[:alnum:]]', '', 'g'
       )
     $$

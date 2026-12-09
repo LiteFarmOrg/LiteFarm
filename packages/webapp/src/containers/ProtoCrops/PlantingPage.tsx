@@ -453,6 +453,12 @@ export default function PlantingPage() {
           it was {laterDone[2]}, it was {skippedStage[2]}. Is that right?
         </ForUx>
       )}
+      {skippedStage && next && (
+        <ForUx>
+          The button below still says &quot;{next.text}&quot;. Should it offer &quot;Log a
+          harvest&quot; instead?
+        </ForUx>
+      )}
       {update?.stages.includes('harvest') && (
         <ForUx>
           Yes, harvested also marks the open Seeding and Transplant tasks done, one sheet each with

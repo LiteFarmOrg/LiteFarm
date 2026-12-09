@@ -43,25 +43,29 @@ export function PurePlantingTask({
         </Main>
       )}
 
-      <Main style={{ marginBottom: '24px' }}>
-        {isPlantTask ? t('ADD_TASK.PLANTING_METHOD') : t('ADD_TASK.TRANSPLANT_METHOD')}:{' '}
-        {plantingMethodTranslation[plantingMethod]}{' '}
-      </Main>
+      {plantingMethodForm[plantingMethod] && (
+        <>
+          <Main style={{ marginBottom: '24px' }}>
+            {isPlantTask ? t('ADD_TASK.PLANTING_METHOD') : t('ADD_TASK.TRANSPLANT_METHOD')}:{' '}
+            {plantingMethodTranslation[plantingMethod]}{' '}
+          </Main>
 
-      {plantingMethodForm[plantingMethod]({
-        system,
-        locationSize,
-        yieldPerArea,
-        register,
-        getValues,
-        watch,
-        control,
-        setValue,
-        errors,
-        prefix: `${taskType}.planting_management_plan`,
-        crop_variety,
-        disabled,
-      })}
+          {plantingMethodForm[plantingMethod]({
+            system,
+            locationSize,
+            yieldPerArea,
+            register,
+            getValues,
+            watch,
+            control,
+            setValue,
+            errors,
+            prefix: `${taskType}.planting_management_plan`,
+            crop_variety,
+            disabled,
+          })}
+        </>
+      )}
     </>
   );
 }

@@ -44,7 +44,7 @@ export const useReadonlyTask = (task_id) => {
       task.pinCoordinates.push(pin_coordinate);
       task.managementPlansByPinCoordinate[getLocationName({ pin_coordinate }, 6)] =
         getManagementPlanTile(managementPlan, tasksByManagementPlanId);
-    } else {
+    } else if (prev_planting_management_plan.location) {
       task.managementPlansByLocation[prev_planting_management_plan.location_id] = [
         getManagementPlanTile(managementPlan, tasksByManagementPlanId),
       ];

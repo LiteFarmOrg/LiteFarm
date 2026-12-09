@@ -105,7 +105,7 @@ describe('findOrCreateFarmCrop', () => {
     });
 
     const farmCrop = await knex.transaction((trx) =>
-      findOrCreateFarmCrop(trx, user_id, farm_id, crop.crop_id),
+      findOrCreateFarmCrop(trx, user_id, { farm_id, crop_id: crop.crop_id }),
     );
 
     expect(farmCrop.id).toBe(existing.id);

@@ -187,17 +187,24 @@ export default function CropsLanding() {
           <div className={styles.sectionHead}>
             <h2>Archived crops</h2>
           </div>
-          <div className={styles.rows}>
+          <div className={styles.grid}>
             {archived.map((farmCrop) => (
               <Link
                 key={farmCrop.id}
                 to={`${BASE}/${farmCrop.id}`}
-                className={clsx(styles.row, styles.rowMuted)}
+                className={clsx(styles.tile, styles.tileArchived)}
                 data-testid={`archived-crop-${farmCrop.id}`}
               >
-                <span className={styles.main}>
-                  <span className={styles.t}>{cropName(farmCrop)}</span>
-                  <span className={styles.m}>{varietiesText(farmCrop)}</span>
+                <span className={styles.ph}>
+                  <CropThumb
+                    src={photoOf(farmCrop, catalogue)}
+                    name={cropName(farmCrop)}
+                    className=""
+                  />
+                </span>
+                <span className={styles.info}>
+                  <span className={styles.nm}>{cropName(farmCrop)}</span>
+                  <span className={styles.mt}>{varietiesText(farmCrop)}</span>
                 </span>
               </Link>
             ))}

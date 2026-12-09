@@ -128,6 +128,11 @@ export default function CropsLanding() {
           </button>
         ))}
       </div>
+      <ForUx>
+        Active, Planned and Past count plantings, but Crops without a plan counts crops. So a tapped
+        tile can show fewer crop cards than its number, and a crop can show under both Active and
+        Past. Is that intended?
+      </ForUx>
       <div className={styles.section}>
         <div className={styles.sectionHead}>
           <h2>{filterLabel ?? 'Your crops'}</h2>

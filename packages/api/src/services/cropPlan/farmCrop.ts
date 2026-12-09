@@ -27,6 +27,7 @@ export interface FarmCropData {
   lifecycle?: CropLifecycleType | null;
   can_be_cover_crop?: boolean;
   days_to_harvest?: number | null;
+  hs_code_id?: string | number | null;
 }
 
 export const createFarmCrop = async (
@@ -58,6 +59,7 @@ export const createFarmCrop = async (
       needs_transplant: crop.needs_transplant,
       transplant_days: crop.transplant_days,
       harvest_days: farmCrop.days_to_harvest,
+      hs_code_id: farmCrop.hs_code_id,
       ...(crop.crop_photo_url && { crop_variety_photo_url: crop.crop_photo_url }),
     });
 

@@ -87,6 +87,7 @@ const cropController = {
           lifecycle: cropVariety.lifecycle,
           can_be_cover_crop: cropVariety.can_be_cover_crop,
           days_to_harvest: cropVariety.harvest_days,
+          hs_code_id: cropVariety.hs_code_id,
         });
         const newVariety = await baseController.postWithResponse(
           CropVarietyModel,

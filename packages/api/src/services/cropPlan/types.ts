@@ -61,6 +61,7 @@ export interface FarmCrop {
   lifecycle: CropLifecycleType | null;
   can_be_cover_crop: boolean;
   days_to_harvest: number | null;
+  hs_code_id: string | null;
   needs_transplant: boolean | null;
   transplant_days: number | null;
   archived: boolean;

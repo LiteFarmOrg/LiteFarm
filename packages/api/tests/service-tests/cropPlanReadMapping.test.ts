@@ -54,6 +54,7 @@ const farmCrop: FarmCropRow = {
   lifecycle: CropLifecycleType.ANNUAL,
   can_be_cover_crop: false,
   days_to_harvest: 50,
+  hs_code_id: '0705110000',
   archived_at: null,
   crop: {
     crop_translation_key: 'LETTUCE',
@@ -144,6 +145,7 @@ describe('formatFarmCrop', () => {
       lifecycle: 'ANNUAL',
       can_be_cover_crop: false,
       days_to_harvest: 50,
+      hs_code_id: '0705110000',
       needs_transplant: false,
       transplant_days: null,
       archived: false,

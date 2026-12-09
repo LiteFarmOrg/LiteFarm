@@ -147,7 +147,7 @@ export type ChipStatus = PlantingStatus | 'COMPLETED' | 'NEEDS';
 const CHIP_TEXT: Record<ChipStatus, string> = {
   PLANNED: 'Planned',
   ACTIVE: 'Active',
-  HARVESTED: 'Past',
+  HARVESTED: 'Harvested',
   ABANDONED: 'Abandoned',
   COMPLETED: 'Completed',
   NEEDS: 'No plan',

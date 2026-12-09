@@ -380,7 +380,11 @@ export function* getManagementPlansSaga() {
 
   try {
     yield call(onLoadingManagementPlanAndPlantingMethodStartSaga);
-    const result = yield call(axios.get, managementPlanURL + '/farm/' + farm_id, header);
+    const result = yield call(
+      axios.get,
+      managementPlanURL + '/farm/' + farm_id + '?allow_empty=true',
+      header,
+    );
     yield call(getAllManagementPlanAndPlantingMethodSuccessSaga, { payload: result.data });
   } catch (e) {
     if (e.response?.status === 404) {

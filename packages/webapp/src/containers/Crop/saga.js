@@ -45,7 +45,11 @@ export function* getExpiredManagementPlansSaga() {
 
   try {
     yield put(onLoadingManagementPlanStart());
-    const result = yield call(axios.get, managementPlanURL + '/expired/farm/' + farm_id, header);
+    const result = yield call(
+      axios.get,
+      managementPlanURL + '/expired/farm/' + farm_id + '?allow_empty=true',
+      header,
+    );
     yield call(getManagementPlanAndPlantingMethodSuccessSaga, { payload: [result.data] });
   } catch (e) {
     yield put(onLoadingManagementPlanFail());

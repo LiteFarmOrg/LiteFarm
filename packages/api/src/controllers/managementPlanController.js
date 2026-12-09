@@ -730,7 +730,14 @@ const managementPlanController = {
           .findById(management_plan_id)
           .withGraphFetched(planGraphFetchedQueryString, graphJoinedOptions);
         return managementPlan
-          ? res.status(200).send(removeCropVarietyFromManagementPlan(managementPlan))
+          ? res
+              .status(200)
+              .send(
+                fillEmptyPlantingRowsForOldApps(
+                  removeCropVarietyFromManagementPlan(managementPlan),
+                  req,
+                ),
+              )
           : res.status(404).send('Management plan not found');
       } catch (error) {
         console.log(error);
@@ -756,7 +763,9 @@ const managementPlanController = {
           harvestedPlans,
         );
         return managementPlans?.length
-          ? res.status(200).send(transformedPlans)
+          ? res
+              .status(200)
+              .send(transformedPlans.map((plan) => fillEmptyPlantingRowsForOldApps(plan, req)))
           : res.status(404).send('Management plan not found');
       } catch (error) {
         console.log(error);
@@ -779,7 +788,13 @@ const managementPlanController = {
           .andWhere('harvest_date', '>=', date);
 
         return managementPlans?.length
-          ? res.status(200).send(removeCropVarietyFromManagementPlans(managementPlans))
+          ? res
+              .status(200)
+              .send(
+                removeCropVarietyFromManagementPlans(managementPlans).map((plan) =>
+                  fillEmptyPlantingRowsForOldApps(plan, req),
+                ),
+              )
           : res.status(404).send('Management plan not found');
       } catch (error) {
         console.log(error);
@@ -798,7 +813,13 @@ const managementPlanController = {
           .where('crop_variety.farm_id', farm_id)
           .andWhere(raw('harvest_date < now()'));
         return managementPlans?.length
-          ? res.status(200).send(removeCropVarietyFromManagementPlans(managementPlans))
+          ? res
+              .status(200)
+              .send(
+                removeCropVarietyFromManagementPlans(managementPlans).map((plan) =>
+                  fillEmptyPlantingRowsForOldApps(plan, req),
+                ),
+              )
           : res.status(404).send('Management plan not found');
       } catch (error) {
         console.error(error);
@@ -812,6 +833,25 @@ const managementPlanController = {
       return res.sendStatus(200);
     };
   },
+};
+
+const OLD_APP_STAND_IN_METHOD = 'BROADCAST_METHOD';
+
+const fillEmptyPlantingRowsForOldApps = (managementPlan, req) => {
+  if (req.query.allow_empty === 'true') {
+    return managementPlan;
+  }
+  const rows = managementPlan?.crop_management_plan?.planting_management_plans ?? [];
+  const final = rows.find((row) => row.is_final_planting_management_plan) ?? rows[rows.length - 1];
+  for (const row of rows) {
+    if (!row.planting_method) {
+      row.planting_method = OLD_APP_STAND_IN_METHOD;
+    }
+    if (!row.location_id && !row.pin_coordinate && final?.location_id) {
+      row.location_id = final.location_id;
+    }
+  }
+  return managementPlan;
 };
 
 const planGraphFetchedQueryString =

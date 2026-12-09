@@ -138,6 +138,10 @@ export const PureTaskTypeSelection = ({
       return false;
     }
 
+    if (isTaskType(taskType, 'TRANSPLANT_TASK')) {
+      return false;
+    }
+
     if (farm_id === null && supportedTaskTypes.has(task_translation_key)) {
       // If trying to make a task through the crop management plan 'Add Task' link -- exclude animal tasks from selection for now
       if (isMakingCropTask) {

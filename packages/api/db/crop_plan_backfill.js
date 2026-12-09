@@ -44,16 +44,16 @@ const QUANTITY_KIND = `
 /**
  * Inserts a farm_crop for every crop a farm has a non-deleted variety of, unless the farm already
  * has one. Its values are copied from the farm's most-planned variety of that crop; an empty
- * can_be_cover_crop becomes false, because farm_crop requires one. Each new row's id is logged to
- * migration_deletion_logs under migrationName as { id, inserted: true }, so the migration's down()
- * knows which rows it created.
+ * can_be_cover_crop becomes false, because farm_crop requires one, and an empty HS code falls back
+ * to the catalogue crop's. Each new row's id is logged to migration_deletion_logs under
+ * migrationName as { id, inserted: true }, so the migration's down() knows which rows it created.
  */
 export const insertMissingFarmCrops = async (knex, migrationName) => {
   await knex.raw(
     `
     WITH inserted AS (
       INSERT INTO farm_crop (
-        farm_id, crop_id, lifecycle, can_be_cover_crop, days_to_harvest,
+        farm_id, crop_id, lifecycle, can_be_cover_crop, days_to_harvest, hs_code_id,
         created_by_user_id, updated_by_user_id
       )
       SELECT DISTINCT ON (cv.farm_id, cv.crop_id)
@@ -62,9 +62,11 @@ export const insertMissingFarmCrops = async (knex, migrationName) => {
         cv.lifecycle,
         COALESCE(cv.can_be_cover_crop, false),
         cv.harvest_days,
+        COALESCE(cv.hs_code_id, c.hs_code_id),
         '1',
         '1'
       FROM crop_variety cv
+      JOIN crop c ON c.crop_id = cv.crop_id
       LEFT JOIN ${PLAN_COUNTS} plan_counts ON plan_counts.crop_variety_id = cv.crop_variety_id
       WHERE cv.deleted = false
       ORDER BY cv.farm_id, cv.crop_id, ${MOST_PLANNED_FIRST}
@@ -258,8 +260,8 @@ export const mergeNoVarietyCandidates = async (knex, migrationName) => {
 
 /**
  * Inserts a hidden "No variety" row for every farm crop that has none yet, mirroring
- * createFarmCrop: named after the crop, with the farm crop's lifecycle, cover crop and days to
- * harvest, and the crop's transplant values and photo. Each new row's id is logged to
+ * createFarmCrop: named after the crop, with the farm crop's lifecycle, cover crop, days to harvest
+ * and HS code, and the crop's transplant values and photo. Each new row's id is logged to
  * migration_deletion_logs under migrationName as { crop_variety_id, inserted: true }, so the
  * migration's down() knows which rows it created.
  */
@@ -269,7 +271,7 @@ export const insertMissingHiddenRows = async (knex, migrationName) => {
     WITH inserted AS (
       INSERT INTO crop_variety (
         farm_id, crop_id, crop_variety_name, represents_crop, lifecycle, can_be_cover_crop,
-        needs_transplant, transplant_days, harvest_days, crop_variety_photo_url,
+        needs_transplant, transplant_days, harvest_days, hs_code_id, crop_variety_photo_url,
         created_by_user_id, updated_by_user_id, created_at, updated_at
       )
       SELECT
@@ -283,6 +285,7 @@ export const insertMissingHiddenRows = async (knex, migrationName) => {
         c.needs_transplant,
         c.transplant_days,
         fc.days_to_harvest,
+        fc.hs_code_id,
         c.crop_photo_url,
         '1',
         '1',

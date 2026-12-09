@@ -60,6 +60,7 @@ describe('createFarmCrop', () => {
       lifecycle: CropLifecycleType.PERENNIAL,
       can_be_cover_crop: true,
       days_to_harvest: 60,
+      hs_code_id: 70700,
     });
 
     const farmCropRows = await knex('farm_crop').where({ farm_id, crop_id: crop.crop_id });
@@ -74,6 +75,7 @@ describe('createFarmCrop', () => {
       lifecycle: 'PERENNIAL',
       can_be_cover_crop: true,
       harvest_days: 60,
+      hs_code_id: '70700',
       needs_transplant: crop.needs_transplant,
       transplant_days: crop.transplant_days,
       created_by_user_id: user_id,

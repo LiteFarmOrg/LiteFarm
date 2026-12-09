@@ -36,6 +36,7 @@ export interface FarmCropRecord {
   lifecycle: CropLifecycleType | null;
   can_be_cover_crop: boolean;
   days_to_harvest: number | null;
+  hs_code_id: string | null;
   archived_at: Date | null;
 }
 
@@ -110,6 +111,7 @@ export const formatFarmCrop = (
   lifecycle: farmCrop.lifecycle,
   can_be_cover_crop: farmCrop.can_be_cover_crop,
   days_to_harvest: farmCrop.days_to_harvest,
+  hs_code_id: farmCrop.hs_code_id,
   needs_transplant: farmCrop.crop.needs_transplant,
   transplant_days: farmCrop.crop.transplant_days,
   archived: farmCrop.archived_at !== null,

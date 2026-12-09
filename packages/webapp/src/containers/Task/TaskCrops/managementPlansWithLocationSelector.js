@@ -70,6 +70,24 @@ export const managementPlansWithCurrentLocationSelector = createSelector(
               managementPlans[index].location = planting_management_plan?.location;
               managementPlans[index].planting_management_plan = planting_management_plan;
             }
+            const current = managementPlans[index].planting_management_plan;
+            const final = plantingManagementPlanByManagementPlanEntities[management_plan_id]?.find(
+              (row) =>
+                row.is_final_planting_management_plan &&
+                row.location_id &&
+                row.location_id !== managementPlans[index].location?.location_id,
+            );
+            if (final) {
+              managementPlans[index].rowsByLocation = {
+                ...(managementPlans[index].location?.location_id && {
+                  [managementPlans[index].location.location_id]: {
+                    location: managementPlans[index].location,
+                    planting_management_plan: current,
+                  },
+                }),
+                [final.location_id]: { location: final.location, planting_management_plan: final },
+              };
+            }
           }
         }
       });

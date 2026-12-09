@@ -20,19 +20,23 @@ export const useManagementPlanTilesByLocationIds = (locationIds = [], management
     () =>
       managementPlanIds.reduce((managementPlansByLocationIds, management_plan_id) => {
         const managementPlan = managementPlanEntities[management_plan_id];
-        const { location_id } =
-          locationIds.find(({ location_id }) => {
-            if (managementPlan?.location?.location_id === location_id) {
-              return true;
-            }
-            return false;
-          }) || {};
-        if (location_id) {
-          if (!managementPlansByLocationIds[location_id])
-            managementPlansByLocationIds[location_id] = [];
-          managementPlansByLocationIds[location_id].push(
-            getManagementPlanTile(managementPlan, tasksByManagementPlanId),
-          );
+        const places = managementPlan?.rowsByLocation
+          ? Object.values(managementPlan.rowsByLocation)
+          : [{ location: managementPlan?.location }];
+        for (const place of places) {
+          const { location_id } =
+            locationIds.find(({ location_id }) => place.location?.location_id === location_id) ||
+            {};
+          if (location_id) {
+            if (!managementPlansByLocationIds[location_id])
+              managementPlansByLocationIds[location_id] = [];
+            managementPlansByLocationIds[location_id].push(
+              getManagementPlanTile(
+                place.planting_management_plan ? { ...managementPlan, ...place } : managementPlan,
+                tasksByManagementPlanId,
+              ),
+            );
+          }
         }
         return managementPlansByLocationIds;
       }, {}),

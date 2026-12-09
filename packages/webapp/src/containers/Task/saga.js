@@ -492,6 +492,13 @@ export function* getAllTasksSuccessSaga({ payload: tasks }) {
   yield handleGetTasksSuccess(tasks, true);
 }
 
+const getPlantingManagementPlanAt = (managementPlan, locationIds = []) => {
+  const location_id = locationIds.find((id) => managementPlan.rowsByLocation?.[id]);
+  return location_id
+    ? managementPlan.rowsByLocation[location_id].planting_management_plan
+    : managementPlan.planting_management_plan;
+};
+
 export const getPostTaskBody = (data, endpoint, managementPlanWithCurrentLocationEntities) => {
   return getObjectInnerValues(
     produce(data, (data) => {
@@ -501,9 +508,10 @@ export const getPostTaskBody = (data, endpoint, managementPlanWithCurrentLocatio
       }
       data.wage_at_moment = data.override_hourly_wage ? data.wage_at_moment : null;
       data.managementPlans = data.managementPlans?.map(({ management_plan_id }) => ({
-        planting_management_plan_id:
-          managementPlanWithCurrentLocationEntities[management_plan_id].planting_management_plan
-            .planting_management_plan_id,
+        planting_management_plan_id: getPlantingManagementPlanAt(
+          managementPlanWithCurrentLocationEntities[management_plan_id],
+          data.locations?.map(({ location_id }) => location_id),
+        ).planting_management_plan_id,
       }));
       delete data['show_wild_crop'];
       if (data.animalIds) {
@@ -536,9 +544,10 @@ const getPostHarvestTaskBody = (data, endpoint, managementPlanWithCurrentLocatio
       locations: location_id === 'PIN_LOCATION' ? undefined : [{ location_id }],
       managementPlans: [
         {
-          planting_management_plan_id:
-            managementPlanWithCurrentLocationEntities[management_plan_id].planting_management_plan
-              .planting_management_plan_id,
+          planting_management_plan_id: getPlantingManagementPlanAt(
+            managementPlanWithCurrentLocationEntities[management_plan_id],
+            [location_id],
+          ).planting_management_plan_id,
         },
       ],
       notes: harvest_task.notes,

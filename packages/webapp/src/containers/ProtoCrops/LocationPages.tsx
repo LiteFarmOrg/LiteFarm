@@ -241,6 +241,11 @@ export function LocationRecord() {
       <div className={styles.section}>
         <div className={styles.sectionHead}>
           <h2>Growing and planned here</h2>
+          {live.length > 0 && !editing && (
+            <button className={styles.link} onClick={openEditor} data-testid="edit-shares">
+              Edit shares ›
+            </button>
+          )}
         </div>
         {isLoading && <div className={styles.sk} />}
         {live.length > 0 && (
@@ -353,10 +358,7 @@ export function LocationRecord() {
         )}
         {!editing && over && (
           <p className={clsx(styles.peakLine, styles.peakOver)} data-testid="overlap-line">
-            {rangeText(peak.from, peak.to)}: {pct(peak.sum)}. Fine if these crops share the space.{' '}
-            <button className={styles.link} onClick={openEditor} data-testid="edit-shares">
-              Edit shares ›
-            </button>
+            {rangeText(peak.from, peak.to)}: {pct(peak.sum)}. Fine if these crops share the space.
           </p>
         )}
         {!editing && !over && live.length > 1 && !allAtOnce && (
@@ -370,16 +372,6 @@ export function LocationRecord() {
             <UxLink /> has no Unassigned row and says &quot;At most {pct(peak.sum)} at any one
             time&quot; instead
           </FigmaVsUx>
-        )}
-        {live.length > 1 && !editing && (
-          <>
-            <FigmaVsUx>
-              <FigmaLink node="85809:89769" />: Edit shares appears only when the shares add up past
-              100%; <UxLink /> also has an Edit shares link beside the heading whenever two or more
-              plantings are here
-            </FigmaVsUx>
-            <ForUx>Is Edit shares always there, or only when the shares add up past 100%?</ForUx>
-          </>
         )}
         {editing && (
           <FigmaVsUx>

@@ -219,17 +219,20 @@ export const DateInput = ({
   onChange,
   testId,
   error,
+  max,
 }: {
   value: string;
   onChange: (value: string) => void;
   testId?: string;
   error?: boolean;
+  max?: string;
 }) => (
   <div className={clsx(styles.inp, error && styles.inpErr)}>
     <CalendarIcon />
     <input
       type="date"
       value={value}
+      max={max}
       onChange={(event) => onChange(event.target.value)}
       data-testid={testId}
     />

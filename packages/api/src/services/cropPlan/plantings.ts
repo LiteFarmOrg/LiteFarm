@@ -1007,6 +1007,77 @@ export const assignToCompleterIfUnassigned = async (task_id: number | string, us
     .whereNull('assignee_user_id')
     .update({ assignee_user_id: user_id, updated_by_user_id: user_id });
 
+export const followConfirmedDate = async (
+  trx: Transaction,
+  user_id: string,
+  task_id: number,
+  typeOfTask: 'plant_task' | 'transplant_task',
+  complete_date: string,
+) => {
+  const link = await trx(typeOfTask).where({ task_id }).first();
+  if (!link) {
+    return;
+  }
+  const plan = await trx('planting_management_plan as pmp')
+    .join('management_plan as mp', 'mp.management_plan_id', 'pmp.management_plan_id')
+    .join('crop_variety as cv', 'cv.crop_variety_id', 'mp.crop_variety_id')
+    .where('pmp.planting_management_plan_id', link.planting_management_plan_id)
+    .select(
+      'mp.management_plan_id',
+      'cv.farm_id',
+      'cv.crop_id',
+      'cv.represents_crop',
+      'cv.harvest_days',
+    )
+    .first();
+  if (!plan) {
+    return;
+  }
+  const [planting] = await getPlantings(plan.farm_id, { ids: [plan.management_plan_id] });
+  const isPlant = typeOfTask === 'plant_task';
+  const plannedTask = planting?.tasks.find(
+    (task) => task.type === (isPlant ? 'PLANT_TASK' : 'TRANSPLANT_TASK'),
+  );
+  if (!planting || plannedTask?.task_id !== task_id) {
+    return;
+  }
+  const day = complete_date.slice(0, 10);
+  const planned = (isPlant ? startOf(planting) : planting.transplant_date)?.slice(0, 10);
+  if (planned === day) {
+    return;
+  }
+  await trx('crop_management_plan')
+    .where({ management_plan_id: planting.id })
+    .update(
+      isPlant
+        ? planting.starting_from === 'SEEDLING'
+          ? { plant_date: day }
+          : { seed_date: day }
+        : { transplant_date: day },
+    );
+  const goesIntoFinal = !isPlant || planting.starting_from !== 'SEED_TRANSPLANT';
+  const harvest = planting.tasks.find((task) => task.type === 'HARVEST_TASK');
+  if (planting.cover_crop || !goesIntoFinal || !harvest || harvest.completed || harvest.abandoned) {
+    return;
+  }
+  const farmCrop = await trx('farm_crop')
+    .where({ farm_id: plan.farm_id, crop_id: plan.crop_id })
+    .first();
+  const days = plan.represents_crop
+    ? farmCrop?.days_to_harvest
+    : (plan.harvest_days ?? farmCrop?.days_to_harvest);
+  if (days == null) {
+    return;
+  }
+  const harvest_date = addDays(day, days);
+  await trx('crop_management_plan')
+    .where({ management_plan_id: planting.id })
+    .update({ harvest_date });
+  await trx('task')
+    .where({ task_id: harvest.task_id })
+    .update({ due_date: harvest_date, ...audit(user_id) });
+};
+
 export const isTerminationTask = async (task_id: number) =>
   Boolean(
     await knex('field_work_task')

@@ -23,6 +23,7 @@ import {
   useSetSeedlingLocationMutation,
   useCompleteTaskMutation,
   useDeletePlantingMutation,
+  useEditPlantingMutation,
   useGetFarmCropsQuery,
   useGetPlantingQuery,
   useGetPlantingsQuery,
@@ -119,8 +120,11 @@ export default function PlantingPage() {
   const [deletePlanting, { isLoading: deleting }] = useDeletePlantingMutation();
 
   const [dialog, setDialog] = useState<
-    'harvest' | 'abandon' | 'menu' | 'seedling' | 'edit' | 'variety' | 'delete' | null
+    'harvest' | 'abandon' | 'menu' | 'seedling' | 'edit' | 'variety' | 'delete' | 'mark' | null
   >(null);
+  const [markDate, setMarkDate] = useState(today());
+  const [markLocation, setMarkLocation] = useState('');
+  const [editPlanting, { isLoading: moving }] = useEditPlantingMutation();
   const [planAhead, setPlanAhead] = useState<(typeof PLAN_AHEAD)[number] | null>(null);
   const [seedlingPick, setSeedlingPick] = useState('');
   const [harvestDate, setHarvestDate] = useState(today());
@@ -185,7 +189,46 @@ export default function PlantingPage() {
       setDialog('harvest');
       return;
     }
+    if (next.path === 'plant_task' || next.path === 'transplant_task') {
+      openMark();
+      return;
+    }
     await run(next.path, next.task.task_id, { complete_date: today() });
+  };
+
+  const openMark = () => {
+    setError('');
+    setMarkDate(today());
+    setMarkLocation(planting.final.location_id ?? '');
+    setDialog('mark');
+  };
+
+  const saveMark = async () => {
+    if (!next) {
+      return;
+    }
+    if (markDate > today()) {
+      setError('The date can’t be in the future.');
+      return;
+    }
+    if (
+      next.path === 'transplant_task' &&
+      markLocation &&
+      markLocation !== planting.final.location_id
+    ) {
+      const result = await editPlanting({
+        id,
+        final: { location_id: markLocation, share_percent: planting.final.share_percent ?? 100 },
+        location_change: 'CORRECTION',
+      });
+      if ('error' in result) {
+        setError(errorText(result.error));
+        return;
+      }
+    }
+    if (await run(next.path, next.task.task_id, { complete_date: markDate })) {
+      setDialog(null);
+    }
   };
 
   const saveHarvest = async () => {
@@ -298,32 +341,13 @@ export default function PlantingPage() {
           Who can tap Mark as …: anyone on the farm, workers included, or only some roles?
         </ForUx>
       )}
-      {next?.text === 'Mark as planted' && (
-        <>
-          <ForUx>Does Mark as planted ask when it was planted, or use today?</ForUx>
-          <ForDevs>
-            Which today do the Mark as … buttons send: the device&apos;s date or the farm&apos;s?
-            The API works out status with the farm&apos;s
-          </ForDevs>
-        </>
-      )}
       {next?.text === 'Mark as transplanted' && (
-        <>
-          <p className={styles.help} style={{ marginTop: -8 }}>
-            Seedlings are in{' '}
-            {planting.nursery?.location_id ? nameOf(planting.nursery.location_id) : 'the nursery'}.
-            Transplant into {nameOf(planting.final.location_id)} planned for{' '}
-            {formatShort(planting.transplant_date)}.
-          </p>
-          <ForUx>
-            Does Mark as transplanted ask when it was transplanted? Done early, do the transplant
-            date and the harvest estimate move?
-          </ForUx>
-          <FigmaVsUx>
-            <FigmaLink node="87162:9104" />: nothing moves when transplanted early; <UxLink />: the
-            transplant date becomes today and draft tasks follow
-          </FigmaVsUx>
-        </>
+        <p className={styles.help} style={{ marginTop: -8 }}>
+          Seedlings are in{' '}
+          {planting.nursery?.location_id ? nameOf(planting.nursery.location_id) : 'the nursery'}.
+          Transplant into {nameOf(planting.final.location_id)} planned for{' '}
+          {formatShort(planting.transplant_date)}.
+        </p>
       )}
       {next?.text === 'Mark as terminated' && (
         <ForUx>How does a cover crop planting end? No screen draws it</ForUx>
@@ -687,6 +711,58 @@ export default function PlantingPage() {
                 Delete planting
               </button>
             )}
+          </div>
+        </Sheet>
+      )}
+
+      {dialog === 'mark' && next && (
+        <Sheet onClose={() => setDialog(null)}>
+          <h2>{next.text}</h2>
+          <p className={styles.sub} style={{ margin: 0 }}>
+            {title} · {nameOf(planting.final.location_id)}
+          </p>
+          <div className={styles.field}>
+            <label className={styles.lab}>
+              {next.path === 'transplant_task' ? 'Transplanted on' : 'Planted on'}
+            </label>
+            <DateInput
+              value={markDate}
+              onChange={setMarkDate}
+              max={today()}
+              error={markDate > today()}
+              testId="mark-date"
+            />
+          </div>
+          {next.path === 'transplant_task' && (
+            <div className={styles.field}>
+              <label className={styles.lab}>Into</label>
+              <SelectInput
+                value={markLocation}
+                onChange={setMarkLocation}
+                options={cropland
+                  .filter((location) => location.location_id !== planting.nursery?.location_id)
+                  .map((location) => ({ v: location.location_id, t: location.name }))}
+                placeholder="Pick a location"
+                testId="mark-location"
+              />
+            </div>
+          )}
+          {error && <p className={styles.errmsg}>{error}</p>}
+          <div className={styles.acts}>
+            <button
+              className={clsx(styles.btn, styles.secondary, styles.md)}
+              onClick={() => setDialog(null)}
+            >
+              Cancel
+            </button>
+            <button
+              className={clsx(styles.btn, styles.primary, styles.md)}
+              onClick={saveMark}
+              disabled={completing || moving || !markDate}
+              data-testid="confirm-mark"
+            >
+              Confirm
+            </button>
           </div>
         </Sheet>
       )}

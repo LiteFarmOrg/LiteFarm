@@ -37,6 +37,7 @@ import baseController from './baseController.js';
 import {
   assignToCompleterIfUnassigned,
   endPlantingsForTask,
+  followConfirmedDate,
   isTerminationTask,
 } from '../services/cropPlan/plantings.js';
 import AnimalMovementPurposeModel from '../models/animalMovementPurposeModel.js';
@@ -898,6 +899,10 @@ const taskController = {
           );
 
           await patchManagementPlanStartDate(trx, req, typeOfTask);
+
+          if (typeOfTask === 'plant_task' || typeOfTask === 'transplant_task') {
+            await followConfirmedDate(trx, user_id, task_id, typeOfTask, req.body.complete_date);
+          }
 
           if (typeOfTask === 'field_work_task' && (await isTerminationTask(task_id))) {
             await endPlantingsForTask(trx, user_id, task_id, req.body.complete_date, true);

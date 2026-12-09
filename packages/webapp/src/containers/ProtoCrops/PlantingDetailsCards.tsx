@@ -12,7 +12,8 @@
  *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
  *  GNU General Public License for more details, see <https://www.gnu.org/licenses/>.
  */
-import { useState } from 'react';
+import { ReactNode, useRef, useState } from 'react';
+import clsx from 'clsx';
 import {
   PlantingDetails,
   PlantingDetailsEdit,
@@ -179,10 +180,12 @@ function MethodCard({
   details,
   send,
   onClose,
+  saveRow,
 }: {
   details: PlantingDetails;
   send: (body: PlantingDetailsEdit) => void;
   onClose: () => void;
+  saveRow: ReactNode;
 }) {
   const [draftType, setDraftType] = useState<PlantingMethodType | null>(details.method.type);
   const [draft, setDraft] = useState<Values>({});
@@ -452,6 +455,7 @@ function MethodCard({
           onChange={(value) => send({ treated: value })}
         />
       </div>
+      {saveRow}
     </div>
   );
 }
@@ -462,10 +466,12 @@ function HarvestCard({
   details,
   send,
   onClose,
+  saveRow,
 }: {
   details: PlantingDetails;
   send: (body: PlantingDetailsEdit) => void;
   onClose: () => void;
+  saveRow: ReactNode;
 }) {
   const [unitPick, setUnitPick] = useState<string | null>(null);
   const unit =
@@ -518,6 +524,7 @@ function HarvestCard({
         placeholder="What to watch for, how to cut, where it goes."
         multiline
       />
+      {saveRow}
     </div>
   );
 }
@@ -534,10 +541,12 @@ function TerminationCard({
   details,
   send,
   onClose,
+  saveRow,
 }: {
   details: PlantingDetails;
   send: (body: PlantingDetailsEdit) => void;
   onClose: () => void;
+  saveRow: ReactNode;
 }) {
   return (
     <div className={styles.dcard} data-testid="card-termination">
@@ -571,27 +580,78 @@ function TerminationCard({
         prototype-only migration 20261203000000_termination_method.js; the notes are the Termination
         task&apos;s notes
       </FyiForDevs>
+      {saveRow}
     </div>
   );
 }
 
 type Card = 'method' | 'end';
 
+export const SaveRow = ({
+  onSave,
+  disabled,
+  testId,
+}: {
+  onSave: () => void;
+  disabled: boolean;
+  testId: string;
+}) => (
+  <button
+    className={clsx(styles.btn, styles.primary, styles.sm)}
+    style={{ alignSelf: 'flex-start', minWidth: 128 }}
+    onClick={onSave}
+    disabled={disabled}
+    data-testid={testId}
+  >
+    Save
+  </button>
+);
+
 export default function PlantingDetailsCards({ planting }: { planting: ProtoPlanting }) {
   const { data: details } = useGetPlantingDetailsQuery(planting.id);
-  const [save] = useSetPlantingDetailsMutation();
+  const [save, { isLoading: saving }] = useSetPlantingDetailsMutation();
   const [open, setOpen] = useState<Card[]>([]);
   const [error, setError] = useState('');
+  const pending = useRef<Partial<Record<Card, PlantingDetailsEdit>>>({});
+  const [, setVersion] = useState(0);
 
-  const send = async (body: PlantingDetailsEdit) => {
+  const stage = (card: Card) => (body: PlantingDetailsEdit) => {
+    pending.current = { ...pending.current, [card]: { ...pending.current[card], ...body } };
+    setVersion((version) => version + 1);
+  };
+  const viewOf = (card: Card): PlantingDetails | undefined => {
+    const staged = pending.current[card];
+    if (!details || !staged) {
+      return details;
+    }
+    const { method, ...rest } = staged;
+    return {
+      ...details,
+      ...(rest as Partial<PlantingDetails>),
+      method: method ? { type: method.type, values: method.values ?? {} } : details.method,
+    };
+  };
+  const saveCard = async (card: Card) => {
+    const body = pending.current[card];
+    if (!body) {
+      return;
+    }
     setError('');
     const result = await save({ id: planting.id, ...body });
     if ('error' in result) {
       setError(errorText(result.error));
+      return;
     }
+    pending.current = { ...pending.current, [card]: undefined };
+    setVersion((version) => version + 1);
   };
-  const toggle = (card: Card) =>
+  const toggle = (card: Card) => {
+    pending.current = { ...pending.current, [card]: undefined };
     setOpen(open.includes(card) ? open.filter((other) => other !== card) : [...open, card]);
+  };
+  const saveRow = (card: Card) => (
+    <SaveRow onSave={() => saveCard(card)} disabled={saving} testId={`save-${card}`} />
+  );
 
   const endCard = planting.cover_crop
     ? ['Termination', 'Method and notes']
@@ -601,7 +661,12 @@ export default function PlantingDetailsCards({ planting }: { planting: ProtoPlan
     <div className={styles.section}>
       <h2>Add details when they matter</h2>
       {details && open.includes('method') ? (
-        <MethodCard details={details} send={send} onClose={() => toggle('method')} />
+        <MethodCard
+          details={viewOf('method')!}
+          send={stage('method')}
+          onClose={() => toggle('method')}
+          saveRow={saveRow('method')}
+        />
       ) : (
         <button
           className={styles.addrowTwo}
@@ -617,10 +682,20 @@ export default function PlantingDetailsCards({ planting }: { planting: ProtoPlan
         </button>
       )}
       {details && open.includes('end') && !planting.cover_crop && (
-        <HarvestCard details={details} send={send} onClose={() => toggle('end')} />
+        <HarvestCard
+          details={viewOf('end')!}
+          send={stage('end')}
+          onClose={() => toggle('end')}
+          saveRow={saveRow('end')}
+        />
       )}
       {details && open.includes('end') && planting.cover_crop && (
-        <TerminationCard details={details} send={send} onClose={() => toggle('end')} />
+        <TerminationCard
+          details={viewOf('end')!}
+          send={stage('end')}
+          onClose={() => toggle('end')}
+          saveRow={saveRow('end')}
+        />
       )}
       {!(details && open.includes('end')) && (
         <button className={styles.addrowTwo} onClick={() => toggle('end')} data-testid="open-end">
@@ -648,6 +723,12 @@ export default function PlantingDetailsCards({ planting }: { planting: ProtoPlan
             Is there a Termination card on a cover crop&apos;s planting page, and what does it hold?
           </ForUx>
         </>
+      )}
+      {open.length > 0 && (
+        <ForUx>
+          Each card saves only when Save is tapped, and close drops unsaved changes. Is this
+          correct? Does it need a Cancel button too?
+        </ForUx>
       )}
       {error && <p className={styles.errmsg}>{error}</p>}
       <p className={styles.help}>All optional. Fill in what helps.</p>

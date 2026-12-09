@@ -13,12 +13,13 @@
  *  GNU General Public License for more details, see <https://www.gnu.org/licenses/>.
  */
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   useGetLocationDetailsQuery,
   useSetLocationDetailsMutation,
 } from '../../store/api/cropPlanProtoApi';
-import { DateInput, FigmaLink, ForUx, Seg, SelectInput, errorText, styles } from './common';
+import { DateInput, ForUx, Seg, SelectInput, errorText, styles } from './common';
+import { SaveRow } from './PlantingDetailsCards';
 
 const IRRIGATION_TEXT: Record<string, string> = {
   CHANNEL: 'Channel',
@@ -38,28 +39,54 @@ const ORGANIC = [
 
 type Card = 'soil' | 'notes';
 
+type Body = {
+  organic_status?: string;
+  transition_date?: string;
+  notes?: string | null;
+  irrigation_type_id?: number | null;
+};
+
 export default function LocationDetailsCards({ locationId }: { locationId: string }) {
   const { data: details } = useGetLocationDetailsQuery(locationId);
-  const [save] = useSetLocationDetailsMutation();
+  const [save, { isLoading: saving }] = useSetLocationDetailsMutation();
   const [open, setOpen] = useState<Card[]>([]);
-  const [notes, setNotes] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const pending = useRef<Partial<Record<Card, Body>>>({});
+  const [, setVersion] = useState(0);
 
-  const send = async (body: {
-    organic_status?: string;
-    transition_date?: string;
-    notes?: string | null;
-    irrigation_type_id?: number | null;
-  }) => {
+  const send = async (body: Body) => {
     setError('');
     const result = await save({ location_id: locationId, ...body });
     if ('error' in result) {
       setError(errorText(result.error));
+      return false;
+    }
+    return true;
+  };
+
+  const stage = (card: Card, body: Body) => {
+    pending.current = { ...pending.current, [card]: { ...pending.current[card], ...body } };
+    setVersion((version) => version + 1);
+  };
+
+  const saveCard = async (card: Card) => {
+    const body = pending.current[card];
+    if (body && (await send(body))) {
+      pending.current = { ...pending.current, [card]: undefined };
+      setVersion((version) => version + 1);
     }
   };
 
-  const toggle = (card: Card) =>
+  const toggle = (card: Card) => {
+    pending.current = { ...pending.current, [card]: undefined };
     setOpen(open.includes(card) ? open.filter((other) => other !== card) : [...open, card]);
+  };
+
+  const irrigationId = pending.current.soil?.irrigation_type_id ?? details?.irrigation_type_id;
+  const notes =
+    pending.current.notes && 'notes' in pending.current.notes
+      ? pending.current.notes.notes
+      : details?.notes;
 
   const head = (card: Card, title: string) => (
     <div className={styles.dcardHead}>
@@ -111,8 +138,8 @@ export default function LocationDetailsCards({ locationId }: { locationId: strin
             <div className={styles.field}>
               <label className={styles.lab}>Default irrigation</label>
               <SelectInput
-                value={details?.irrigation_type_id ? String(details.irrigation_type_id) : ''}
-                onChange={(value) => send({ irrigation_type_id: Number(value) })}
+                value={irrigationId ? String(irrigationId) : ''}
+                onChange={(value) => stage('soil', { irrigation_type_id: Number(value) })}
                 options={(details?.irrigation_types ?? []).map((type) => ({
                   v: String(type.id),
                   t: type.custom ? type.name : (IRRIGATION_TEXT[type.name] ?? type.name),
@@ -121,6 +148,7 @@ export default function LocationDetailsCards({ locationId }: { locationId: strin
                 testId="default-irrigation"
               />
             </div>
+            <SaveRow onSave={() => saveCard('soil')} disabled={saving} testId="save-soil" />
           </div>
         ) : (
           <button className={styles.addrow} onClick={() => toggle('soil')} data-testid="open-soil">
@@ -134,12 +162,12 @@ export default function LocationDetailsCards({ locationId }: { locationId: strin
               <label className={styles.lab}>Notes</label>
               <textarea
                 className={styles.textarea}
-                value={notes ?? details?.notes ?? ''}
-                onChange={(event) => setNotes(event.target.value)}
-                onBlur={() => notes !== null && send({ notes: notes || null })}
+                value={notes ?? ''}
+                onChange={(event) => stage('notes', { notes: event.target.value || null })}
                 data-testid="location-notes"
               />
             </div>
+            <SaveRow onSave={() => saveCard('notes')} disabled={saving} testId="save-notes" />
           </div>
         ) : (
           <button
@@ -152,8 +180,8 @@ export default function LocationDetailsCards({ locationId }: { locationId: strin
         )}
         {open.length > 0 && (
           <ForUx>
-            Do these cards save as soon as a field changes?{' '}
-            <FigmaLink node="85809:88084">S6.4</FigmaLink> draws no Save button
+            Each card saves only when Save is tapped, and close drops unsaved changes. Is this
+            correct? Does it need a Cancel button too?
           </ForUx>
         )}
         {error && <p className={styles.errmsg}>{error}</p>}

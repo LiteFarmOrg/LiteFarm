@@ -44,6 +44,7 @@ export interface ProtoFarmCrop {
   crop_group: string | null;
   varieties: ProtoVariety[];
   counts: { active: number; planned: number; past: number; needs_update: number };
+  hs_code_id: string | null;
 }
 
 export interface ProtoPlantingLocation {
@@ -105,6 +106,7 @@ export interface FarmCropEdit {
   lifecycle?: 'ANNUAL' | 'PERENNIAL' | null;
   can_be_cover_crop?: boolean;
   days_to_harvest?: number | null;
+  hs_code_id?: number | null;
   crop?: {
     crop_common_name?: string;
     crop_photo_url?: string | null;

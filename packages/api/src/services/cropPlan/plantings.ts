@@ -33,7 +33,8 @@ import {
   type ManagementPlanRow,
 } from './readMapping.js';
 import { getPlantingStatus } from './status.js';
-import type { FarmCrop, Lifecycle, Planting, PlantingStatus } from './types.js';
+import type { CropLifecycleType } from '../../models/types.js';
+import type { FarmCrop, Planting, PlantingStatus } from './types.js';
 
 export class CropPlanError extends Error {
   status: number;
@@ -424,7 +425,7 @@ export interface NewCropBody {
 export interface FarmCropBody {
   crop_id?: number;
   new_crop?: NewCropBody;
-  lifecycle?: Lifecycle | null;
+  lifecycle?: CropLifecycleType | null;
   can_be_cover_crop?: boolean;
   days_to_harvest?: number | null;
 }
@@ -469,10 +470,13 @@ export const addFarmCrop = async (
   if (existing) {
     throw new CropPlanError(409, 'This farm already grows this crop');
   }
-  const farmCrop = await createFarmCrop(trx, user_id, farm_id, crop_id, {
+  const farmCrop = await createFarmCrop(trx, user_id, {
+    farm_id,
+    crop_id,
     lifecycle: values.lifecycle ?? catalogueCrop.lifecycle ?? null,
     can_be_cover_crop: values.can_be_cover_crop ?? catalogueCrop.can_be_cover_crop ?? false,
     days_to_harvest: values.days_to_harvest ?? catalogueCrop.harvest_days ?? null,
+    hs_code_id: catalogueCrop.hs_code_id ?? null,
   });
   return farmCrop.id;
 };
@@ -1645,9 +1649,10 @@ export interface CropEdit {
 
 export interface FarmCropEdit {
   archived?: boolean;
-  lifecycle?: Lifecycle | null;
+  lifecycle?: CropLifecycleType | null;
   can_be_cover_crop?: boolean;
   days_to_harvest?: number | null;
+  hs_code_id?: number | string | null;
   crop?: CropEdit;
 }
 
@@ -1696,6 +1701,15 @@ export const editFarmCrop = async (
     const stored = body.days_to_harvest;
     farmCropValues.days_to_harvest = stored;
     hiddenValues.harvest_days = stored;
+  }
+  if (body.hs_code_id !== undefined) {
+    const code =
+      body.hs_code_id === null || body.hs_code_id === '' ? null : Number(body.hs_code_id);
+    if (code !== null && !(Number.isInteger(code) && code > 0 && code <= 9999999999)) {
+      throw new CropPlanError(400, 'An HS code is a whole number of up to 10 digits');
+    }
+    farmCropValues.hs_code_id = code;
+    hiddenValues.hs_code_id = code;
   }
   if (body.crop && Object.keys(body.crop).length) {
     if (crop.farm_id !== farm_id) {

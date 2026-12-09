@@ -395,6 +395,15 @@ export default function CropPage() {
             </div>
           </div>
           <div>
+            <div className={styles.k}>HS code</div>
+            <div
+              className={clsx(styles.v, !farmCrop.hs_code_id && styles.dim)}
+              data-testid="hs-code"
+            >
+              {farmCrop.hs_code_id ?? 'Not set'}
+            </div>
+          </div>
+          <div>
             <div className={styles.k}>Source</div>
             <div className={styles.v}>{custom ? 'Custom crop' : 'LiteFarm catalogue'}</div>
           </div>
@@ -405,9 +414,9 @@ export default function CropPage() {
         <UxLink /> adds Days to harvest and Source
       </FigmaVsUx>
       <ForUx>
-        We added Edit to About this crop: the cover crop answer and days to harvest, and a custom
-        crop&apos;s name (its photo changes on the photo). No Figma screen edits a crop after it is
-        added. Is this right?
+        We added Edit to About this crop: the cover crop answer, days to harvest and HS code, and a
+        custom crop&apos;s name (its photo changes on the photo). No Figma screen edits a crop after
+        it is added. Is this right?
       </ForUx>
 
       <CropDetailsCards farmCrop={farmCrop} />

@@ -38,6 +38,7 @@ export default function EditCropSheet({
   const [days, setDays] = useState(
     farmCrop.days_to_harvest != null ? String(farmCrop.days_to_harvest) : '',
   );
+  const [hsCode, setHsCode] = useState(farmCrop.hs_code_id ?? '');
   const [error, setError] = useState('');
 
   const save = async () => {
@@ -49,6 +50,9 @@ export default function EditCropSheet({
     const newDays = days ? Number(days) : null;
     if (!hasPlantings && newDays !== farmCrop.days_to_harvest) {
       body.days_to_harvest = newDays;
+    }
+    if (hsCode !== (farmCrop.hs_code_id ?? '')) {
+      body.hs_code_id = hsCode ? Number(hsCode) : null;
     }
     if (farmCrop.custom && name.trim() !== crop) {
       body.crop = { crop_common_name: name };
@@ -111,6 +115,22 @@ export default function EditCropSheet({
           A crop&apos;s days to harvest can be changed only while it has no plantings. Is that the
           rule, and is this wording right?
         </ForUx>
+      </div>
+      <div className={styles.field}>
+        <label className={styles.lab}>
+          HS code <span className={styles.opt}>Optional</span>
+        </label>
+        <div className={styles.inp}>
+          <input
+            type="number"
+            min="1"
+            max="9999999999"
+            step="1"
+            value={hsCode}
+            onChange={(event) => setHsCode(event.target.value)}
+            data-testid="edit-crop-hs-code"
+          />
+        </div>
       </div>
       {!farmCrop.custom && (
         <p className={styles.help}>A catalogue crop&apos;s name and photo can&apos;t be changed.</p>

@@ -40,6 +40,9 @@ import { FarmCropWithCounts } from '../src/services/cropPlan/types.js';
 const PAST = '2000-01-01';
 const FUTURE = '2100-01-01';
 
+const daysAgo = (days: number) =>
+  new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+
 describe('Farm crop tests', () => {
   let farm: Farm;
   let owner: User;
@@ -88,6 +91,38 @@ describe('Farm crop tests', () => {
       already_in_ground: false,
     });
     return plan;
+  };
+
+  const addPlantingRow = async (management_plan_id: number) => {
+    const [row] = await knex('planting_management_plan')
+      .insert({ management_plan_id, is_final_planting_management_plan: true })
+      .returning('*');
+    return row;
+  };
+
+  const addTask = async (data = {}) => {
+    const [task] = await mocks.taskFactory(
+      { promisedUser: Promise.resolve([owner]) },
+      mocks.fakeTask(data),
+    );
+    return task;
+  };
+
+  const addHarvestTask = async (planting_management_plan_id: string, data = {}) => {
+    const task = await addTask(data);
+    await mocks.harvest_taskFactory({ promisedTask: Promise.resolve([task]) });
+    await mocks.management_tasksFactory({
+      promisedTask: Promise.resolve([task]),
+      promisedPlantingManagementPlan: Promise.resolve([{ planting_management_plan_id }]),
+    });
+    return task;
+  };
+
+  const addActivePlanWithHarvestTask = async (taskData = {}) => {
+    const { noVariety } = await addFarmCrop();
+    const plan = await addPlan(noVariety.crop_variety_id, { start_date: PAST });
+    const row = await addPlantingRow(plan.management_plan_id);
+    return addHarvestTask(row.planting_management_plan_id, taskData);
   };
 
   const findFarmCrop = (body: FarmCropWithCounts[], crop: Crop) =>
@@ -211,7 +246,7 @@ describe('Farm crop tests', () => {
         const res = await getRequest();
 
         expect(res.status).toBe(200);
-        expect(res.body[0].counts).toEqual({ active: 1, planned: 1, past: 2 });
+        expect(res.body[0].counts).toEqual({ active: 1, planned: 1, past: 2, needs_update: 0 });
       });
 
       test('Should count a plan on its own crop only, and a crop with no plans as all 0', async () => {
@@ -226,12 +261,73 @@ describe('Farm crop tests', () => {
           active: 1,
           planned: 0,
           past: 0,
+          needs_update: 0,
         });
         expect(findFarmCrop(res.body, emptyCrop)?.counts).toEqual({
           active: 0,
           planned: 0,
           past: 0,
+          needs_update: 0,
         });
+      });
+    });
+
+    describe('Needs update', () => {
+      test('Should count an Active plan with an open Harvest task due 31 days ago', async () => {
+        await addActivePlanWithHarvestTask({ due_date: daysAgo(31) });
+
+        const res = await getRequest();
+
+        expect(res.status).toBe(200);
+        expect(res.body[0].counts).toEqual({ active: 1, planned: 0, past: 0, needs_update: 1 });
+      });
+
+      test.each([
+        ['completed', { due_date: daysAgo(31), complete_date: daysAgo(1) }],
+        ['abandoned', { due_date: daysAgo(31), abandon_date: daysAgo(1) }],
+        ['deleted', { due_date: daysAgo(31), deleted: true }],
+        ['due 10 days ago', { due_date: daysAgo(10) }],
+      ])('Should not count a plan whose Harvest task is %s', async (_label, taskData) => {
+        await addActivePlanWithHarvestTask(taskData);
+
+        const res = await getRequest();
+
+        expect(res.status).toBe(200);
+        expect(res.body[0].counts.needs_update).toBe(0);
+      });
+
+      test('Should count a plan with an open Seeding task', async () => {
+        const { noVariety } = await addFarmCrop();
+        const plan = await addPlan(noVariety.crop_variety_id, { start_date: FUTURE });
+        const row = await addPlantingRow(plan.management_plan_id);
+        const task = await addTask({ due_date: daysAgo(31) });
+        await mocks.plant_taskFactory(
+          { promisedTask: Promise.resolve([task]) },
+          { planting_management_plan_id: row.planting_management_plan_id },
+        );
+
+        const res = await getRequest();
+
+        expect(res.status).toBe(200);
+        expect(res.body[0].counts).toEqual({ active: 0, planned: 1, past: 0, needs_update: 1 });
+      });
+
+      test('Should count a plan with an open Transplant task', async () => {
+        const { noVariety } = await addFarmCrop();
+        const plan = await addPlan(noVariety.crop_variety_id, { start_date: PAST });
+        const nurseryRow = await addPlantingRow(plan.management_plan_id);
+        const finalRow = await addPlantingRow(plan.management_plan_id);
+        const task = await addTask({ due_date: daysAgo(31) });
+        await mocks.transplant_taskFactory({
+          promisedTask: Promise.resolve([task]),
+          promisedMgtPlan: Promise.resolve([finalRow]),
+          promisedPrevMgtPlan: Promise.resolve([nurseryRow]),
+        });
+
+        const res = await getRequest();
+
+        expect(res.status).toBe(200);
+        expect(res.body[0].counts).toEqual({ active: 1, planned: 0, past: 0, needs_update: 1 });
       });
     });
   });

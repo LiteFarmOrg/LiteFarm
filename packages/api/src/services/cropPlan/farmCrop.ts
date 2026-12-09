@@ -18,11 +18,12 @@ import CropModel from '../../models/cropModel.js';
 import CropVarietyModel from '../../models/cropVarietyModel.js';
 import FarmCropModel from '../../models/farmCropModel.js';
 import ManagementPlanModel from '../../models/managementPlanModel.js';
+import TaskModel from '../../models/taskModel.js';
 import { customError } from '../../util/customErrors.js';
 import type { CropLifecycleType } from '../../models/types.js';
 import { formatFarmCrop } from './readMapping.js';
 import type { CropVarietyRow, FarmCropRecord, FarmCropRow } from './readMapping.js';
-import { countPlantingStatuses, getPlantingStatus } from './status.js';
+import { countPlantingStatuses, getPlantingStatus, plantingNeedsUpdate } from './status.js';
 import type { PlanStatusRow } from './status.js';
 import type { FarmCropWithCounts } from './types.js';
 import { getFarmToday } from './farmToday.js';
@@ -128,7 +129,49 @@ export const getCropVarietyIdForPlanting = async (
   return variety.crop_variety_id;
 };
 
-type PlanWithCrop = PlanStatusRow & { crop_variety: { crop_id: number } };
+type PlanWithCrop = PlanStatusRow & {
+  management_plan_id: number;
+  crop_variety: { crop_id: number };
+};
+
+const STAGE_TASK_JOINS = {
+  Seeding: {
+    relation: 'plant_task.planting_management_plan',
+    planAlias: 'plant_task:planting_management_plan',
+  },
+  Transplant: {
+    relation: 'transplant_task.planting_management_plan',
+    planAlias: 'transplant_task:planting_management_plan',
+  },
+  Harvest: {
+    relation: '[harvest_task, managementPlans]',
+    planAlias: 'managementPlans',
+  },
+};
+
+const getOldestStageDueByPlan = async (
+  management_plan_ids: number[],
+): Promise<Map<number, Date>> => {
+  const rows: { management_plan_id: number; due_date: Date }[] = (
+    await Promise.all(
+      Object.values(STAGE_TASK_JOINS).map(({ relation, planAlias }) =>
+        /* @ts-expect-error known issue with models */
+        TaskModel.query()
+          .modify('open')
+          .joinRelated(relation)
+          .whereIn(`${planAlias}.management_plan_id`, management_plan_ids)
+          .select(`${planAlias}.management_plan_id`)
+          .min('task.due_date as due_date')
+          .groupBy(`${planAlias}.management_plan_id`),
+      ),
+    )
+  ).flat();
+
+  const newestFirst = rows.sort((a, b) => b.due_date.getTime() - a.due_date.getTime());
+  return new Map(
+    newestFirst.map(({ management_plan_id, due_date }) => [management_plan_id, due_date]),
+  );
+};
 
 export const getFarmCropsWithCounts = async (farm_id: string): Promise<FarmCropWithCounts[]> => {
   /* @ts-expect-error known issue with models */
@@ -145,8 +188,9 @@ export const getFarmCropsWithCounts = async (farm_id: string): Promise<FarmCropW
     .where({ farm_id });
 
   /* @ts-expect-error known issue with models */
-  const plans: PlanWithCrop[] = await ManagementPlanModel.query()
+  const farmPlans: PlanWithCrop[] = await ManagementPlanModel.query()
     .select(
+      'management_plan.management_plan_id',
       'management_plan.start_date',
       'management_plan.complete_date',
       'management_plan.abandon_date',
@@ -161,12 +205,26 @@ export const getFarmCropsWithCounts = async (farm_id: string): Promise<FarmCropW
     )
     .whereNotDeleted();
 
+  const oldestStageDueByPlan = await getOldestStageDueByPlan(
+    farmPlans.map(({ management_plan_id }) => management_plan_id),
+  );
+
   const today = await getFarmToday(farm_id);
 
   return farmCrops.map((farmCrop) => {
-    const statuses = plans
+    const statuses = farmPlans
       .filter((plan) => plan.crop_variety.crop_id === farmCrop.crop_id)
-      .map((plan) => getPlantingStatus(plan, today));
+      .map((plan) => {
+        const status = getPlantingStatus(plan, today);
+        return {
+          status,
+          needs_update: plantingNeedsUpdate(
+            status,
+            oldestStageDueByPlan.get(plan.management_plan_id),
+            today,
+          ),
+        };
+      });
 
     return {
       ...formatFarmCrop(

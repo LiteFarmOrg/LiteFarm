@@ -72,6 +72,7 @@ export interface PlantingCounts {
   active: number;
   planned: number;
   past: number;
+  needs_update: number;
 }
 
 export type FarmCropWithCounts = FarmCrop & { counts: PlantingCounts };

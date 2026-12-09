@@ -16,6 +16,7 @@
 import {
   countPlantingStatuses,
   getPlantingStatus,
+  plantingNeedsUpdate,
   PlanStatusRow,
 } from '../../src/services/cropPlan/status.js';
 import { PlantingStatus } from '../../src/services/cropPlan/types.js';
@@ -93,26 +94,71 @@ describe('getPlantingStatus', () => {
 });
 
 describe('countPlantingStatuses', () => {
+  const planting = (status: PlantingStatus, needs_update = false) => ({ status, needs_update });
+
   test('counts each status', () => {
     expect(
       countPlantingStatuses([
-        PlantingStatus.ACTIVE,
-        PlantingStatus.PLANNED,
-        PlantingStatus.PLANNED,
-        PlantingStatus.HARVESTED,
+        planting(PlantingStatus.ACTIVE),
+        planting(PlantingStatus.PLANNED),
+        planting(PlantingStatus.PLANNED),
+        planting(PlantingStatus.HARVESTED),
       ]),
-    ).toEqual({ active: 1, planned: 2, past: 1 });
+    ).toEqual({ active: 1, planned: 2, past: 1, needs_update: 0 });
   });
 
   test('counts HARVESTED and ABANDONED as past', () => {
-    expect(countPlantingStatuses([PlantingStatus.HARVESTED, PlantingStatus.ABANDONED])).toEqual({
-      active: 0,
-      planned: 0,
-      past: 2,
-    });
+    expect(
+      countPlantingStatuses([
+        planting(PlantingStatus.HARVESTED),
+        planting(PlantingStatus.ABANDONED),
+      ]),
+    ).toEqual({ active: 0, planned: 0, past: 2, needs_update: 0 });
   });
 
   test('is all 0 for no statuses', () => {
-    expect(countPlantingStatuses([])).toEqual({ active: 0, planned: 0, past: 0 });
+    expect(countPlantingStatuses([])).toEqual({
+      active: 0,
+      planned: 0,
+      past: 0,
+      needs_update: 0,
+    });
   });
+
+  test('counts needs_update alongside active or planned', () => {
+    expect(
+      countPlantingStatuses([
+        planting(PlantingStatus.ACTIVE, true),
+        planting(PlantingStatus.PLANNED, true),
+        planting(PlantingStatus.PLANNED),
+      ]),
+    ).toEqual({ active: 1, planned: 2, past: 0, needs_update: 2 });
+  });
+});
+
+describe('plantingNeedsUpdate', () => {
+  const THIRTY_DAYS_AGO = new Date('2026-10-25');
+  const TWENTY_NINE_DAYS_AGO = new Date('2026-10-26');
+
+  test.each([PlantingStatus.PLANNED, PlantingStatus.ACTIVE])(
+    'is true for %s with an open task due exactly 30 days ago',
+    (status) => {
+      expect(plantingNeedsUpdate(status, THIRTY_DAYS_AGO, TODAY)).toBe(true);
+    },
+  );
+
+  test('is false with an open task due 29 days ago', () => {
+    expect(plantingNeedsUpdate(PlantingStatus.ACTIVE, TWENTY_NINE_DAYS_AGO, TODAY)).toBe(false);
+  });
+
+  test('is false with no open task', () => {
+    expect(plantingNeedsUpdate(PlantingStatus.ACTIVE, undefined, TODAY)).toBe(false);
+  });
+
+  test.each([PlantingStatus.HARVESTED, PlantingStatus.ABANDONED])(
+    'is false for %s even with an old open task',
+    (status) => {
+      expect(plantingNeedsUpdate(status, EARLIER_PAST, TODAY)).toBe(false);
+    },
+  );
 });

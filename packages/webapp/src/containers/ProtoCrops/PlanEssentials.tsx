@@ -53,7 +53,6 @@ import {
   today,
   useCroplandLocations,
   varietyName,
-  transplantOffsetOf,
   useCarriedLocation,
   plantingName,
   startOf,
@@ -199,9 +198,7 @@ function PlanForm({ source, sourceMode }: { source?: ProtoPlanting; sourceMode: 
     if (transplant) {
       return transplantDate ? addDays(transplantDate, days) : null;
     }
-    return sowingDate
-      ? addDays(sowingDate, days + (farmCrop ? transplantOffsetOf(farmCrop) : 0))
-      : null;
+    return sowingDate ? addDays(sowingDate, days) : null;
   };
   const spanStart = transplant && transplantDate ? transplantDate : sowingDate;
   const ends = plantingIds.map(endOf);
@@ -953,24 +950,6 @@ function PlanForm({ source, sourceMode }: { source?: ProtoPlanting; sourceMode: 
           <p className={styles.help}>Fills in once the date is set.</p>
         )}
       </div>
-      {!cover && !harvestDate && (
-        <>
-          <ForUx>
-            <FigmaLink node="85809:88576">Figma</FigmaLink> counts days to harvest from the
-            transplant date (its note says &quot;counted from transplant like seed
-            catalogues&quot;). Today&apos;s app counts them from the seeding date (&quot;Days from
-            seed to: Harvest&quot;). Is that change intended? For a transplanted planting, the
-            estimated harvest moves later than today&apos;s app by the seedlings&apos; time in the
-            nursery, for most crops
-          </ForUx>
-          <ForDevs>
-            Stored day counts (built-in crops, varieties) count from seeding. If UX keeps
-            Figma&apos;s count from transplant, what is subtracted to convert them: the crop&apos;s
-            default transplant days (96 built-in transplanted crops have none), or this
-            planting&apos;s own time from sowing to its transplant date?
-          </ForDevs>
-        </>
-      )}
       <FigmaVsUx>
         With one planting, does the timeline show a bar in labelled phases (Seed, Germinate,
         Harvest: <FigmaLink node="85809:87651">Figma S2.3</FigmaLink>) or a plain bar, as for

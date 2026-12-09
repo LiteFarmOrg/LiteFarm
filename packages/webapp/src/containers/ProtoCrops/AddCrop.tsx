@@ -28,7 +28,6 @@ import {
   BASE,
   Back,
   CatalogueCrop,
-  transplantOffsetOf,
   ChevronRight,
   CropThumb,
   CtaBar,
@@ -250,11 +249,7 @@ export function NewCropForm() {
     if (catalogueCrop && !prefilled) {
       setName(catalogueName(catalogueCrop));
       setLifecycle(catalogueCrop.lifecycle);
-      setDays(
-        catalogueCrop.harvest_days
-          ? String(Math.max(catalogueCrop.harvest_days - transplantOffsetOf(catalogueCrop), 0))
-          : '',
-      );
+      setDays(catalogueCrop.harvest_days ? String(catalogueCrop.harvest_days) : '');
       setCover(catalogueCrop.can_be_cover_crop ? 'yes' : 'no');
       setPrefilled(true);
     }
@@ -382,7 +377,7 @@ export function NewCropForm() {
         <p className={styles.help}>
           {catalogueCrop?.harvest_days
             ? 'From the catalogue. Change it if your seed says otherwise.'
-            : 'From sowing, or from transplant if you transplant. A rough number is fine.'}
+            : 'From transplant if you transplant, otherwise from sowing. A rough number is fine.'}
         </p>
       </div>
       <div className={styles.field}>

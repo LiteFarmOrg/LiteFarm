@@ -27,10 +27,7 @@ import TaskTypeModel from '../../models/taskTypeModel.js';
 import { createFarmCrop } from './farmCrop.js';
 import {
   formatFarmCrop,
-  getTransplantOffset,
   mapManagementPlansToPlantings,
-  mapShownDaysToStoredDays,
-  mapStoredDaysToShownDays,
   type CropVarietyRow,
   type FarmCropRow,
   type ManagementPlanRow,
@@ -414,10 +411,7 @@ export const addFarmCrop = async (
   const farmCrop = await createFarmCrop(trx, user_id, farm_id, crop_id, {
     lifecycle: values.lifecycle ?? catalogueCrop.lifecycle ?? null,
     can_be_cover_crop: values.can_be_cover_crop ?? catalogueCrop.can_be_cover_crop ?? false,
-    days_to_harvest:
-      values.days_to_harvest != null
-        ? mapShownDaysToStoredDays(values.days_to_harvest, getTransplantOffset(catalogueCrop))
-        : (catalogueCrop.harvest_days ?? null),
+    days_to_harvest: values.days_to_harvest ?? catalogueCrop.harvest_days ?? null,
   });
   return farmCrop.id;
 };
@@ -448,10 +442,7 @@ export const addVariety = async (
       crop_id: farmCrop.crop_id,
       crop_variety_name: body.name,
       crop_variety_photo_url: body.photo_url ?? farmCrop.crop.crop_photo_url,
-      harvest_days: mapShownDaysToStoredDays(
-        body.days_to_harvest,
-        getTransplantOffset(farmCrop.crop),
-      ),
+      harvest_days: body.days_to_harvest ?? null,
       ...(farmCrop.lifecycle && { lifecycle: farmCrop.lifecycle }),
       can_be_cover_crop: farmCrop.can_be_cover_crop,
       needs_transplant: farmCrop.crop.needs_transplant,
@@ -609,10 +600,7 @@ export const createPlantings = async (
       : (body.harvest_date ??
         (daysToHarvest != null
           ? needs_transplant
-            ? addDays(
-                body.transplant_date!,
-                mapStoredDaysToShownDays(daysToHarvest, getTransplantOffset(farmCrop.crop))!,
-              )
+            ? addDays(body.transplant_date!, daysToHarvest)
             : addDays(body.sowing_date, daysToHarvest)
           : null));
     if (!endDate) {
@@ -1534,7 +1522,7 @@ export const editFarmCrop = async (
     if (body.days_to_harvest !== null && !(body.days_to_harvest > 0)) {
       throw new CropPlanError(400, 'Days to harvest must be more than 0');
     }
-    const stored = mapShownDaysToStoredDays(body.days_to_harvest, getTransplantOffset(crop));
+    const stored = body.days_to_harvest;
     farmCropValues.days_to_harvest = stored;
     hiddenValues.harvest_days = stored;
   }

@@ -315,11 +315,6 @@ export interface CatalogueCrop {
   deleted: boolean;
 }
 
-export const transplantOffsetOf = (crop: {
-  needs_transplant: boolean | null;
-  transplant_days: number | null;
-}) => (crop.needs_transplant && crop.transplant_days != null ? crop.transplant_days : 0);
-
 export const useCatalogue = () => {
   const dispatch = useDispatch();
   useEffect(() => {

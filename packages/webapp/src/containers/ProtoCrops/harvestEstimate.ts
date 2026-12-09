@@ -13,7 +13,7 @@
  *  GNU General Public License for more details, see <https://www.gnu.org/licenses/>.
  */
 import { LogStartingFrom, ProtoFarmCrop } from '../../store/api/cropPlanProtoApi';
-import { addDays, transplantOffsetOf } from './common';
+import { addDays } from './common';
 
 export const daysOf = (farmCrop: ProtoFarmCrop | undefined, variety_id: string | null) => {
   const variety = variety_id
@@ -35,6 +35,5 @@ export const estimateHarvest = (
   if (days == null || !from) {
     return null;
   }
-  const offset = !transplanted && farmCrop ? transplantOffsetOf(farmCrop) : 0;
-  return addDays(from.slice(0, 10), days + offset);
+  return addDays(from.slice(0, 10), days);
 };

@@ -82,20 +82,6 @@ export interface ManagementPlanRow {
 const toDateString = (date: DateValue): string | null =>
   date ? date.toISOString().split('T')[0] : null;
 
-export const getTransplantOffset = (farmCrop: {
-  needs_transplant: boolean | null;
-  transplant_days: number | null;
-}): number =>
-  farmCrop.needs_transplant && farmCrop.transplant_days != null ? farmCrop.transplant_days : 0;
-
-export const mapStoredDaysToShownDays = (stored: number | null, offset: number): number | null =>
-  stored == null ? null : Math.max(stored - offset, 0);
-
-export const mapShownDaysToStoredDays = (
-  shown: number | null | undefined,
-  offset: number,
-): number | null => (shown == null ? null : shown + offset);
-
 const getStartingFrom = ({
   is_seed,
   needs_transplant,
@@ -109,17 +95,14 @@ const getStartingFrom = ({
   return needs_transplant ? 'SEED_TRANSPLANT' : 'DIRECT_SEED';
 };
 
-export const mapCropVarietyToVariety = (
-  cropVariety: CropVarietyRow,
-  offset = 0,
-): Variety | null => {
+export const mapCropVarietyToVariety = (cropVariety: CropVarietyRow): Variety | null => {
   if (cropVariety.represents_crop) {
     return null;
   }
   return {
     id: cropVariety.crop_variety_id,
     name: cropVariety.crop_variety_name,
-    days_to_harvest: mapStoredDaysToShownDays(cropVariety.harvest_days, offset),
+    days_to_harvest: cropVariety.harvest_days,
   };
 };
 
@@ -133,16 +116,13 @@ export const formatFarmCrop = (
   crop_photo_url: farmCrop.crop.crop_photo_url,
   lifecycle: farmCrop.lifecycle,
   can_be_cover_crop: farmCrop.can_be_cover_crop,
-  days_to_harvest: mapStoredDaysToShownDays(
-    farmCrop.days_to_harvest,
-    getTransplantOffset(farmCrop.crop),
-  ),
+  days_to_harvest: farmCrop.days_to_harvest,
   needs_transplant: farmCrop.crop.needs_transplant,
   transplant_days: farmCrop.crop.transplant_days,
   archived: farmCrop.archived_at !== null,
   archived_at: farmCrop.archived_at?.toISOString() ?? null,
   varieties: cropVarieties
-    .map((cropVariety) => mapCropVarietyToVariety(cropVariety, getTransplantOffset(farmCrop.crop)))
+    .map(mapCropVarietyToVariety)
     .filter((variety): variety is Variety => variety !== null),
 });
 

@@ -14,11 +14,14 @@
  */
 
 import { NextFunction, Response } from 'express';
+import CropModel from '../../models/cropModel.js';
+import FarmCropModel from '../../models/farmCropModel.js';
 import { Crop } from '../../models/types.js';
 import { FarmCropData } from '../../services/cropPlan/farmCrop.js';
+import type { FarmCropRecord } from '../../services/cropPlan/readMapping.js';
 import { LiteFarmRequest } from '../../types.js';
 import { notExactlyOneValue } from '../../util/middleware.js';
-import { checkAndTrimString } from '../../util/util.js';
+import { checkAndTrimString, compareUpperCaseTrim } from '../../util/util.js';
 
 export type AddFarmCropBody = Partial<
   Pick<FarmCropData, 'crop_id' | 'lifecycle' | 'can_be_cover_crop' | 'days_to_harvest'> &
@@ -64,5 +67,50 @@ export function checkAddFarmCrop() {
     }
 
     next();
+  };
+}
+
+export function checkCropNotOnFarm() {
+  return async (
+    req: LiteFarmRequest<unknown, unknown, unknown, AddFarmCropBody>,
+    res: Response,
+    next: NextFunction,
+  ) => {
+    try {
+      const { farm_id } = req.headers;
+      const { crop_id, name } = req.body;
+
+      if (crop_id !== undefined && crop_id !== null) {
+        /* @ts-expect-error known issue with models */
+        const crop = await CropModel.query()
+          .findById(crop_id)
+          .whereNotDeleted()
+          .whereNull('farm_id');
+        if (!crop) {
+          return res.status(400).json({ error: 'Crop not found' });
+        }
+      }
+
+      const farmCrops: (Pick<FarmCropRecord, 'crop_id'> & Pick<Crop, 'crop_common_name'>)[] =
+        /* @ts-expect-error known issue with models */
+        await FarmCropModel.query()
+          .whereNotDeleted()
+          .where('farm_crop.farm_id', farm_id)
+          .joinRelated('crop')
+          .select('farm_crop.crop_id', 'crop.crop_common_name');
+
+      const isOnFarm = farmCrops.some((farmCrop) =>
+        name ? compareUpperCaseTrim(farmCrop.crop_common_name, name) : farmCrop.crop_id === crop_id,
+      );
+
+      if (isOnFarm) {
+        return res.status(409).json({ error: 'Crop already on farm' });
+      }
+
+      next();
+    } catch (error) {
+      console.error(error);
+      return res.status(500).json({ error });
+    }
   };
 }

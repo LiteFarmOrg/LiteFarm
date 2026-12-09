@@ -37,6 +37,7 @@ class FarmCropModel extends BaseModel {
         lifecycle: { type: ['string', 'null'], enum: ['ANNUAL', 'PERENNIAL', null] },
         can_be_cover_crop: { type: 'boolean' },
         days_to_harvest: { type: ['integer', 'null'] },
+        hs_code_id: { anyOf: [{ type: 'string' }, { type: 'number' }, { type: 'null' }] },
         archived_at: { type: ['string', 'null'], format: 'date-time' },
         ...this.baseProperties,
       },

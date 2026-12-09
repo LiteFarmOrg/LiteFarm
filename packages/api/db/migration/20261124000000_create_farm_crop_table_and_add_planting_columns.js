@@ -24,6 +24,7 @@ export const up = async function (knex) {
     table.enu('lifecycle', ['ANNUAL', 'PERENNIAL']);
     table.boolean('can_be_cover_crop').notNullable().defaultTo(false);
     table.integer('days_to_harvest');
+    table.bigInteger('hs_code_id');
     table.timestamp('archived_at');
     table.string('created_by_user_id').references('user_id').inTable('users');
     table.string('updated_by_user_id').references('user_id').inTable('users');

@@ -951,19 +951,11 @@ function PlanForm({ source, sourceMode }: { source?: ProtoPlanting; sourceMode: 
         )}
       </div>
       <FigmaVsUx>
-        With one planting, does the timeline show a bar in labelled phases (Seed, Germinate,
-        Harvest: <FigmaLink node="85809:87651">Figma S2.3</FigmaLink>) or a plain bar, as for
-        several plantings (<FigmaLink node="85809:88640">Figma F2.5</FigmaLink>, <UxLink />
+        With one planting, does the timeline show a bar in labelled phases (Seed, Harvest:{' '}
+        <FigmaLink node="85809:87651">Figma S2.3</FigmaLink>) or a plain bar, as for several
+        plantings (<FigmaLink node="85809:88640">Figma F2.5</FigmaLink>, <UxLink />
         )?
       </FigmaVsUx>
-      <ForUx>
-        Does the timeline keep the Germinate phase (
-        <FigmaLink node="85809:87651">Figma S2.3</FigmaLink>)? No form asks for germination days
-      </ForUx>
-      <ForDevs>
-        If it stays, where do germination days come from: the built-in crop&apos;s, a new farm_crop
-        column, or the variety&apos;s?
-      </ForDevs>
       <ForUx>
         Where does the farmer give a planting its optional name, and where is the name shown? No
         screen asks for it: not this form, not Edit details. Only the task list shows one

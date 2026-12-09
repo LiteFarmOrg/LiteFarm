@@ -234,14 +234,43 @@ const withStartDate = <T extends { starting_from: string; sowing_date?: string |
 ): T =>
   body.starting_from === 'SEEDLING' ? { ...body, sowing_date: body.planting_date ?? null } : body;
 
+const NEEDS_UPDATE_STAGES = ['HARVEST_TASK', 'TRANSPLANT_TASK', 'PLANT_TASK'] as const;
+export type NeedsUpdateStage = (typeof NEEDS_UPDATE_STAGES)[number];
+const NEEDS_UPDATE_AFTER_DAYS = 30;
+
+const getNeedsUpdateStage = (
+  status: PlantingStatus,
+  tasks: PlantingTask[],
+  today: string,
+): NeedsUpdateStage | null => {
+  if (status === 'HARVESTED' || status === 'ABANDONED') {
+    return null;
+  }
+  const cutoff = addDays(today, -NEEDS_UPDATE_AFTER_DAYS);
+  return (
+    NEEDS_UPDATE_STAGES.find((stage) =>
+      tasks.some(
+        (task) =>
+          task.type === stage &&
+          !task.completed &&
+          !task.abandoned &&
+          task.due_date &&
+          task.due_date <= cutoff,
+      ),
+    ) ?? null
+  );
+};
+
 export type PlantingWithTasks = Planting & {
   transplant_date: string | null;
   tasks: PlantingTask[];
+  needs_update: NeedsUpdateStage | null;
 };
 
 const withTasks = async (
   rows: ManagementPlanRow[],
   plantings: Planting[],
+  today: string,
 ): Promise<PlantingWithTasks[]> => {
   const tasksByPlan = await getTasksByPlan(plantings.map((planting) => planting.id));
   return plantings.map((planting) => {
@@ -250,12 +279,14 @@ const withTasks = async (
     ) as ManagementPlanRow & {
       crop_management_plan: { transplant_date: Date | null };
     };
+    const tasks = tasksByPlan.get(planting.id) ?? [];
     return {
       ...planting,
       transplant_date: row.crop_management_plan.transplant_date
         ? row.crop_management_plan.transplant_date.toISOString().split('T')[0]
         : null,
-      tasks: tasksByPlan.get(planting.id) ?? [],
+      tasks,
+      needs_update: getNeedsUpdateStage(planting.status, tasks, today),
     };
   });
 };
@@ -302,13 +333,14 @@ export const getPlantings = async (
             .map((other) => other.management_plan_id)
         : [],
     }));
-  return withTasks(allRows, plantings);
+  return withTasks(allRows, plantings, today);
 };
 
-const countStatuses = (statuses: PlantingStatus[]) => ({
+const countStatuses = (statuses: PlantingStatus[], needsUpdate: number) => ({
   active: statuses.filter((status) => status === 'ACTIVE').length,
   planned: statuses.filter((status) => status === 'PLANNED').length,
   past: statuses.filter((status) => status === 'HARVESTED' || status === 'ABANDONED').length,
+  needs_update: needsUpdate,
 });
 
 export interface CropDetails {
@@ -335,7 +367,7 @@ const getCropDetails = (farmCrop: FarmCropRow, farm_id: string): CropDetails => 
 
 export type FarmCropWithCounts = FarmCrop &
   CropDetails & {
-    counts: { active: number; planned: number; past: number };
+    counts: { active: number; planned: number; past: number; needs_update: number };
   };
 
 export const getFarmCrops = async (
@@ -346,7 +378,17 @@ export const getFarmCrops = async (
   const varieties = await getCropVarietyRows(farm_id);
   const plans = await getPlanRows(farm_id);
   const today = await getFarmToday(farm_id);
+  const tasksByPlan = await getTasksByPlan(plans.map((plan) => plan.management_plan_id));
   return farmCrops.map((farmCrop) => {
+    const statuses = plans
+      .filter((plan) => plan.crop_variety.crop_id === farmCrop.crop_id)
+      .map((plan) => {
+        const status = getPlantingStatus(plan, today);
+        return {
+          status,
+          stage: getNeedsUpdateStage(status, tasksByPlan.get(plan.management_plan_id) ?? [], today),
+        };
+      });
     const formatted = formatFarmCrop(
       farmCrop,
       varieties.filter((variety) => variety.crop_id === farmCrop.crop_id),
@@ -364,9 +406,8 @@ export const getFarmCrops = async (
       })),
       ...getCropDetails(farmCrop, farm_id),
       counts: countStatuses(
-        plans
-          .filter((plan) => plan.crop_variety.crop_id === farmCrop.crop_id)
-          .map((plan) => getPlantingStatus(plan, today)),
+        statuses.map(({ status }) => status),
+        statuses.filter(({ stage }) => stage).length,
       ),
     };
   });
@@ -1162,6 +1203,7 @@ const nurserySpanOf = (planting: PlantingWithTasks, today: string): [string, str
 const getLiveRows = (plantings: PlantingWithTasks[], today: string): LiveRow[] =>
   plantings
     .filter((planting) => planting.status === 'PLANNED' || planting.status === 'ACTIVE')
+    .filter((planting) => !planting.needs_update)
     .flatMap((planting) => {
       const rows: LiveRow[] = [];
       if (planting.final.location_id) {
@@ -1269,9 +1311,21 @@ export interface LocationRecordPast {
   sowing_date: string | null;
 }
 
+export interface LocationRecordNeedsUpdate {
+  id: number;
+  farm_crop_id: number;
+  variety_id: string | null;
+  name: string | null;
+  status: PlantingStatus;
+  stage: NeedsUpdateStage;
+  role: LocationRoleName;
+  sowing_date: string | null;
+}
+
 export interface LocationRecord {
   location_id: string;
   plantings: LocationRecordPlanting[];
+  needs_update: LocationRecordNeedsUpdate[];
   past: LocationRecordPast[];
 }
 
@@ -1298,6 +1352,32 @@ export const getLocationRecord = async (
       start: s === NEG ? null : s,
       end: e === POS ? null : e,
     }));
+  const needs_update = all
+    .filter((planting) => planting.needs_update)
+    .flatMap((planting) => {
+      const role: LocationRoleName | null =
+        planting.final.location_id === location_id
+          ? 'FINAL'
+          : planting.starting_from === 'SEED_TRANSPLANT' &&
+              planting.nursery?.location_id === location_id &&
+              !isTransplanted(planting)
+            ? 'NURSERY'
+            : null;
+      return role
+        ? [
+            {
+              id: planting.id,
+              farm_crop_id: planting.farm_crop_id,
+              variety_id: planting.variety_id,
+              name: planting.name,
+              status: planting.status,
+              stage: planting.needs_update!,
+              role,
+              sowing_date: startOf(planting),
+            },
+          ]
+        : [];
+    });
   const pastPlantings = all.filter(
     (planting) =>
       (planting.status === 'HARVESTED' || planting.status === 'ABANDONED') &&
@@ -1338,7 +1418,7 @@ export const getLocationRecord = async (
       };
     })
     .sort((a, b) => (b.ended ?? b.sowing_date ?? '').localeCompare(a.ended ?? a.sowing_date ?? ''));
-  return { location_id, plantings, past };
+  return { location_id, plantings, needs_update, past };
 };
 
 export interface ShareChange {

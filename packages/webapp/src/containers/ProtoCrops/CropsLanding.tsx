@@ -32,9 +32,12 @@ import {
 const topStatus = (farmCrop: ProtoFarmCrop): ChipStatus =>
   farmCrop.counts.active > 0 ? 'ACTIVE' : farmCrop.counts.planned > 0 ? 'PLANNED' : 'NEEDS';
 
-const ORDER: Record<string, number> = { ACTIVE: 0, PLANNED: 1, NEEDS: 2 };
+const cardTag = (farmCrop: ProtoFarmCrop): ChipStatus =>
+  farmCrop.counts.needs_update > 0 ? 'NEEDS_UPDATE' : topStatus(farmCrop);
 
-type Filter = 'active' | 'planned' | 'past' | 'needs';
+const ORDER: Record<string, number> = { NEEDS_UPDATE: 0, ACTIVE: 1, PLANNED: 2, NEEDS: 3 };
+
+type Filter = 'active' | 'planned' | 'past' | 'needs' | 'update';
 
 const matchesFilter = (farmCrop: ProtoFarmCrop, filter: Filter | null) => {
   if (!filter) {
@@ -42,6 +45,9 @@ const matchesFilter = (farmCrop: ProtoFarmCrop, filter: Filter | null) => {
   }
   if (filter === 'needs') {
     return topStatus(farmCrop) === 'NEEDS';
+  }
+  if (filter === 'update') {
+    return farmCrop.counts.needs_update > 0;
   }
   return farmCrop.counts[filter] > 0;
 };
@@ -71,8 +77,9 @@ export default function CropsLanding() {
       planned: sum.planned + (farmCrop.counts.planned > 0 ? 1 : 0),
       past: sum.past + (farmCrop.counts.past > 0 ? 1 : 0),
       withoutPlan: sum.withoutPlan + (topStatus(farmCrop) === 'NEEDS' ? 1 : 0),
+      needsUpdate: sum.needsUpdate + (farmCrop.counts.needs_update > 0 ? 1 : 0),
     }),
-    { active: 0, planned: 0, past: 0, withoutPlan: 0 },
+    { active: 0, planned: 0, past: 0, withoutPlan: 0, needsUpdate: 0 },
   );
 
   const term = search.trim().toLowerCase();
@@ -80,7 +87,7 @@ export default function CropsLanding() {
     .filter((farmCrop) => cropName(farmCrop).toLowerCase().includes(term))
     .filter((farmCrop) => matchesFilter(farmCrop, filter))
     .sort(
-      (a, b) => ORDER[topStatus(a)] - ORDER[topStatus(b)] || cropName(a).localeCompare(cropName(b)),
+      (a, b) => ORDER[cardTag(a)] - ORDER[cardTag(b)] || cropName(a).localeCompare(cropName(b)),
     );
 
   const tiles: [Filter, string, string, number][] = [
@@ -88,6 +95,16 @@ export default function CropsLanding() {
     ['planned', 'var(--p-brown)', 'Planned', totals.planned],
     ['past', 'var(--p-n400)', 'Past', totals.past],
     ['needs', 'var(--p-red)', 'Crops without a plan', totals.withoutPlan],
+    ...(totals.needsUpdate > 0
+      ? [
+          ['update', 'var(--p-purple)', 'Needs update', totals.needsUpdate] as [
+            Filter,
+            string,
+            string,
+            number,
+          ],
+        ]
+      : []),
   ];
   const filterLabel = tiles.find(([key]) => key === filter)?.[2];
 
@@ -149,7 +166,7 @@ export default function CropsLanding() {
                     className=""
                   />
                 </span>
-                <StatusTag status={topStatus(farmCrop)} />
+                <StatusTag status={cardTag(farmCrop)} />
                 <span className={styles.info}>
                   <span className={styles.nm}>{cropName(farmCrop)}</span>
                   <span className={styles.mt}>{varietiesText(farmCrop)}</span>

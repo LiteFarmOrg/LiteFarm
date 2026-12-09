@@ -142,7 +142,7 @@ export const Back = ({ to, children }: { to: string; children: ReactNode }) => (
   </Link>
 );
 
-export type ChipStatus = PlantingStatus | 'COMPLETED' | 'NEEDS';
+export type ChipStatus = PlantingStatus | 'COMPLETED' | 'NEEDS' | 'NEEDS_UPDATE';
 
 const CHIP_TEXT: Record<ChipStatus, string> = {
   PLANNED: 'Planned',
@@ -151,7 +151,13 @@ const CHIP_TEXT: Record<ChipStatus, string> = {
   ABANDONED: 'Abandoned',
   COMPLETED: 'Completed',
   NEEDS: 'No plan',
+  NEEDS_UPDATE: 'Needs update',
 };
+
+export const tagOf = (planting: {
+  status: PlantingStatus;
+  needs_update: string | null;
+}): ChipStatus => (planting.needs_update ? 'NEEDS_UPDATE' : planting.status);
 
 export const StatusTag = ({ status }: { status: ChipStatus }) => (
   <span className={clsx(styles.chip, styles[status])}>{CHIP_TEXT[status]}</span>

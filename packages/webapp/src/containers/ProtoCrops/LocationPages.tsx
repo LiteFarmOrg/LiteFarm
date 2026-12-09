@@ -169,6 +169,7 @@ export function LocationRecord() {
 
   const live = record?.plantings ?? [];
   const past = record?.past ?? [];
+  const stale = record?.needs_update ?? [];
   const farmCropOf = (id: number) => farmCrops.find((farmCrop) => farmCrop.id === id);
   const ha = location?.ha ?? null;
   const haText = (share: number) => (ha == null ? '— ha' : `${((share / 100) * ha).toFixed(2)} ha`);
@@ -380,6 +381,38 @@ export function LocationRecord() {
           </FigmaVsUx>
         )}
       </div>
+
+      {stale.length > 0 && (
+        <div className={styles.section} data-testid="location-needs-update">
+          <h2>Needs update</h2>
+          <p className={styles.help}>
+            Past their dates and not updated. They take no room here until they are.
+          </p>
+          <div className={styles.rows}>
+            {stale.map((planting) => (
+              <Link
+                key={`${planting.id}-${planting.role}`}
+                to={`${BASE}/planting/${planting.id}`}
+                className={styles.row}
+                data-testid={`location-stale-${planting.id}`}
+              >
+                <span className={styles.main}>
+                  <span className={styles.t}>
+                    {titleOf(planting, farmCropOf(planting.farm_crop_id))}
+                  </span>
+                  <span className={styles.m}>
+                    {planting.role === 'NURSERY' ? 'Seedlings · ' : ''}
+                    {planting.sowing_date
+                      ? `from ${formatShort(planting.sowing_date)}`
+                      : 'No start date'}
+                  </span>
+                </span>
+                <StatusTag status="NEEDS_UPDATE" />
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className={styles.section}>
         <h2>About this location</h2>

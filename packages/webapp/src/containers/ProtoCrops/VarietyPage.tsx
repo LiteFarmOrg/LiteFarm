@@ -31,6 +31,7 @@ import {
   ForUx,
   Sheet,
   StatusTag,
+  tagOf,
   cropName,
   errorText,
   formatShort,
@@ -145,7 +146,7 @@ export default function VarietyPage() {
                       : ''}
                   </span>
                 </span>
-                <StatusTag status={planting.status} />
+                <StatusTag status={tagOf(planting)} />
               </Link>
             ))}
           </div>

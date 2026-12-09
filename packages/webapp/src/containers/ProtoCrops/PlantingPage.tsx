@@ -43,6 +43,7 @@ import {
   UxLink,
   Sheet,
   StatusTag,
+  tagOf,
   ForDevs,
   FyiForDevs,
   ForUx,
@@ -71,6 +72,13 @@ const TASK_WORDS: Record<string, string> = {
 };
 
 const ABANDON_REASONS = ['FLOODED', 'PESTS', 'DROUGHT', 'FROST', 'OTHER'];
+
+type MarkStage = 'plant_task' | 'transplant_task' | 'harvest';
+
+const MARK_TEXT = {
+  plant_task: 'Mark as planted',
+  transplant_task: 'Mark as transplanted',
+};
 
 type NextStep = {
   text: string;
@@ -122,6 +130,7 @@ export default function PlantingPage() {
   const [dialog, setDialog] = useState<
     'harvest' | 'abandon' | 'menu' | 'seedling' | 'edit' | 'variety' | 'delete' | 'mark' | null
   >(null);
+  const [markQueue, setMarkQueue] = useState<MarkStage[]>([]);
   const [markDate, setMarkDate] = useState(today());
   const [markLocation, setMarkLocation] = useState('');
   const [editPlanting, { isLoading: moving }] = useEditPlantingMutation();
@@ -190,21 +199,44 @@ export default function PlantingPage() {
       return;
     }
     if (next.path === 'plant_task' || next.path === 'transplant_task') {
-      openMark();
+      openMark([next.path]);
       return;
     }
     await run(next.path, next.task.task_id, { complete_date: today() });
   };
 
-  const openMark = () => {
+  const plannedDateOf = (stage: MarkStage) => {
+    const planned =
+      stage === 'plant_task'
+        ? startOf(planting)
+        : stage === 'transplant_task'
+          ? planting.transplant_date
+          : null;
+    return planned && planned.slice(0, 10) <= today() ? planned.slice(0, 10) : today();
+  };
+
+  const openMark = (queue: MarkStage[]) => {
     setError('');
-    setMarkDate(today());
+    setMarkQueue(queue);
+    const [stage] = queue;
+    if (stage === 'harvest') {
+      setHarvestDate(today());
+      setAmount('');
+      setLastHarvest(true);
+      setDialog('harvest');
+      return;
+    }
+    setMarkDate(queue.length > 1 ? plannedDateOf(stage) : today());
     setMarkLocation(planting.final.location_id ?? '');
     setDialog('mark');
   };
 
+  const markStage = markQueue[0] === 'harvest' ? null : markQueue[0];
+  const markTask =
+    markStage && taskOf(markStage === 'plant_task' ? 'PLANT_TASK' : 'TRANSPLANT_TASK');
+
   const saveMark = async () => {
-    if (!next) {
+    if (!markStage || !markTask) {
       return;
     }
     if (markDate > today()) {
@@ -212,7 +244,7 @@ export default function PlantingPage() {
       return;
     }
     if (
-      next.path === 'transplant_task' &&
+      markStage === 'transplant_task' &&
       markLocation &&
       markLocation !== planting.final.location_id
     ) {
@@ -226,10 +258,23 @@ export default function PlantingPage() {
         return;
       }
     }
-    if (await run(next.path, next.task.task_id, { complete_date: markDate })) {
-      setDialog(null);
+    if (await run(markStage, markTask.task_id, { complete_date: markDate })) {
+      const rest = markQueue.slice(1);
+      if (rest.length) {
+        openMark(rest);
+      } else {
+        setMarkQueue([]);
+        setDialog(null);
+      }
     }
   };
+
+  const openStages = (stages: MarkStage[]) =>
+    stages.filter(
+      (stage) =>
+        stage === 'harvest' ||
+        open(taskOf(stage === 'plant_task' ? 'PLANT_TASK' : 'TRANSPLANT_TASK')),
+    );
 
   const saveHarvest = async () => {
     if (!open(harvest)) {
@@ -261,6 +306,7 @@ export default function PlantingPage() {
       last_harvest: lastHarvest,
     });
     if (ok) {
+      setMarkQueue([]);
       setDialog(null);
     }
   };
@@ -274,6 +320,30 @@ export default function PlantingPage() {
     }
     setDialog(null);
   };
+
+  const shortName = planting.variety_id
+    ? varietyName(farmCrop, planting.variety_id)
+    : cropName(farmCrop);
+  const place = nameOf(planting.final.location_id);
+  const update = !planting.needs_update
+    ? null
+    : planting.needs_update === 'PLANT_TASK'
+      ? {
+          question: `Is ${shortName} in ${place} growing?`,
+          yes: 'Yes, planted',
+          stages: ['plant_task'] as MarkStage[],
+        }
+      : planting.needs_update === 'TRANSPLANT_TASK'
+        ? {
+            question: `Was ${shortName} transplanted into ${place}?`,
+            yes: 'Yes, transplanted',
+            stages: ['plant_task', 'transplant_task'] as MarkStage[],
+          }
+        : {
+            question: `Was ${shortName} in ${place} harvested?`,
+            yes: 'Yes, harvested',
+            stages: ['plant_task', 'transplant_task', 'harvest'] as MarkStage[],
+          };
 
   const workDone = planting.tasks
     .filter((task) => task.completed || task.abandoned)
@@ -321,12 +391,46 @@ export default function PlantingPage() {
           {where}
         </p>
         <div className={styles.chipRow} data-testid="planting-status">
-          <StatusTag status={planting.status} />
+          <StatusTag status={tagOf(planting)} />
           {isFetching && <span className={styles.help}>refreshing…</span>}
         </div>
       </div>
 
-      {next && (
+      {update && (
+        <div className={styles.updateBox} data-testid="needs-update">
+          <p className={styles.updateQ}>{update.question}</p>
+          <div className={styles.acts}>
+            <button
+              className={clsx(styles.btn, styles.secondary, styles.md)}
+              onClick={() => {
+                setAbandonDate(today());
+                setDialog('abandon');
+              }}
+              data-testid="update-no"
+            >
+              Didn&apos;t work out
+            </button>
+            <button
+              className={clsx(styles.btn, styles.primary, styles.md)}
+              onClick={() => openMark(openStages(update.stages))}
+              disabled={completing}
+              data-testid="update-yes"
+            >
+              {update.yes}
+            </button>
+          </div>
+        </div>
+      )}
+      {update && <ForUx>Does this look correct for the Needs update buttons?</ForUx>}
+      {update?.stages.includes('harvest') && (
+        <ForUx>
+          Yes, harvested also marks the open Seeding and Transplant tasks done, one sheet each with
+          the planned date filled in, then opens the harvest sheet as the last harvest of the
+          season. Like any last harvest, it abandons the other open tasks only this planting uses,
+          and unlinks the ones it shares. Is this correct?
+        </ForUx>
+      )}
+      {next && !update && (
         <button
           className={clsx(styles.btn, styles.primary, styles.block)}
           onClick={onPrimary}
@@ -341,7 +445,7 @@ export default function PlantingPage() {
           Who can tap Mark as …: anyone on the farm, workers included, or only some roles?
         </ForUx>
       )}
-      {next?.text === 'Mark as transplanted' && (
+      {next?.text === 'Mark as transplanted' && !update && (
         <p className={styles.help} style={{ marginTop: -8 }}>
           Seedlings are in{' '}
           {planting.nursery?.location_id ? nameOf(planting.nursery.location_id) : 'the nursery'}.
@@ -375,7 +479,7 @@ export default function PlantingPage() {
           </ForDevs>
         </>
       )}
-      {!ended && !next && harvest && !harvest.completed && (
+      {!ended && !next && !update && harvest && !harvest.completed && (
         <ForDevs>
           no next step: every task is closed but the planting is still {planting.status}
         </ForDevs>
@@ -583,7 +687,7 @@ export default function PlantingPage() {
         <Sheet onClose={() => setDialog(null)}>
           <h2>{title}</h2>
           <p className={styles.sub} style={{ margin: 0 }}>
-            <StatusTag status={planting.status} /> {nameOf(planting.final.location_id)}
+            <StatusTag status={tagOf(planting)} /> {nameOf(planting.final.location_id)}
           </p>
           <div className={styles.rows}>
             {!ended && (
@@ -715,15 +819,15 @@ export default function PlantingPage() {
         </Sheet>
       )}
 
-      {dialog === 'mark' && next && (
+      {dialog === 'mark' && markStage && (
         <Sheet onClose={() => setDialog(null)}>
-          <h2>{next.text}</h2>
+          <h2>{MARK_TEXT[markStage]}</h2>
           <p className={styles.sub} style={{ margin: 0 }}>
             {title} · {nameOf(planting.final.location_id)}
           </p>
           <div className={styles.field}>
             <label className={styles.lab}>
-              {next.path === 'transplant_task' ? 'Transplanted on' : 'Planted on'}
+              {markStage === 'transplant_task' ? 'Transplanted on' : 'Planted on'}
             </label>
             <DateInput
               value={markDate}
@@ -733,7 +837,7 @@ export default function PlantingPage() {
               testId="mark-date"
             />
           </div>
-          {next.path === 'transplant_task' && (
+          {markStage === 'transplant_task' && (
             <div className={styles.field}>
               <label className={styles.lab}>Into</label>
               <SelectInput
@@ -761,7 +865,7 @@ export default function PlantingPage() {
               disabled={completing || moving || !markDate}
               data-testid="confirm-mark"
             >
-              Confirm
+              {markQueue.length > 1 ? 'Confirm and next' : 'Confirm'}
             </button>
           </div>
         </Sheet>

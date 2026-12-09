@@ -43,7 +43,7 @@ export interface ProtoFarmCrop {
   crop_specie: string | null;
   crop_group: string | null;
   varieties: ProtoVariety[];
-  counts: { active: number; planned: number; past: number };
+  counts: { active: number; planned: number; past: number; needs_update: number };
 }
 
 export interface ProtoPlantingLocation {
@@ -83,7 +83,10 @@ export interface ProtoPlanting {
   final: ProtoPlantingLocation;
   planted_together_with: number[];
   tasks: ProtoPlantingTask[];
+  needs_update: NeedsUpdateStage | null;
 }
+
+export type NeedsUpdateStage = 'PLANT_TASK' | 'TRANSPLANT_TASK' | 'HARVEST_TASK';
 
 export interface FarmCropBody {
   crop_id?: number;
@@ -183,9 +186,21 @@ export interface LocationRecordPast {
   sowing_date: string | null;
 }
 
+export interface LocationRecordNeedsUpdate {
+  id: number;
+  farm_crop_id: number;
+  variety_id: string | null;
+  name: string | null;
+  status: PlantingStatus;
+  stage: NeedsUpdateStage;
+  role: LocationRole;
+  sowing_date: string | null;
+}
+
 export interface LocationRecord {
   location_id: string;
   plantings: LocationRecordPlanting[];
+  needs_update: LocationRecordNeedsUpdate[];
   past: LocationRecordPast[];
 }
 

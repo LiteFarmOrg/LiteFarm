@@ -605,6 +605,23 @@
   color: var(--p-red);
 }
 
+.NEEDS_UPDATE {
+  background: var(--p-purple);
+}
+
+.updateBox {
+  padding: 12px;
+  border: 1px solid var(--p-purple);
+  border-radius: 8px;
+  background: var(--p-purple-light);
+}
+
+.updateQ {
+  margin: 0 0 8px;
+  font-weight: 600;
+  color: var(--p-n900);
+}
+
 .chipRow {
   display: flex;
   gap: 8px;

@@ -37,6 +37,7 @@ import {
   PlusCircle,
   Sheet,
   StatusTag,
+  tagOf,
   FyiForDevs,
   ForUx,
   cropName,
@@ -144,7 +145,7 @@ export default function CropPage() {
                       {formatShort(startOf(planting))}
                     </span>
                   </span>
-                  <StatusTag status={planting.status} />
+                  <StatusTag status={tagOf(planting)} />
                 </Link>
               ))}
             </div>
@@ -277,7 +278,7 @@ export default function CropPage() {
                     </span>
                     <span className={styles.m}>{when(planting)}</span>
                   </span>
-                  <StatusTag status={planting.status} />
+                  <StatusTag status={tagOf(planting)} />
                 </Link>
               ))}
             </div>
@@ -306,7 +307,7 @@ export default function CropPage() {
                         : `Harvested ${formatDate(planting.harvest_date)}`}
                     </span>
                   </span>
-                  <StatusTag status={planting.status} />
+                  <StatusTag status={tagOf(planting)} />
                 </Link>
               ))}
             </div>

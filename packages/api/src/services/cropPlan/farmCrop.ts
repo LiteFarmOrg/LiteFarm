@@ -73,16 +73,16 @@ export const createFarmCrop = async (
 export const findOrCreateFarmCrop = async (
   trx: Transaction,
   user_id: string,
-  farm_id: string,
-  crop_id: number,
+  data: FarmCropData,
 ): Promise<FarmCropRecord> => {
+  const { farm_id, crop_id } = data;
   /* @ts-expect-error known issue with models */
   const existing: FarmCropRecord | undefined = await FarmCropModel.query(trx).findOne({
     farm_id,
     crop_id,
     deleted: false,
   });
-  return existing ?? createFarmCrop(trx, user_id, { farm_id, crop_id });
+  return existing ?? createFarmCrop(trx, user_id, data);
 };
 
 export const getCropVarietyIdForPlanting = async (

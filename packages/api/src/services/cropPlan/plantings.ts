@@ -2440,6 +2440,7 @@ export interface PlantingDetails {
   location_area_m2: number | null;
   average_seed_weight: number | null;
   yield_per_plant: number | null;
+  seeding_task: { task_id: number; location_id: string | null } | null;
 }
 
 const getDetailRows = async (farm_id: string, planting_id: number) => {
@@ -2452,16 +2453,25 @@ const getDetailRows = async (farm_id: string, planting_id: number) => {
   const endTask = planting.tasks.find(
     (task) => task.type === (planting.cover_crop ? 'TERMINATION_TASK' : 'HARVEST_TASK'),
   );
-  return { plan, planting, finalPmp, endTask };
+  const seedingTask = planting.tasks.find((task) => task.type === 'PLANT_TASK');
+  const seedingLink = seedingTask
+    ? await knex('plant_task').where({ task_id: seedingTask.task_id }).first()
+    : null;
+  const seedingPmpId: number =
+    seedingLink?.planting_management_plan_id ?? finalPmp.planting_management_plan_id;
+  return { plan, planting, finalPmp, endTask, seedingTask, seedingPmpId };
 };
 
 export const getPlantingDetails = async (
   farm_id: string,
   planting_id: number,
 ): Promise<PlantingDetails> => {
-  const { planting, finalPmp, endTask } = await getDetailRows(farm_id, planting_id);
+  const { planting, endTask, seedingTask, seedingPmpId } = await getDetailRows(
+    farm_id,
+    planting_id,
+  );
   const pmp = await knex('planting_management_plan')
-    .where({ planting_management_plan_id: finalPmp.planting_management_plan_id })
+    .where({ planting_management_plan_id: seedingPmpId })
     .first();
   const type = (pmp.planting_method as PlantingMethodType | null) ?? null;
   const methodRow =
@@ -2531,11 +2541,17 @@ export const getPlantingDetails = async (
     location_area_m2: area ? Number(area.total_area) : null,
     average_seed_weight: num(mp.average_seed_weight),
     yield_per_plant: num(mp.yield_per_plant),
+    seeding_task: seedingTask
+      ? { task_id: seedingTask.task_id, location_id: pmp.location_id ?? null }
+      : null,
   };
 };
 
 export type PlantingDetailsEdit = Partial<
-  Omit<PlantingDetails, 'method' | 'location_area_m2' | 'average_seed_weight' | 'yield_per_plant'>
+  Omit<
+    PlantingDetails,
+    'method' | 'location_area_m2' | 'average_seed_weight' | 'yield_per_plant' | 'seeding_task'
+  >
 > & { method?: { type: PlantingMethodType | null; values?: Record<string, unknown> } };
 
 export const setPlantingDetails = async (
@@ -2545,8 +2561,8 @@ export const setPlantingDetails = async (
   planting_id: number,
   body: PlantingDetailsEdit,
 ) => {
-  const { planting, finalPmp, endTask } = await getDetailRows(farm_id, planting_id);
-  const pmpId = finalPmp.planting_management_plan_id;
+  const { planting, endTask, seedingPmpId } = await getDetailRows(farm_id, planting_id);
+  const pmpId = seedingPmpId;
   if (body.method !== undefined) {
     const type = body.method.type;
     if (type !== null && !METHOD_TABLES[type]) {

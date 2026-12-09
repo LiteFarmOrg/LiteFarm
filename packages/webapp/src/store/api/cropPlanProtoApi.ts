@@ -252,6 +252,7 @@ export interface PlantingDetails {
   location_area_m2: number | null;
   average_seed_weight: number | null;
   yield_per_plant: number | null;
+  seeding_task: { task_id: number; location_id: string | null } | null;
 }
 
 export type PlantingDetailsEdit = Partial<

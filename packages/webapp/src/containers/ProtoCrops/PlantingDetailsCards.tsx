@@ -22,7 +22,17 @@ import {
   useGetPlantingDetailsQuery,
   useSetPlantingDetailsMutation,
 } from '../../store/api/cropPlanProtoApi';
-import { FigmaLink, FigmaVsUx, ForUx, FyiForDevs, Seg, UxLink, errorText, styles } from './common';
+import {
+  FigmaLink,
+  FigmaVsUx,
+  ForUx,
+  FyiForDevs,
+  Seg,
+  UxLink,
+  errorText,
+  styles,
+  useCroplandLocations,
+} from './common';
 
 type Values = Record<string, number | string | boolean | null>;
 
@@ -181,11 +191,15 @@ function MethodCard({
   send,
   onClose,
   saveRow,
+  transplanted,
+  seedingPlace,
 }: {
   details: PlantingDetails;
   send: (body: PlantingDetailsEdit) => void;
   onClose: () => void;
   saveRow: ReactNode;
+  transplanted: boolean;
+  seedingPlace: string;
 }) {
   const [draftType, setDraftType] = useState<PlantingMethodType | null>(details.method.type);
   const [draft, setDraft] = useState<Values>({});
@@ -243,6 +257,23 @@ function MethodCard({
           close
         </button>
       </div>
+      {details.seeding_task && (
+        <p className={styles.help} data-testid="method-seeding-task">
+          Saved to the Planting task{transplanted ? `, in ${seedingPlace}` : ''}.
+        </p>
+      )}
+      <ForUx>
+        This card saves to the task the task list calls &quot;Planting&quot;. Is it a &quot;Planting
+        task&quot; or a &quot;Seeding task&quot;? The crop view and the task view must use the same
+        name
+      </ForUx>
+      {transplanted && (
+        <ForUx>
+          Started from seed and transplanted: this card describes the sowing in the seedling
+          location. How it is planted in the field (rows, beds), which the Transplant task shows,
+          can&apos;t be entered anywhere. Does the card ask for both?
+        </ForUx>
+      )}
       <div className={styles.field}>
         <span className={styles.lab}>How is it planted?</span>
         <Seg
@@ -612,6 +643,7 @@ export default function PlantingDetailsCards({ planting }: { planting: ProtoPlan
   const [save, { isLoading: saving }] = useSetPlantingDetailsMutation();
   const [open, setOpen] = useState<Card[]>([]);
   const [error, setError] = useState('');
+  const { nameOf } = useCroplandLocations();
   const pending = useRef<Partial<Record<Card, PlantingDetailsEdit>>>({});
   const [, setVersion] = useState(0);
 
@@ -666,6 +698,12 @@ export default function PlantingDetailsCards({ planting }: { planting: ProtoPlan
           send={stage('method')}
           onClose={() => toggle('method')}
           saveRow={saveRow('method')}
+          transplanted={planting.starting_from === 'SEED_TRANSPLANT'}
+          seedingPlace={
+            details.seeding_task?.location_id
+              ? nameOf(details.seeding_task.location_id)
+              : 'the seedling location'
+          }
         />
       ) : (
         <button

@@ -51,32 +51,32 @@ const QUANTITY_KIND = `
 export const insertMissingFarmCrops = async (knex, migrationName) => {
   await knex.raw(
     `
-    WITH inserted AS (
-      INSERT INTO farm_crop (
-        farm_id, crop_id, lifecycle, can_be_cover_crop, days_to_harvest, hs_code_id,
-        created_by_user_id, updated_by_user_id
+      WITH inserted AS (
+        INSERT INTO farm_crop (
+          farm_id, crop_id, lifecycle, can_be_cover_crop, days_to_harvest, hs_code_id,
+          created_by_user_id, updated_by_user_id
+        )
+        SELECT DISTINCT ON (cv.farm_id, cv.crop_id)
+          cv.farm_id,
+          cv.crop_id,
+          cv.lifecycle,
+          COALESCE(cv.can_be_cover_crop, false),
+          cv.harvest_days,
+          COALESCE(cv.hs_code_id, c.hs_code_id),
+          '1',
+          '1'
+        FROM crop_variety cv
+        JOIN crop c ON c.crop_id = cv.crop_id
+        LEFT JOIN ${PLAN_COUNTS} plan_counts ON plan_counts.crop_variety_id = cv.crop_variety_id
+        WHERE cv.deleted = false
+        ORDER BY cv.farm_id, cv.crop_id, ${MOST_PLANNED_FIRST}
+        ON CONFLICT (farm_id, crop_id) WHERE deleted = false DO NOTHING
+        RETURNING id
       )
-      SELECT DISTINCT ON (cv.farm_id, cv.crop_id)
-        cv.farm_id,
-        cv.crop_id,
-        cv.lifecycle,
-        COALESCE(cv.can_be_cover_crop, false),
-        cv.harvest_days,
-        COALESCE(cv.hs_code_id, c.hs_code_id),
-        '1',
-        '1'
-      FROM crop_variety cv
-      JOIN crop c ON c.crop_id = cv.crop_id
-      LEFT JOIN ${PLAN_COUNTS} plan_counts ON plan_counts.crop_variety_id = cv.crop_variety_id
-      WHERE cv.deleted = false
-      ORDER BY cv.farm_id, cv.crop_id, ${MOST_PLANNED_FIRST}
-      ON CONFLICT (farm_id, crop_id) WHERE deleted = false DO NOTHING
-      RETURNING id
-    )
-    INSERT INTO migration_deletion_logs (migration_name, table_name, data)
-    SELECT :migrationName, 'farm_crop', jsonb_build_object('id', inserted.id, 'inserted', true)
-    FROM inserted
-  `,
+      INSERT INTO migration_deletion_logs (migration_name, table_name, data)
+      SELECT :migrationName, 'farm_crop', jsonb_build_object('id', inserted.id, 'inserted', true)
+      FROM inserted
+    `,
     { migrationName },
   );
 };
@@ -169,43 +169,43 @@ export const mergeNoVarietyCandidates = async (knex, migrationName) => {
 
   await knex.raw(
     `
-    INSERT INTO migration_deletion_logs (migration_name, table_name, data)
+      INSERT INTO migration_deletion_logs (migration_name, table_name, data)
 
-    SELECT :migrationName, 'management_plan',
-      jsonb_build_object(
-        'management_plan_id', mp.management_plan_id,
-        'crop_variety_id', mp.crop_variety_id,
-        'hidden_row_id', g.hidden_row_id
-      )
-    FROM management_plan mp
-    JOIN no_variety_group g ON g.crop_variety_id = mp.crop_variety_id
-    WHERE g.crop_variety_id <> g.hidden_row_id
+      SELECT :migrationName, 'management_plan',
+        jsonb_build_object(
+          'management_plan_id', mp.management_plan_id,
+          'crop_variety_id', mp.crop_variety_id,
+          'hidden_row_id', g.hidden_row_id
+        )
+      FROM management_plan mp
+      JOIN no_variety_group g ON g.crop_variety_id = mp.crop_variety_id
+      WHERE g.crop_variety_id <> g.hidden_row_id
 
-    UNION ALL
+      UNION ALL
 
-    SELECT :migrationName, 'crop_variety_sale', to_jsonb(s)
-    FROM sale_line_to_replace s
+      SELECT :migrationName, 'crop_variety_sale', to_jsonb(s)
+      FROM sale_line_to_replace s
 
-    UNION ALL
+      UNION ALL
 
-    SELECT :migrationName, 'farm_expense_crop_variety', to_jsonb(e)
-    FROM expense_line_to_replace e
+      SELECT :migrationName, 'farm_expense_crop_variety', to_jsonb(e)
+      FROM expense_line_to_replace e
 
-    UNION ALL
+      UNION ALL
 
-    SELECT :migrationName, 'crop_variety',
-      CASE
-        WHEN g.crop_variety_id = g.hidden_row_id
-          THEN jsonb_build_object(
-            'crop_variety_id', cv.crop_variety_id,
-            'represents_crop', cv.represents_crop
-          )
-        ELSE jsonb_build_object('crop_variety_id', cv.crop_variety_id, 'deleted', cv.deleted)
-      END
-    FROM crop_variety cv
-    JOIN no_variety_group g ON g.crop_variety_id = cv.crop_variety_id
-    WHERE g.crop_variety_id <> g.hidden_row_id OR cv.represents_crop = false
-  `,
+      SELECT :migrationName, 'crop_variety',
+        CASE
+          WHEN g.crop_variety_id = g.hidden_row_id
+            THEN jsonb_build_object(
+              'crop_variety_id', cv.crop_variety_id,
+              'represents_crop', cv.represents_crop
+            )
+          ELSE jsonb_build_object('crop_variety_id', cv.crop_variety_id, 'deleted', cv.deleted)
+        END
+      FROM crop_variety cv
+      JOIN no_variety_group g ON g.crop_variety_id = cv.crop_variety_id
+      WHERE g.crop_variety_id <> g.hidden_row_id OR cv.represents_crop = false
+    `,
     { migrationName },
   );
 
@@ -282,47 +282,47 @@ export const mergeNoVarietyCandidates = async (knex, migrationName) => {
 export const insertMissingHiddenRows = async (knex, migrationName) => {
   await knex.raw(
     `
-    WITH inserted AS (
-      INSERT INTO crop_variety (
-        farm_id, crop_id, crop_variety_name, represents_crop, lifecycle, can_be_cover_crop,
-        needs_transplant, transplant_days, harvest_days, hs_code_id, crop_variety_photo_url,
-        created_by_user_id, updated_by_user_id, created_at, updated_at
-      )
-      SELECT
-        fc.farm_id,
-        fc.crop_id,
-        COALESCE(c.crop_common_name, ''),
-        true,
-        -- crop_variety.lifecycle can't be empty; 'ANNUAL' is its column default
-        COALESCE(fc.lifecycle, 'ANNUAL'),
-        fc.can_be_cover_crop,
-        c.needs_transplant,
-        c.transplant_days,
-        fc.days_to_harvest,
-        fc.hs_code_id,
-        c.crop_photo_url,
-        '1',
-        '1',
-        now(),
-        now()
-      FROM farm_crop fc
-      JOIN crop c ON c.crop_id = fc.crop_id
-      WHERE fc.deleted = false
-        AND NOT EXISTS (
-          SELECT 1
-          FROM crop_variety cv
-          WHERE cv.farm_id = fc.farm_id
-            AND cv.crop_id = fc.crop_id
-            AND cv.represents_crop = true
-            AND cv.deleted = false
+      WITH inserted AS (
+        INSERT INTO crop_variety (
+          farm_id, crop_id, crop_variety_name, represents_crop, lifecycle, can_be_cover_crop,
+          needs_transplant, transplant_days, harvest_days, hs_code_id, crop_variety_photo_url,
+          created_by_user_id, updated_by_user_id, created_at, updated_at
         )
-      RETURNING crop_variety_id
-    )
-    INSERT INTO migration_deletion_logs (migration_name, table_name, data)
-    SELECT :migrationName, 'crop_variety',
-      jsonb_build_object('crop_variety_id', inserted.crop_variety_id, 'inserted', true)
-    FROM inserted
-  `,
+        SELECT
+          fc.farm_id,
+          fc.crop_id,
+          COALESCE(c.crop_common_name, ''),
+          true,
+          -- crop_variety.lifecycle can't be empty; 'ANNUAL' is its column default
+          COALESCE(fc.lifecycle, 'ANNUAL'),
+          fc.can_be_cover_crop,
+          c.needs_transplant,
+          c.transplant_days,
+          fc.days_to_harvest,
+          fc.hs_code_id,
+          c.crop_photo_url,
+          '1',
+          '1',
+          now(),
+          now()
+        FROM farm_crop fc
+        JOIN crop c ON c.crop_id = fc.crop_id
+        WHERE fc.deleted = false
+          AND NOT EXISTS (
+            SELECT 1
+            FROM crop_variety cv
+            WHERE cv.farm_id = fc.farm_id
+              AND cv.crop_id = fc.crop_id
+              AND cv.represents_crop = true
+              AND cv.deleted = false
+          )
+        RETURNING crop_variety_id
+      )
+      INSERT INTO migration_deletion_logs (migration_name, table_name, data)
+      SELECT :migrationName, 'crop_variety',
+        jsonb_build_object('crop_variety_id', inserted.crop_variety_id, 'inserted', true)
+      FROM inserted
+    `,
     { migrationName },
   );
 };

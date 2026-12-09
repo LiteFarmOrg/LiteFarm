@@ -84,14 +84,19 @@ export const insertMissingFarmCrops = async (knex, migrationName) => {
 /**
  * Merges each farm crop's "No variety" candidates (and its hidden row, if it already has one) into
  * one variety, which becomes the hidden row: the existing hidden row, else the most-planned
- * candidate. The others' plans, sale lines and expense allocations move to it, and they are
- * soft-deleted. Lines that then collide (same sale or expense, same variety) are added together.
+ * candidate. The others' plans and sale and expense lines (rows in crop_variety_sale and
+ * farm_expense_crop_variety) move to it, and they are soft-deleted. Lines that then collide (same
+ * sale or expense, same variety) are added together.
  *
  * Everything this changes is logged to migration_deletion_logs first, under migrationName, so the
  * migration's down() can undo it. data holds, per table_name:
- *   - management_plan: management_plan_id and its crop_variety_id before the merge
- *   - crop_variety_sale, farm_expense_crop_variety: the whole row before it was replaced
- *   - crop_variety: crop_variety_id with its deleted and represents_crop before the merge
+ *   - management_plan: management_plan_id, its crop_variety_id before the merge, and the
+ *     hidden_row_id it moved to
+ *   - crop_variety_sale, farm_expense_crop_variety: the whole row before it was replaced, plus the
+ *     hidden_row_id of the line that replaced it
+ *   - crop_variety: crop_variety_id and the field the merge changes on it, with its old value:
+ *     - the variety that becomes the hidden row: represents_crop
+ *     - a merged-away variety: deleted
  */
 export const mergeNoVarietyCandidates = async (knex, migrationName) => {
   await createNoVarietyCandidateTable(knex);
@@ -167,29 +172,36 @@ export const mergeNoVarietyCandidates = async (knex, migrationName) => {
     INSERT INTO migration_deletion_logs (migration_name, table_name, data)
 
     SELECT :migrationName, 'management_plan',
-      jsonb_build_object('management_plan_id', mp.management_plan_id, 'crop_variety_id', mp.crop_variety_id)
+      jsonb_build_object(
+        'management_plan_id', mp.management_plan_id,
+        'crop_variety_id', mp.crop_variety_id,
+        'hidden_row_id', g.hidden_row_id
+      )
     FROM management_plan mp
     JOIN no_variety_group g ON g.crop_variety_id = mp.crop_variety_id
     WHERE g.crop_variety_id <> g.hidden_row_id
 
     UNION ALL
 
-    SELECT :migrationName, 'crop_variety_sale', to_jsonb(s) - 'hidden_row_id'
+    SELECT :migrationName, 'crop_variety_sale', to_jsonb(s)
     FROM sale_line_to_replace s
 
     UNION ALL
 
-    SELECT :migrationName, 'farm_expense_crop_variety', to_jsonb(e) - 'hidden_row_id'
+    SELECT :migrationName, 'farm_expense_crop_variety', to_jsonb(e)
     FROM expense_line_to_replace e
 
     UNION ALL
 
     SELECT :migrationName, 'crop_variety',
-      jsonb_build_object(
-        'crop_variety_id', cv.crop_variety_id,
-        'deleted', cv.deleted,
-        'represents_crop', cv.represents_crop
-      )
+      CASE
+        WHEN g.crop_variety_id = g.hidden_row_id
+          THEN jsonb_build_object(
+            'crop_variety_id', cv.crop_variety_id,
+            'represents_crop', cv.represents_crop
+          )
+        ELSE jsonb_build_object('crop_variety_id', cv.crop_variety_id, 'deleted', cv.deleted)
+      END
     FROM crop_variety cv
     JOIN no_variety_group g ON g.crop_variety_id = cv.crop_variety_id
     WHERE g.crop_variety_id <> g.hidden_row_id OR cv.represents_crop = false
@@ -208,7 +220,9 @@ export const mergeNoVarietyCandidates = async (knex, migrationName) => {
 
   // Replace the lines with one line per sale on the hidden row, adding up quantity and value.
   // The unit comes from the hidden row's own line, or from one of the other lines if the sale
-  // didn't have a line for the hidden row
+  // didn't have a line for the hidden row. The amounts are floating-point numbers, whose sum can
+  // differ slightly with the order they're added in, so they're added in a fixed order for down()
+  // to get the exact same sums
   await knex.raw(`
     DELETE FROM crop_variety_sale s
     USING sale_line_to_replace l
@@ -219,8 +233,8 @@ export const mergeNoVarietyCandidates = async (knex, migrationName) => {
     SELECT
       sale_id,
       hidden_row_id,
-      SUM(quantity),
-      SUM(sale_value),
+      SUM(quantity ORDER BY crop_variety_id),
+      SUM(sale_value ORDER BY crop_variety_id),
       (array_agg(quantity_unit ORDER BY crop_variety_id = hidden_row_id DESC, crop_variety_id))[1]
     FROM sale_line_to_replace
     GROUP BY sale_id, hidden_row_id
@@ -234,7 +248,7 @@ export const mergeNoVarietyCandidates = async (knex, migrationName) => {
   `);
   await knex.raw(`
     INSERT INTO farm_expense_crop_variety (farm_expense_id, crop_variety_id, allocated_value)
-    SELECT farm_expense_id, hidden_row_id, SUM(allocated_value)
+    SELECT farm_expense_id, hidden_row_id, SUM(allocated_value ORDER BY crop_variety_id)
     FROM expense_line_to_replace
     GROUP BY farm_expense_id, hidden_row_id
   `);
@@ -311,4 +325,172 @@ export const insertMissingHiddenRows = async (knex, migrationName) => {
   `,
     { migrationName },
   );
+};
+
+/**
+ * Undoes the steps above from what they logged under migrationName, for the migration's down().
+ * Farm crops and hidden rows created by users since are left alone. A sale or expense line (a row
+ * in crop_variety_sale or farm_expense_crop_variety) combined by the merge goes back to its original
+ * lines, unless the user has changed or removed it since.
+ * A hidden row the backfill created that now has plans, sales or expenses is kept as an ordinary
+ * variety named after the crop, so those records stay.
+ */
+export const undoCropPlanBackfill = async (knex, migrationName) => {
+  // Matches the migration's log rows for one table, as l
+  const loggedFor = (tableName) =>
+    `l.migration_name = :migrationName AND l.table_name = '${tableName}'`;
+
+  // Variety cv has plans, sales or expenses
+  const IN_USE = `(
+    EXISTS (SELECT 1 FROM management_plan mp WHERE mp.crop_variety_id = cv.crop_variety_id)
+    OR EXISTS (SELECT 1 FROM crop_variety_sale s WHERE s.crop_variety_id = cv.crop_variety_id)
+    OR EXISTS (SELECT 1 FROM farm_expense_crop_variety e WHERE e.crop_variety_id = cv.crop_variety_id)
+  )`;
+
+  // Hidden rows insertMissingHiddenRows created (logged as inserted): keep the ones now in use as
+  // ordinary varieties, and delete the rest
+  await knex.raw(
+    `
+      UPDATE crop_variety cv
+      SET represents_crop = false
+      FROM migration_deletion_logs l
+      WHERE ${loggedFor('crop_variety')}
+        AND l.data ->> 'inserted' = 'true'
+        AND cv.crop_variety_id = (l.data ->> 'crop_variety_id')::uuid
+        AND ${IN_USE}
+    `,
+    { migrationName },
+  );
+  await knex.raw(
+    `
+      DELETE FROM crop_variety cv
+      USING migration_deletion_logs l
+      WHERE ${loggedFor('crop_variety')}
+        AND l.data ->> 'inserted' = 'true'
+        AND cv.crop_variety_id = (l.data ->> 'crop_variety_id')::uuid
+        AND NOT ${IN_USE}
+    `,
+    { migrationName },
+  );
+
+  // Replace each combined line with the lines it was made from, only if it is still what the merge
+  // wrote. A line the user has since changed or removed is left alone. The sums are added in the
+  // merge's order, so the floating-point amounts match exactly.
+  await knex.raw(
+    `
+      -- The lines as they were before the merge, rebuilt from the log
+      WITH original AS (
+        SELECT logged.*, (l.data ->> 'hidden_row_id')::uuid AS hidden_row_id
+        FROM migration_deletion_logs l
+        CROSS JOIN LATERAL jsonb_populate_record(NULL::crop_variety_sale, l.data) logged
+        WHERE ${loggedFor('crop_variety_sale')}
+      ),
+      -- What the merge's line looks like if nobody has changed it since
+      combined AS (
+        SELECT
+          sale_id,
+          hidden_row_id,
+          SUM(quantity ORDER BY crop_variety_id) AS quantity,
+          SUM(sale_value ORDER BY crop_variety_id) AS sale_value,
+          (array_agg(quantity_unit ORDER BY crop_variety_id = hidden_row_id DESC, crop_variety_id))[1]
+            AS quantity_unit
+        FROM original
+        GROUP BY sale_id, hidden_row_id
+      ),
+      -- Delete the merge's line, only if it's unchanged
+      deleted AS (
+        DELETE FROM crop_variety_sale s
+        USING combined c
+        WHERE s.sale_id = c.sale_id
+          AND s.crop_variety_id = c.hidden_row_id
+          AND s.quantity IS NOT DISTINCT FROM c.quantity
+          AND s.sale_value IS NOT DISTINCT FROM c.sale_value
+          AND s.quantity_unit IS NOT DISTINCT FROM c.quantity_unit
+        RETURNING s.sale_id, s.crop_variety_id AS hidden_row_id
+      )
+      -- Put the original lines back where the merge's line was deleted
+      INSERT INTO crop_variety_sale (sale_id, crop_variety_id, quantity, sale_value, quantity_unit)
+      SELECT o.sale_id, o.crop_variety_id, o.quantity, o.sale_value, o.quantity_unit
+      FROM original o
+      JOIN deleted d ON d.sale_id = o.sale_id AND d.hidden_row_id = o.hidden_row_id
+    `,
+    { migrationName },
+  );
+  await knex.raw(
+    `
+      -- The lines as they were before the merge, rebuilt from the log
+      WITH original AS (
+        SELECT logged.*, (l.data ->> 'hidden_row_id')::uuid AS hidden_row_id
+        FROM migration_deletion_logs l
+        CROSS JOIN LATERAL jsonb_populate_record(NULL::farm_expense_crop_variety, l.data) logged
+        WHERE ${loggedFor('farm_expense_crop_variety')}
+      ),
+      -- What the merge's line looks like if nobody has changed it since
+      combined AS (
+        SELECT
+          farm_expense_id,
+          hidden_row_id,
+          SUM(allocated_value ORDER BY crop_variety_id) AS allocated_value
+        FROM original
+        GROUP BY farm_expense_id, hidden_row_id
+      ),
+      -- Delete the merge's line, only if it's unchanged
+      deleted AS (
+        DELETE FROM farm_expense_crop_variety e
+        USING combined c
+        WHERE e.farm_expense_id = c.farm_expense_id
+          AND e.crop_variety_id = c.hidden_row_id
+          AND e.allocated_value = c.allocated_value
+        RETURNING e.farm_expense_id, e.crop_variety_id AS hidden_row_id
+      )
+      -- Put the original lines back where the merge's line was deleted
+      INSERT INTO farm_expense_crop_variety (farm_expense_id, crop_variety_id, allocated_value)
+      SELECT o.farm_expense_id, o.crop_variety_id, o.allocated_value
+      FROM original o
+      JOIN deleted d ON d.farm_expense_id = o.farm_expense_id AND d.hidden_row_id = o.hidden_row_id
+    `,
+    { migrationName },
+  );
+
+  // Plans the merge moved go back to their old variety, unless the user has moved them since
+  await knex.raw(
+    `
+      UPDATE management_plan mp
+      SET crop_variety_id = (l.data ->> 'crop_variety_id')::uuid
+      FROM migration_deletion_logs l
+      WHERE ${loggedFor('management_plan')}
+        AND mp.management_plan_id = (l.data ->> 'management_plan_id')::int
+        AND mp.crop_variety_id = (l.data ->> 'hidden_row_id')::uuid
+    `,
+    { migrationName },
+  );
+
+  // Varieties mergeNoVarietyCandidates changed: merged-away varieties are no longer deleted,
+  // and the variety that became the hidden row is an ordinary variety again. Only the logged
+  // field is written back, so a hidden row the user has deleted since stays deleted
+  await knex.raw(
+    `
+      UPDATE crop_variety cv
+      SET deleted = COALESCE((l.data ->> 'deleted')::boolean, cv.deleted),
+          represents_crop = COALESCE((l.data ->> 'represents_crop')::boolean, cv.represents_crop)
+      FROM migration_deletion_logs l
+      WHERE ${loggedFor('crop_variety')}
+        AND l.data ->> 'inserted' IS NULL
+        AND cv.crop_variety_id = (l.data ->> 'crop_variety_id')::uuid
+    `,
+    { migrationName },
+  );
+
+  // Farm crops insertMissingFarmCrops created
+  await knex.raw(
+    `
+      DELETE FROM farm_crop fc
+      USING migration_deletion_logs l
+      WHERE ${loggedFor('farm_crop')}
+        AND fc.id = (l.data ->> 'id')::int
+    `,
+    { migrationName },
+  );
+
+  await knex('migration_deletion_logs').where('migration_name', migrationName).del();
 };

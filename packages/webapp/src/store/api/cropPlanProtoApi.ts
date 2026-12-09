@@ -58,7 +58,10 @@ export interface ProtoPlantingTask {
   completed: boolean;
   complete_date: string | null;
   abandoned: boolean;
+  abandon_date: string | null;
   assignee: { user_id: string; first_name: string } | null;
+  task_type: { task_type_id: number; task_translation_key: string; farm_id: string | null };
+  location_id: string | null;
 }
 
 export interface ProtoPlanting {

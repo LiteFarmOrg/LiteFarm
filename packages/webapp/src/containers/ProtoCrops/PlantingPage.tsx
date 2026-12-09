@@ -28,20 +28,14 @@ import {
   useGetPlantingsQuery,
   useLogHarvestMutation,
 } from '../../store/api/cropPlanProtoApi';
-import PlantIcon from '../../assets/images/task/Plant.svg?react';
-import TransplantIcon from '../../assets/images/task/Transplant.svg?react';
-import HarvestIcon from '../../assets/images/task/Harvest.svg?react';
-import FieldWorkIcon from '../../assets/images/task/FieldWork.svg?react';
-import SoilAmendmentIcon from '../../assets/images/task/SoilAmendment.svg?react';
-import IrrigationIcon from '../../assets/images/task/Irrigation.svg?react';
 import PlanAheadSheet, { PLAN_AHEAD } from './PlanAheadSheet';
 import EditDetailsSheet from './EditDetailsSheet';
 import VarietyPickSheet from './VarietyPickSheet';
 import PlantingDetailsCards from './PlantingDetailsCards';
+import PlantingTaskCards from './PlantingTaskCards';
 import {
   BASE,
   Back,
-  CalendarIcon,
   DateInput,
   FigmaVsUx,
   FigmaLink,
@@ -73,15 +67,6 @@ const TASK_WORDS: Record<string, string> = {
   FIELD_WORK_TASK: 'Field work',
   SOIL_AMENDMENT_TASK: 'Soil amendment',
   IRRIGATION_TASK: 'Irrigation',
-};
-
-const TASK_ICONS: Record<string, typeof PlantIcon> = {
-  PLANT_TASK: PlantIcon,
-  TRANSPLANT_TASK: TransplantIcon,
-  HARVEST_TASK: HarvestIcon,
-  TERMINATION_TASK: FieldWorkIcon,
-  SOIL_AMENDMENT_TASK: SoilAmendmentIcon,
-  IRRIGATION_TASK: IrrigationIcon,
 };
 
 const ABANDON_REASONS = ['FLOODED', 'PESTS', 'DROUGHT', 'FROST', 'OTHER'];
@@ -515,46 +500,13 @@ export default function PlantingPage() {
             </div>
           </>
         )}
-        <div className={styles.rows}>
-          {planting.tasks.map((task) => {
-            const Icon = TASK_ICONS[task.type] ?? FieldWorkIcon;
-            const who = task.assignee?.first_name;
-            return (
-              <button
-                key={task.task_id}
-                className={styles.tcard}
-                onClick={() => navigate(`/tasks/${task.task_id}/read_only`)}
-                data-testid={`task-${task.task_id}`}
-              >
-                <Icon className={styles.ti} />
-                <span className={styles.tb}>
-                  <span className={styles.tt}>{TASK_WORDS[task.type] ?? task.type}</span>
-                  <span className={styles.tc}>
-                    {cropName(farmCrop)}
-                    {planting.variety_id ? ` | ${varietyName(farmCrop, planting.variety_id)}` : ''}
-                  </span>
-                  <span className={styles.tm}>
-                    <span>
-                      <i className={clsx(styles.av, !who && styles.avNone)}>{who ? who[0] : '?'}</i>
-                      {who ?? 'Unassigned'}
-                    </span>
-                    <span>
-                      <CalendarIcon className="" />
-                      {formatDate(task.completed ? task.complete_date : task.due_date)}
-                    </span>
-                  </span>
-                </span>
-                <StatusTag
-                  status={task.completed ? 'COMPLETED' : task.abandoned ? 'ABANDONED' : 'PLANNED'}
-                />
-              </button>
-            );
-          })}
-        </div>
-        <FigmaVsUx>
-          <FigmaLink node="85809:86963" />: plain task rows (&quot;Seeding · due May 3&quot;,
-          &quot;no instructions yet&quot;); <UxLink />: task cards with icon, assignee and date
-        </FigmaVsUx>
+        <PlantingTaskCards
+          tasks={planting.tasks}
+          cropVarietyName={
+            planting.variety_id ? varietyName(farmCrop, planting.variety_id) : cropName(farmCrop)
+          }
+          nameOf={nameOf}
+        />
       </div>
 
       {together.length > 0 && (

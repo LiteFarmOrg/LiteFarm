@@ -109,7 +109,10 @@ export interface PlantingTask {
   completed: boolean;
   complete_date: string | null;
   abandoned: boolean;
+  abandon_date: string | null;
   assignee: { user_id: string; first_name: string } | null;
+  task_type: { task_type_id: number; task_translation_key: string; farm_id: string | null };
+  location_id: string | null;
 }
 
 const getTasksByPlan = async (management_plan_ids: number[]) => {
@@ -117,7 +120,7 @@ const getTasksByPlan = async (management_plan_ids: number[]) => {
     .select('planting_management_plan_id')
     .whereIn('management_plan_id', management_plan_ids);
   const links = await knex
-    .select('link.task_id', 'pmp.management_plan_id')
+    .select('link.task_id', 'pmp.management_plan_id', 'pmp.location_id')
     .from(
       knex
         .select('task_id', 'planting_management_plan_id')
@@ -165,8 +168,16 @@ const getTasksByPlan = async (management_plan_ids: number[]) => {
       'task.abandon_date',
       'task.assignee_user_id',
       'users.first_name',
+      'task_type.task_type_id',
+      'task_type.farm_id as task_type_farm_id',
     )
     .orderBy('task.due_date');
+  const taskLocations = await knex('location_tasks')
+    .select('task_id', 'location_id')
+    .whereIn(
+      'task_id',
+      links.map((link: { task_id: number }) => link.task_id),
+    );
   const byPlan = new Map<number, PlantingTask[]>();
   for (const link of links) {
     const task = tasks.find((row: { task_id: number }) => row.task_id === link.task_id);
@@ -185,9 +196,18 @@ const getTasksByPlan = async (management_plan_ids: number[]) => {
         completed: Boolean(task.complete_date),
         complete_date: task.complete_date ? task.complete_date.toISOString().split('T')[0] : null,
         abandoned: Boolean(task.abandon_date),
+        abandon_date: task.abandon_date ? task.abandon_date.toISOString().split('T')[0] : null,
         assignee: task.assignee_user_id
           ? { user_id: task.assignee_user_id, first_name: task.first_name }
           : null,
+        task_type: {
+          task_type_id: task.task_type_id,
+          task_translation_key: task.task_translation_key,
+          farm_id: task.task_type_farm_id,
+        },
+        location_id:
+          taskLocations.find((row: { task_id: number }) => row.task_id === task.task_id)
+            ?.location_id ?? link.location_id,
       });
     }
     byPlan.set(link.management_plan_id, list);

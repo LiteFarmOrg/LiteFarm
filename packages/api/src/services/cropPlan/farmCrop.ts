@@ -130,7 +130,7 @@ export const getCropVarietyIdForPlanting = async (
 
 type PlanWithCrop = PlanStatusRow & { crop_variety: { crop_id: number } };
 
-export const getFarmCrops = async (farm_id: string): Promise<FarmCropWithCounts[]> => {
+export const getFarmCropsWithCounts = async (farm_id: string): Promise<FarmCropWithCounts[]> => {
   /* @ts-expect-error known issue with models */
   const farmCrops: FarmCropRow[] = await FarmCropModel.query()
     .whereNotDeleted()

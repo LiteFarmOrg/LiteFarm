@@ -83,12 +83,13 @@ export default function CropDetailsCards({ farmCrop }: { farmCrop: ProtoFarmCrop
             value={value ?? stored ?? ''}
             onChange={(event) => setValue(event.target.value)}
             onBlur={() => value !== null && send({ [key]: value.trim() || null })}
+            style={{ fontStyle: 'italic' }}
             data-testid={`crop-${key}`}
           />
         </div>
       ) : (
         <div className={styles.v} data-testid={`crop-${key}`}>
-          {stored || 'Not in the catalogue'}
+          {stored ? <i>{stored}</i> : 'Not in the catalogue'}
         </div>
       )}
     </div>

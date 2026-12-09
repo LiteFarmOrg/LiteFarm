@@ -26,7 +26,6 @@ import {
   BASE,
   Back,
   FigmaLink,
-  FyiForDevs,
   PagePhoto,
   ForDevs,
   ForUx,
@@ -116,10 +115,11 @@ export default function VarietyPage() {
         onChange={(url) => editVariety({ farm_crop_id, variety_id: variety.id, photo_url: url })}
         testId="variety-photo"
       />
-      <FyiForDevs>
-        Neither design draws a photo on the variety page; it goes at the top, as on today&apos;s
-        crop page. A variety added with no photo gets {crop}&apos;s, as today
-      </FyiForDevs>
+      <ForUx>
+        Photos show on the variety page (UX, Dec 3), but neither design draws one. Where does it go,
+        and how does the farmer set or change it? We put it at the top, as on today&apos;s crop
+        page. A variety with no photo shows {crop}&apos;s, as today.
+      </ForUx>
       <button
         className={clsx(styles.btn, styles.primary, styles.block)}
         onClick={() => navigate(`${BASE}/${farm_crop_id}/plan?variety=${variety.id}`)}

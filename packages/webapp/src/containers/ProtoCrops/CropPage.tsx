@@ -221,10 +221,11 @@ export default function CropPage() {
         }
         testId="crop-photo"
       />
-      <FyiForDevs>
-        Neither design draws a photo on the crop page; it goes at the top, as on today&apos;s crop
-        page. Only a custom crop&apos;s photo can be changed
-      </FyiForDevs>
+      <ForUx>
+        Photos show on the crop page (UX, Dec 3), but neither design draws one. Where does it go,
+        and how does a custom crop&apos;s photo get changed? We put it at the top, as on
+        today&apos;s crop page. A catalogue crop&apos;s photo can&apos;t be changed.
+      </ForUx>
       <button
         className={clsx(styles.btn, hasAny ? styles.teal : styles.primary, styles.block)}
         onClick={() => navigate(`${BASE}/${farm_crop_id}/start`)}

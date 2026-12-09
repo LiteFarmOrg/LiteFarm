@@ -248,8 +248,13 @@ const getNeedsUpdateStage = (
     return null;
   }
   const cutoff = addDays(today, -NEEDS_UPDATE_AFTER_DAYS);
+  const latestDone = NEEDS_UPDATE_STAGES.findIndex((stage) =>
+    tasks.some((task) => task.type === stage && task.completed),
+  );
+  const stillAsked =
+    latestDone === -1 ? NEEDS_UPDATE_STAGES : NEEDS_UPDATE_STAGES.slice(0, latestDone + 1);
   return (
-    NEEDS_UPDATE_STAGES.find((stage) =>
+    stillAsked.find((stage) =>
       tasks.some(
         (task) =>
           task.type === stage &&

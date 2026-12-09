@@ -58,6 +58,7 @@ import {
   useCroplandLocations,
   varietyName,
   SelectInput,
+  addDays,
   startOf,
 } from './common';
 
@@ -345,6 +346,28 @@ export default function PlantingPage() {
             stages: ['plant_task', 'transplant_task', 'harvest'] as MarkStage[],
           };
 
+  const STAGES = [
+    ['PLANT_TASK', 'Planting', 'planted'],
+    ['TRANSPLANT_TASK', 'Transplant', 'transplanted'],
+    ['HARVEST_TASK', 'Harvest', 'harvested'],
+  ] as const;
+  const staleBefore = addDays(today(), -30);
+  const laterDone = [...STAGES]
+    .reverse()
+    .find(([type]) => planting.tasks.some((task) => task.type === type && task.completed));
+  const skippedStage =
+    !ended && !update && laterDone
+      ? STAGES.slice(0, STAGES.indexOf(laterDone)).find(([type]) =>
+          planting.tasks.some(
+            (task) =>
+              task.type === type &&
+              open(task) &&
+              task.due_date &&
+              task.due_date.slice(0, 10) <= staleBefore,
+          ),
+        )
+      : undefined;
+
   const workDone = planting.tasks
     .filter((task) => task.completed || task.abandoned)
     .map(
@@ -422,6 +445,14 @@ export default function PlantingPage() {
         </div>
       )}
       {update && <ForUx>Does this look correct for the Needs update buttons?</ForUx>}
+      {skippedStage && laterDone && (
+        <ForUx>
+          This planting was {laterDone[2]}, but its {skippedStage[1]} task was never marked done. We
+          decided not to show Needs update here or ask &quot;
+          {skippedStage[0] === 'PLANT_TASK' ? 'Is it growing?' : 'Was it transplanted?'}&quot;: if
+          it was {laterDone[2]}, it was {skippedStage[2]}. Is that right?
+        </ForUx>
+      )}
       {update?.stages.includes('harvest') && (
         <ForUx>
           Yes, harvested also marks the open Seeding and Transplant tasks done, one sheet each with

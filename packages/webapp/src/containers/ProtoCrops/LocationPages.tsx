@@ -32,7 +32,6 @@ import {
   CropThumb,
   FigmaLink,
   FigmaVsUx,
-  ForUx,
   PlusCircle,
   StatusTag,
   UxLink,
@@ -379,9 +378,6 @@ export function LocationRecord() {
             busiest dates, with Done; <UxLink /> edits every planting&apos;s share in its row, with
             Done and Cancel
           </FigmaVsUx>
-        )}
-        {live.some((planting) => planting.role === 'NURSERY') && (
-          <ForUx>How does a nursery&apos;s location record show the seedlings growing in it?</ForUx>
         )}
       </div>
 

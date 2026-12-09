@@ -18,38 +18,32 @@ import CropModel from '../../models/cropModel.js';
 import CropVarietyModel from '../../models/cropVarietyModel.js';
 import FarmCropModel from '../../models/farmCropModel.js';
 import { customError } from '../../util/customErrors.js';
-import type { Lifecycle } from './types.js';
+import type { CropLifecycleType } from '../../models/types.js';
+import type { FarmCropRecord } from './readMapping.js';
 
-export interface FarmCropValues {
-  lifecycle?: Lifecycle | null;
-  can_be_cover_crop?: boolean;
-  days_to_harvest?: number | null;
-}
-
-export interface CreatedFarmCrop {
-  id: number;
+export interface FarmCropData {
   farm_id: string;
   crop_id: number;
-  lifecycle: Lifecycle | null;
-  can_be_cover_crop: boolean;
-  days_to_harvest: number | null;
-  archived_at: Date | null;
+  lifecycle?: CropLifecycleType | null;
+  can_be_cover_crop?: boolean;
+  days_to_harvest?: number | null;
+  hs_code_id?: string | number | null;
 }
 
 export const createFarmCrop = async (
   trx: Transaction,
   user_id: string,
-  farm_id: string,
-  crop_id: number,
-  values: FarmCropValues = {},
-): Promise<CreatedFarmCrop> => {
+  data: FarmCropData,
+): Promise<FarmCropRecord> => {
+  const { farm_id, crop_id } = data;
+
   /* @ts-expect-error known issue with models */
   const crop = await CropModel.query(trx).findById(crop_id);
 
   /* @ts-expect-error known issue with models */
-  const farmCrop: CreatedFarmCrop = await FarmCropModel.query(trx)
+  const farmCrop: FarmCropRecord = await FarmCropModel.query(trx)
     .context({ user_id })
-    .insert({ ...values, farm_id, crop_id })
+    .insert(data)
     .returning('*');
 
   /* @ts-expect-error known issue with models */
@@ -65,6 +59,7 @@ export const createFarmCrop = async (
       needs_transplant: crop.needs_transplant,
       transplant_days: crop.transplant_days,
       harvest_days: farmCrop.days_to_harvest,
+      hs_code_id: farmCrop.hs_code_id,
       ...(crop.crop_photo_url && { crop_variety_photo_url: crop.crop_photo_url }),
     });
 
@@ -74,16 +69,16 @@ export const createFarmCrop = async (
 export const findOrCreateFarmCrop = async (
   trx: Transaction,
   user_id: string,
-  farm_id: string,
-  crop_id: number,
-): Promise<CreatedFarmCrop> => {
+  data: FarmCropData,
+): Promise<FarmCropRecord> => {
+  const { farm_id, crop_id } = data;
   /* @ts-expect-error known issue with models */
-  const existing: CreatedFarmCrop | undefined = await FarmCropModel.query(trx).findOne({
+  const existing: FarmCropRecord | undefined = await FarmCropModel.query(trx).findOne({
     farm_id,
     crop_id,
     deleted: false,
   });
-  return existing ?? createFarmCrop(trx, user_id, farm_id, crop_id);
+  return existing ?? createFarmCrop(trx, user_id, data);
 };
 
 export const getCropVarietyIdForPlanting = async (
@@ -92,7 +87,7 @@ export const getCropVarietyIdForPlanting = async (
   variety_id: string | null,
 ): Promise<string> => {
   /* @ts-expect-error known issue with models */
-  const farmCrop: CreatedFarmCrop | undefined = await FarmCropModel.query(trx).findOne({
+  const farmCrop: FarmCropRecord | undefined = await FarmCropModel.query(trx).findOne({
     id: farm_crop_id,
     deleted: false,
   });
@@ -100,23 +95,31 @@ export const getCropVarietyIdForPlanting = async (
     throw customError('Farm crop not found');
   }
 
-  /* @ts-expect-error known issue with models */
-  const cropVariety: { crop_variety_id: string } | undefined = await CropVarietyModel.query(
-    trx,
-  ).findOne({
-    farm_id: farmCrop.farm_id,
-    crop_id: farmCrop.crop_id,
-    represents_crop: variety_id === null,
-    deleted: false,
-    ...(variety_id !== null && { crop_variety_id: variety_id }),
-  });
-  if (!cropVariety) {
-    throw customError(
-      variety_id === null
-        ? 'Farm crop has no hidden variety'
-        : 'Variety does not belong to this farm crop',
-    );
+  const { farm_id, crop_id } = farmCrop;
+
+  if (variety_id === null) {
+    /* @ts-expect-error known issue with models */
+    const hiddenVariety: { crop_variety_id: string } | undefined = await CropVarietyModel.query(
+      trx,
+    ).findOne({ farm_id, crop_id, represents_crop: true, deleted: false });
+    if (!hiddenVariety) {
+      throw customError('Farm crop has no hidden variety');
+    }
+    return hiddenVariety.crop_variety_id;
   }
 
-  return cropVariety.crop_variety_id;
+  /* @ts-expect-error known issue with models */
+  const variety: { crop_variety_id: string } | undefined = await CropVarietyModel.query(
+    trx,
+  ).findOne({
+    farm_id,
+    crop_id,
+    crop_variety_id: variety_id,
+    represents_crop: false,
+    deleted: false,
+  });
+  if (!variety) {
+    throw customError('Variety does not belong to this farm crop');
+  }
+  return variety.crop_variety_id;
 };

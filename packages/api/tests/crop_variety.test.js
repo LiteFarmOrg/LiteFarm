@@ -735,6 +735,71 @@ describe('CropVariety Tests', () => {
       });
     });
 
+    describe('farm crop', () => {
+      test("creates the farm crop with the form's lifecycle and the catalogue crop's cover crop and days to harvest", async () => {
+        await knex('crop')
+          .where({ crop_id: crop.crop_id })
+          .update({ lifecycle: 'ANNUAL', can_be_cover_crop: true, harvest_days: 1095 });
+        const cropVariety = { ...fakeCropVariety(crop.crop_id), lifecycle: 'PERENNIAL' };
+        delete cropVariety.can_be_cover_crop;
+        delete cropVariety.harvest_days;
+        await postCropVarietyRequest(cropVariety, {}, async (_err, res) => {
+          expect(res.status).toBe(201);
+          const farmCrop = await knex('farm_crop')
+            .where({ farm_id: farm.farm_id, crop_id: crop.crop_id })
+            .first();
+          expect(farmCrop).toMatchObject({
+            lifecycle: 'PERENNIAL',
+            can_be_cover_crop: true,
+            days_to_harvest: 1095,
+          });
+          const hiddenVariety = await knex('crop_variety')
+            .where({ farm_id: farm.farm_id, crop_id: crop.crop_id, represents_crop: true })
+            .first();
+          expect(hiddenVariety).toMatchObject({
+            lifecycle: 'PERENNIAL',
+            can_be_cover_crop: true,
+            harvest_days: 1095,
+          });
+        });
+      });
+
+      test('creates the farm crop with cover crop false when the catalogue crop has none', async () => {
+        await knex('crop').where({ crop_id: crop.crop_id }).update({ can_be_cover_crop: null });
+        const cropVariety = fakeCropVariety(crop.crop_id);
+        delete cropVariety.can_be_cover_crop;
+        await postCropVarietyRequest(cropVariety, {}, async (_err, res) => {
+          expect(res.status).toBe(201);
+          const farmCrop = await knex('farm_crop')
+            .where({ farm_id: farm.farm_id, crop_id: crop.crop_id })
+            .first();
+          expect(farmCrop.can_be_cover_crop).toBe(false);
+        });
+      });
+
+      test('leaves an existing farm crop unchanged', async () => {
+        const [existing] = await mocks.farm_cropFactory(
+          { promisedFarm: [farm], promisedCrop: [crop] },
+          mocks.fakeFarmCrop({ lifecycle: 'ANNUAL', days_to_harvest: 60 }),
+        );
+        const cropVariety = {
+          ...fakeCropVariety(crop.crop_id),
+          lifecycle: 'PERENNIAL',
+          harvest_days: 1095,
+        };
+        await postCropVarietyRequest(cropVariety, {}, async (_err, res) => {
+          expect(res.status).toBe(201);
+          const farmCrops = await knex('farm_crop').where({ farm_id: farm.farm_id });
+          expect(farmCrops).toHaveLength(1);
+          expect(farmCrops[0]).toMatchObject({
+            id: existing.id,
+            lifecycle: 'ANNUAL',
+            days_to_harvest: 60,
+          });
+        });
+      });
+    });
+
     describe('Post cropVariety authorization', () => {
       let worker;
       let manager;

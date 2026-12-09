@@ -13,19 +13,28 @@
  *  GNU General Public License for more details, see <https://www.gnu.org/licenses/>.
  */
 
-// UX may change here: HARVESTED may be renamed & a cover crop may need its own word
-// Separate status for stale plantings may also be added
-export const PLANTING_STATUSES = ['PLANNED', 'ACTIVE', 'HARVESTED', 'ABANDONED'] as const;
+import type { CropLifecycleType, IsTreated } from '../../models/types.js';
 
-export type PlantingStatus = (typeof PLANTING_STATUSES)[number];
+export type DateValue = Date | null | undefined;
 
-export type Lifecycle = 'ANNUAL' | 'PERENNIAL';
+export enum PlantingStatus {
+  PLANNED = 'PLANNED',
+  ACTIVE = 'ACTIVE',
+  HARVESTED = 'HARVESTED',
+  ABANDONED = 'ABANDONED',
+}
 
-export type StartingFrom = 'DIRECT_SEED' | 'SEED_TRANSPLANT' | 'SEEDLING' | 'NOT_SURE';
+export enum StartingFrom {
+  DIRECT_SEED = 'DIRECT_SEED',
+  SEED_TRANSPLANT = 'SEED_TRANSPLANT',
+  SEEDLING = 'SEEDLING',
+  NOT_SURE = 'NOT_SURE',
+}
 
-export type SowingDatePrecision = 'DAY' | 'MONTH';
-
-export type Treated = 'YES' | 'NO' | 'NOT_SURE';
+export enum SowingDatePrecision {
+  DAY = 'DAY',
+  MONTH = 'MONTH',
+}
 
 export interface Pin {
   lat: number;
@@ -49,9 +58,10 @@ export interface FarmCrop {
   crop_id: number;
   crop_translation_key: string;
   crop_photo_url: string;
-  lifecycle: Lifecycle | null;
+  lifecycle: CropLifecycleType | null;
   can_be_cover_crop: boolean;
   days_to_harvest: number | null;
+  hs_code_id: string | null;
   needs_transplant: boolean | null;
   transplant_days: number | null;
   archived: boolean;
@@ -75,7 +85,7 @@ export interface Planting {
   termination_date: string | null;
   seed_supplier: string | null;
   organic: boolean | null;
-  treated: Treated | null;
+  treated: IsTreated | null;
   genetically_engineered: boolean | null;
   searched: boolean | null;
   nursery: PlantingLocation | null;

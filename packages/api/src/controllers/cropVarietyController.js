@@ -84,9 +84,17 @@ const cropVarietyController = {
             });
           }
         }
+        const cropVariety = { ...relatedCrop, ...req.body };
         const result = await CropVarietyModel.transaction(async (trx) => {
-          await findOrCreateFarmCrop(trx, req.auth.user_id, farm_id, crop_id);
-          return post(CropVarietyModel, { ...relatedCrop, ...req.body }, req, { trx });
+          await findOrCreateFarmCrop(trx, req.auth.user_id, {
+            farm_id,
+            crop_id,
+            lifecycle: cropVariety.lifecycle,
+            can_be_cover_crop: cropVariety.can_be_cover_crop ?? false,
+            days_to_harvest: cropVariety.harvest_days,
+            hs_code_id: cropVariety.hs_code_id,
+          });
+          return post(CropVarietyModel, cropVariety, req, { trx });
         });
         return res.status(201).json(result);
       } catch (error) {

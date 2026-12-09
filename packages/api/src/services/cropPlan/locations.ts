@@ -13,9 +13,7 @@
  *  GNU General Public License for more details, see <https://www.gnu.org/licenses/>.
  */
 
-import type { Pin, PlantingLocation } from './types.js';
-
-type DateValue = Date | null | undefined;
+import type { DateValue, Pin, PlantingLocation } from './types.js';
 
 export interface TransplantTaskRow {
   task: {

@@ -15,17 +15,10 @@
 
 import { getNurseryAndFinal, PlantingManagementPlanRow } from './locations.js';
 import { getPlantingStatus } from './status.js';
-import type {
-  FarmCrop,
-  Lifecycle,
-  Planting,
-  SowingDatePrecision,
-  StartingFrom,
-  Treated,
-  Variety,
-} from './types.js';
-
-type DateValue = Date | null | undefined;
+import type { CropLifecycleType, IsTreated } from '../../models/types.js';
+import { StartingFrom } from './types.js';
+import type { DateValue, FarmCrop, Planting, SowingDatePrecision, Variety } from './types.js';
+import { toDateString } from '../../util/date.js';
 
 export interface CropVarietyRow {
   crop_variety_id: string;
@@ -36,14 +29,18 @@ export interface CropVarietyRow {
   represents_crop: boolean;
 }
 
-export interface FarmCropRow {
+export interface FarmCropRecord {
   id: number;
   farm_id: string;
   crop_id: number;
-  lifecycle: Lifecycle | null;
+  lifecycle: CropLifecycleType | null;
   can_be_cover_crop: boolean;
   days_to_harvest: number | null;
+  hs_code_id: string | null;
   archived_at: Date | null;
+}
+
+export interface FarmCropRow extends FarmCropRecord {
   crop: {
     crop_translation_key: string;
     crop_photo_url: string;
@@ -62,7 +59,7 @@ export interface ManagementPlanRow {
   approximate_age: string | null;
   seed_supplier: string | null;
   organic: boolean | null;
-  treated: Treated | null;
+  treated: IsTreated | null;
   genetically_engineered: boolean | null;
   searched: boolean | null;
   crop_variety: CropVarietyRow;
@@ -79,20 +76,17 @@ export interface ManagementPlanRow {
   };
 }
 
-const toDateString = (date: DateValue): string | null =>
-  date ? date.toISOString().split('T')[0] : null;
-
 const getStartingFrom = ({
   is_seed,
   needs_transplant,
 }: ManagementPlanRow['crop_management_plan']): StartingFrom => {
   if (is_seed === false) {
-    return 'SEEDLING';
+    return StartingFrom.SEEDLING;
   }
   if (is_seed === null) {
-    return 'NOT_SURE';
+    return StartingFrom.NOT_SURE;
   }
-  return needs_transplant ? 'SEED_TRANSPLANT' : 'DIRECT_SEED';
+  return needs_transplant ? StartingFrom.SEED_TRANSPLANT : StartingFrom.DIRECT_SEED;
 };
 
 export const mapCropVarietyToVariety = (cropVariety: CropVarietyRow): Variety | null => {
@@ -117,6 +111,7 @@ export const formatFarmCrop = (
   lifecycle: farmCrop.lifecycle,
   can_be_cover_crop: farmCrop.can_be_cover_crop,
   days_to_harvest: farmCrop.days_to_harvest,
+  hs_code_id: farmCrop.hs_code_id,
   needs_transplant: farmCrop.crop.needs_transplant,
   transplant_days: farmCrop.crop.transplant_days,
   archived: farmCrop.archived_at !== null,

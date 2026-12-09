@@ -16,98 +16,73 @@
 import { getPlantingStatus, PlanStatusRow } from '../../src/services/cropPlan/status.js';
 
 const TODAY = '2026-11-24';
+const EARLIER_PAST = new Date('2026-10-01');
+const PAST = new Date('2026-11-01');
+const FUTURE = new Date('2026-12-01');
 
-const plan = (
-  overrides: Partial<PlanStatusRow> = {},
-  already_in_ground = false,
-): PlanStatusRow => ({
+const plan = (overrides: Partial<PlanStatusRow> = {}): PlanStatusRow => ({
   start_date: null,
   complete_date: null,
   abandon_date: null,
-  crop_management_plan: { already_in_ground },
+  crop_management_plan: { already_in_ground: false },
   ...overrides,
 });
 
+const statusOf = (overrides: Partial<PlanStatusRow> = {}) =>
+  getPlantingStatus(plan(overrides), TODAY);
+
+const inGround = { crop_management_plan: { already_in_ground: true } };
+
 describe('getPlantingStatus', () => {
-  test('is PLANNED with no dates', () => {
-    expect(getPlantingStatus(plan(), TODAY)).toBe('PLANNED');
-  });
-
-  test('is PLANNED when the start date is in the future', () => {
-    expect(getPlantingStatus(plan({ start_date: new Date('2026-12-01') }), TODAY)).toBe('PLANNED');
-  });
-
-  test('is ACTIVE when the start date is today', () => {
-    expect(getPlantingStatus(plan({ start_date: new Date(TODAY) }), TODAY)).toBe('ACTIVE');
-  });
-
-  test('is ACTIVE when already in the ground with no start date', () => {
-    expect(getPlantingStatus(plan({}, true), TODAY)).toBe('ACTIVE');
-  });
-
-  test('is PLANNED when already in the ground with a future start date', () => {
-    expect(getPlantingStatus(plan({ start_date: new Date('2026-12-01') }, true), TODAY)).toBe(
-      'PLANNED',
-    );
-  });
-
-  test('is HARVESTED or ABANDONED when already in the ground with no start date and ended', () => {
-    expect(getPlantingStatus(plan({ complete_date: new Date('2026-11-01') }, true), TODAY)).toBe(
-      'HARVESTED',
-    );
-    expect(getPlantingStatus(plan({ abandon_date: new Date('2026-11-01') }, true), TODAY)).toBe(
-      'ABANDONED',
-    );
-  });
-
-  test('is HARVESTED when the complete date is on or before today', () => {
-    expect(
-      getPlantingStatus(
-        plan({ start_date: new Date('2026-05-01'), complete_date: new Date(TODAY) }),
-        TODAY,
-      ),
-    ).toBe('HARVESTED');
-  });
-
-  test('is ACTIVE when started and the complete date is in the future', () => {
-    expect(
-      getPlantingStatus(
-        plan({ start_date: new Date('2026-05-01'), complete_date: new Date('2026-12-01') }),
-        TODAY,
-      ),
-    ).toBe('ACTIVE');
-  });
-
   test('is ABANDONED when the abandon date is on or before today', () => {
-    expect(getPlantingStatus(plan({ abandon_date: new Date('2026-11-01') }), TODAY)).toBe(
-      'ABANDONED',
-    );
+    expect(statusOf({ abandon_date: PAST })).toBe('ABANDONED');
   });
 
   test('is ABANDONED before HARVESTED when both dates have passed', () => {
-    expect(
-      getPlantingStatus(
-        plan({ complete_date: new Date('2026-10-01'), abandon_date: new Date('2026-11-01') }),
-        TODAY,
-      ),
-    ).toBe('ABANDONED');
+    expect(statusOf({ complete_date: EARLIER_PAST, abandon_date: PAST })).toBe('ABANDONED');
+  });
+
+  test('is ABANDONED when already in the ground with no start date and abandoned', () => {
+    expect(statusOf({ ...inGround, abandon_date: PAST })).toBe('ABANDONED');
+  });
+
+  test('is HARVESTED when the complete date is on or before today', () => {
+    expect(statusOf({ start_date: PAST, complete_date: new Date(TODAY) })).toBe('HARVESTED');
   });
 
   test('is HARVESTED when the abandon date is in the future and the complete date has passed', () => {
-    expect(
-      getPlantingStatus(
-        plan({ complete_date: new Date('2026-11-01'), abandon_date: new Date('2026-12-01') }),
-        TODAY,
-      ),
-    ).toBe('HARVESTED');
+    expect(statusOf({ complete_date: PAST, abandon_date: FUTURE })).toBe('HARVESTED');
+  });
+
+  test('is HARVESTED when already in the ground with no start date and completed', () => {
+    expect(statusOf({ ...inGround, complete_date: PAST })).toBe('HARVESTED');
+  });
+
+  test('is ACTIVE when the start date is today', () => {
+    expect(statusOf({ start_date: new Date(TODAY) })).toBe('ACTIVE');
+  });
+
+  test('is ACTIVE when started and the complete date is in the future', () => {
+    expect(statusOf({ start_date: PAST, complete_date: FUTURE })).toBe('ACTIVE');
   });
 
   test('is ACTIVE when started and the abandon date is in the future', () => {
-    expect(
-      getPlantingStatus(
-        plan({ start_date: new Date('2026-05-01'), abandon_date: new Date('2026-12-01') }),
-        TODAY,
-      ),
-    ).toBe('ACTIVE');
+    expect(statusOf({ start_date: PAST, abandon_date: FUTURE })).toBe('ACTIVE');
+  });
+
+  test('is ACTIVE when already in the ground with no start date', () => {
+    expect(statusOf(inGround)).toBe('ACTIVE');
+  });
+
+  test('is PLANNED with no dates', () => {
+    expect(statusOf()).toBe('PLANNED');
+  });
+
+  test('is PLANNED when the start date is in the future', () => {
+    expect(statusOf({ start_date: FUTURE })).toBe('PLANNED');
+  });
+
+  test('is PLANNED when already in the ground with a future start date', () => {
+    expect(statusOf({ ...inGround, start_date: FUTURE })).toBe('PLANNED');
   });
 });

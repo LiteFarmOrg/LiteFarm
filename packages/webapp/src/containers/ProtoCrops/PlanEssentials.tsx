@@ -714,7 +714,7 @@ function PlanForm({ source, sourceMode }: { source?: ProtoPlanting; sourceMode: 
         )?
       </FigmaVsUx>
       <FigmaVsUx>
-        Which field order: Location, sowing date, then Starting from (
+        Which input order: Location, sowing date, then Starting from (
         <FigmaLink node="85809:86772" />
         ), or Starting from first and Location last (<UxLink />
         )?

@@ -15,15 +15,15 @@
 
 import {
   getNurseryAndFinal,
-  PlantingManagementPlanRow,
-  TransplantTaskRow,
+  PlantingManagementPlanGraph,
+  TransplantTaskGraph,
 } from '../../src/services/cropPlan/locations.js';
 
-const completedOn = (date: string): TransplantTaskRow => ({
+const completedOn = (date: string): TransplantTaskGraph => ({
   task: { complete_date: new Date(date) },
 });
 
-const notCompleted: TransplantTaskRow = { task: { complete_date: null } };
+const notCompleted: TransplantTaskGraph = { task: { complete_date: null } };
 
 const FINAL_LOCATION = 'final-location';
 const NURSERY_LOCATION = 'nursery-location';
@@ -31,8 +31,8 @@ const LATER_LOCATION = 'later-location';
 const PIN = { lat: 49.26, lng: -123.25 };
 
 const finalRow = (
-  overrides: Partial<PlantingManagementPlanRow> = {},
-): PlantingManagementPlanRow => ({
+  overrides: Partial<PlantingManagementPlanGraph> = {},
+): PlantingManagementPlanGraph => ({
   is_final_planting_management_plan: true,
   location_id: FINAL_LOCATION,
   pin_coordinate: null,
@@ -41,8 +41,8 @@ const finalRow = (
 });
 
 const nurseryRow = (
-  overrides: Partial<PlantingManagementPlanRow> = {},
-): PlantingManagementPlanRow => ({
+  overrides: Partial<PlantingManagementPlanGraph> = {},
+): PlantingManagementPlanGraph => ({
   is_final_planting_management_plan: false,
   location_id: NURSERY_LOCATION,
   pin_coordinate: null,
@@ -51,8 +51,8 @@ const nurseryRow = (
 });
 
 const taskListTransplantRow = (
-  transplant_task: TransplantTaskRow | null = null,
-): PlantingManagementPlanRow => ({
+  transplant_task: TransplantTaskGraph | null = null,
+): PlantingManagementPlanGraph => ({
   is_final_planting_management_plan: null,
   location_id: LATER_LOCATION,
   pin_coordinate: null,

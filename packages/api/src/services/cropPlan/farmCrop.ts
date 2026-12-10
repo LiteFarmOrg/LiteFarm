@@ -22,9 +22,9 @@ import TaskModel from '../../models/taskModel.js';
 import { customError } from '../../util/customErrors.js';
 import type { CropLifecycleType } from '../../models/types.js';
 import { formatFarmCrop } from './readMapping.js';
-import type { CropVarietyRow, FarmCropRecord, FarmCropRow } from './readMapping.js';
+import type { CropVarietyRecord, FarmCropRecord, FarmCropWithCrop } from './readMapping.js';
 import { countPlantingStatuses, getPlantingStatus, plantingNeedsUpdate } from './status.js';
-import type { PlanStatusRow } from './status.js';
+import type { ManagementPlanStatusGraph } from './status.js';
 import type { FarmCrop, FarmCropWithCounts } from './types.js';
 import { getFarmToday } from './farmToday.js';
 
@@ -115,7 +115,7 @@ export const addCropToFarm = async (
   });
 
   /* @ts-expect-error known issue with models */
-  const farmCropRow: FarmCropRow = await FarmCropModel.query(trx)
+  const farmCropRow: FarmCropWithCrop = await FarmCropModel.query(trx)
     .findById(farmCrop.id)
     .withGraphFetched('crop');
 
@@ -180,7 +180,7 @@ export const getCropVarietyIdForPlanting = async (
   return variety.crop_variety_id;
 };
 
-type PlanWithCrop = PlanStatusRow & {
+type PlanWithCrop = ManagementPlanStatusGraph & {
   management_plan_id: number;
   crop_variety: { crop_id: number };
 };
@@ -226,14 +226,14 @@ const getOldestStageDueByPlan = async (
 
 export const getFarmCropsWithCounts = async (farm_id: string): Promise<FarmCropWithCounts[]> => {
   /* @ts-expect-error known issue with models */
-  const farmCrops: FarmCropRow[] = await FarmCropModel.query()
+  const farmCrops: FarmCropWithCrop[] = await FarmCropModel.query()
     .whereNotDeleted()
     .where({ farm_id })
     .withGraphFetched('crop')
     .orderBy('id');
 
   /* @ts-expect-error known issue with models */
-  const cropVarieties: CropVarietyRow[] = await CropVarietyModel.query()
+  const cropVarieties: CropVarietyRecord[] = await CropVarietyModel.query()
     .context({ showHidden: true })
     .whereNotDeleted()
     .where({ farm_id });

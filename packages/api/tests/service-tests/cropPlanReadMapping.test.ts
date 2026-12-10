@@ -14,14 +14,14 @@
  */
 
 import {
-  CropVarietyRow,
-  FarmCropRow,
-  ManagementPlanRow,
+  CropVarietyRecord,
+  FarmCropWithCrop,
+  ManagementPlanGraph,
   mapCropVarietyToVariety,
   formatFarmCrop,
   mapManagementPlansToPlantings,
 } from '../../src/services/cropPlan/readMapping.js';
-import { PlantingManagementPlanRow } from '../../src/services/cropPlan/locations.js';
+import { PlantingManagementPlanGraph } from '../../src/services/cropPlan/locations.js';
 import { SowingDatePrecision } from '../../src/services/cropPlan/types.js';
 import { CropLifecycleType, IsTreated } from '../../src/models/types.js';
 
@@ -29,7 +29,7 @@ const TODAY = '2026-11-24';
 const FARM_ID = 'farm-12';
 const LETTUCE_CROP_ID = 51;
 
-const hiddenVariety: CropVarietyRow = {
+const hiddenVariety: CropVarietyRecord = {
   crop_variety_id: 'hidden-variety',
   farm_id: FARM_ID,
   crop_id: LETTUCE_CROP_ID,
@@ -38,7 +38,7 @@ const hiddenVariety: CropVarietyRow = {
   represents_crop: true,
 };
 
-const romaine: CropVarietyRow = {
+const romaine: CropVarietyRecord = {
   crop_variety_id: 'romaine',
   farm_id: FARM_ID,
   crop_id: LETTUCE_CROP_ID,
@@ -47,7 +47,7 @@ const romaine: CropVarietyRow = {
   represents_crop: false,
 };
 
-const farmCrop: FarmCropRow = {
+const farmCrop: FarmCropWithCrop = {
   id: 2,
   farm_id: FARM_ID,
   crop_id: LETTUCE_CROP_ID,
@@ -64,7 +64,7 @@ const farmCrop: FarmCropRow = {
   },
 };
 
-const finalRow: PlantingManagementPlanRow = {
+const finalRow: PlantingManagementPlanGraph = {
   is_final_planting_management_plan: true,
   location_id: 'garden-1',
   pin_coordinate: null,
@@ -72,14 +72,14 @@ const finalRow: PlantingManagementPlanRow = {
   transplant_task: null,
 };
 
-type ManagementPlanOverrides = Partial<Omit<ManagementPlanRow, 'crop_management_plan'>> & {
-  crop_management_plan?: Partial<ManagementPlanRow['crop_management_plan']>;
+type ManagementPlanOverrides = Partial<Omit<ManagementPlanGraph, 'crop_management_plan'>> & {
+  crop_management_plan?: Partial<ManagementPlanGraph['crop_management_plan']>;
 };
 
 const managementPlan = ({
   crop_management_plan,
   ...overrides
-}: ManagementPlanOverrides = {}): ManagementPlanRow => ({
+}: ManagementPlanOverrides = {}): ManagementPlanGraph => ({
   management_plan_id: 812,
   name: 'Lettuce spring 1',
   start_date: null,
@@ -108,7 +108,7 @@ const managementPlan = ({
   ...overrides,
 });
 
-const mapToPlanting = (plan: ManagementPlanRow) =>
+const mapToPlanting = (plan: ManagementPlanGraph) =>
   mapManagementPlansToPlantings([plan], [farmCrop], TODAY)[0];
 
 describe('mapCropVarietyToVariety', () => {
@@ -170,8 +170,8 @@ describe('mapManagementPlansToPlantings', () => {
   });
 
   test('finds the farm crop through the farm and crop of the variety', () => {
-    const tomato: FarmCropRow = { ...farmCrop, id: 1, crop_id: 34 };
-    const otherFarmLettuce: FarmCropRow = { ...farmCrop, id: 3, farm_id: 'farm-13' };
+    const tomato: FarmCropWithCrop = { ...farmCrop, id: 1, crop_id: 34 };
+    const otherFarmLettuce: FarmCropWithCrop = { ...farmCrop, id: 3, farm_id: 'farm-13' };
     const [planting] = mapManagementPlansToPlantings(
       [managementPlan()],
       [tomato, otherFarmLettuce, farmCrop],

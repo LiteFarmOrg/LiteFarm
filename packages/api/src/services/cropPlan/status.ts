@@ -17,7 +17,7 @@ import { PlantingStatus } from './types.js';
 import type { DateValue, PlantingCounts } from './types.js';
 import { toDateString } from '../../util/date.js';
 
-export interface PlanStatusRow {
+export interface ManagementPlanStatusGraph {
   start_date: DateValue;
   complete_date: DateValue;
   abandon_date: DateValue;
@@ -31,7 +31,10 @@ const isOnOrBefore = (value: DateValue, today: string): boolean => {
   return date !== null && date <= today;
 };
 
-export const getPlantingStatus = (plan: PlanStatusRow, today: string): PlantingStatus => {
+export const getPlantingStatus = (
+  plan: ManagementPlanStatusGraph,
+  today: string,
+): PlantingStatus => {
   if (isOnOrBefore(plan.abandon_date, today)) {
     return PlantingStatus.ABANDONED;
   }

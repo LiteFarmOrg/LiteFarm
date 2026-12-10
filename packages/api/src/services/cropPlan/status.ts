@@ -14,7 +14,7 @@
  */
 
 import { PlantingStatus } from './types.js';
-import type { DateValue } from './types.js';
+import type { DateValue, PlantingCounts } from './types.js';
 import { toDateString } from '../../util/date.js';
 
 export interface ManagementPlanStatusGraph {
@@ -48,4 +48,41 @@ export const getPlantingStatus = (
     return PlantingStatus.ACTIVE;
   }
   return PlantingStatus.PLANNED;
+};
+
+const NEEDS_UPDATE_AFTER_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export const plantingNeedsUpdate = (
+  status: PlantingStatus,
+  oldestStageDue: DateValue,
+  today: string,
+): boolean => {
+  if (status === PlantingStatus.HARVESTED || status === PlantingStatus.ABANDONED) {
+    return false;
+  }
+  const cutoff = new Date(Date.parse(today) - NEEDS_UPDATE_AFTER_DAYS * DAY_MS)
+    .toISOString()
+    .split('T')[0];
+  return isOnOrBefore(oldestStageDue, cutoff);
+};
+
+const COUNT_KEY: Record<PlantingStatus, keyof PlantingCounts> = {
+  [PlantingStatus.ACTIVE]: 'active',
+  [PlantingStatus.PLANNED]: 'planned',
+  [PlantingStatus.HARVESTED]: 'past',
+  [PlantingStatus.ABANDONED]: 'past',
+};
+
+export const countPlantingStatuses = (
+  plantings: { status: PlantingStatus; needs_update: boolean }[],
+): PlantingCounts => {
+  const counts: PlantingCounts = { active: 0, planned: 0, past: 0, needs_update: 0 };
+  for (const { status, needs_update } of plantings) {
+    counts[COUNT_KEY[status]] += 1;
+    if (needs_update) {
+      counts.needs_update += 1;
+    }
+  }
+  return counts;
 };

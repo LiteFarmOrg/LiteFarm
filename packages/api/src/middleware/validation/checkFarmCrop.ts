@@ -16,19 +16,22 @@
 import { NextFunction, Response } from 'express';
 import CropModel from '../../models/cropModel.js';
 import FarmCropModel from '../../models/farmCropModel.js';
-import { Crop } from '../../models/types.js';
-import { FarmCropData } from '../../services/cropPlan/farmCrop.js';
-import type { FarmCropRecord } from '../../services/cropPlan/readMapping.js';
+import { CropLifecycleType } from '../../models/types.js';
 import { LiteFarmRequest } from '../../types.js';
 import { notExactlyOneValue } from '../../util/middleware.js';
 import { checkAndTrimString, compareUpperCaseTrim } from '../../util/util.js';
 
-export type AddFarmCropBody = Partial<
-  Pick<FarmCropData, 'crop_id' | 'lifecycle' | 'can_be_cover_crop' | 'days_to_harvest'> &
-    Pick<Crop, 'crop_photo_url'>
-> & {
+export interface AddFarmCropBody {
+  // A catalogue crop by crop_id, or a custom crop by name and photo
+  crop_id?: number | null;
   name?: string | null;
-};
+  crop_photo_url?: string | null;
+
+  // Sent for both custom and catalogue crops
+  lifecycle?: CropLifecycleType | null;
+  can_be_cover_crop?: boolean;
+  days_to_harvest?: number | null;
+}
 
 export function checkAddFarmCrop() {
   return (
@@ -39,7 +42,6 @@ export function checkAddFarmCrop() {
     const { crop_id, name, crop_photo_url, lifecycle, can_be_cover_crop, days_to_harvest } =
       req.body;
 
-    // crop_id adds a catalogue crop; name a custom crop
     if (notExactlyOneValue([crop_id, name])) {
       return res.status(400).json({ error: 'Exactly one of crop_id and name is required' });
     }
@@ -54,7 +56,7 @@ export function checkAddFarmCrop() {
       return res.status(400).json({ error: 'days_to_harvest must not be negative' });
     }
 
-    // Move to FarmCropModel's required once the legacy endpoints are removed
+    // TODO: Move to 'required' on FarmCropModel once the legacy endpoints are removed
     if (lifecycle === undefined) {
       return res.status(400).json({ error: 'lifecycle is required' });
     }
@@ -91,7 +93,7 @@ export function checkCropNotOnFarm() {
         }
       }
 
-      const farmCrops: (Pick<FarmCropRecord, 'crop_id'> & Pick<Crop, 'crop_common_name'>)[] =
+      const farmCrops: { crop_id: number; crop_common_name: string }[] =
         /* @ts-expect-error known issue with models */
         await FarmCropModel.query()
           .whereNotDeleted()

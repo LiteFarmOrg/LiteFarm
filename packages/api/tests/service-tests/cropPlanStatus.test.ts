@@ -17,7 +17,7 @@ import {
   countPlantingStatuses,
   getPlantingStatus,
   plantingNeedsUpdate,
-  PlanStatusRow,
+  ManagementPlanStatusGraph,
 } from '../../src/services/cropPlan/status.js';
 import { PlantingStatus } from '../../src/services/cropPlan/types.js';
 
@@ -26,7 +26,7 @@ const EARLIER_PAST = new Date('2026-10-01');
 const PAST = new Date('2026-11-01');
 const FUTURE = new Date('2026-12-01');
 
-const plan = (overrides: Partial<PlanStatusRow> = {}): PlanStatusRow => ({
+const plan = (overrides: Partial<ManagementPlanStatusGraph> = {}): ManagementPlanStatusGraph => ({
   start_date: null,
   complete_date: null,
   abandon_date: null,
@@ -34,7 +34,7 @@ const plan = (overrides: Partial<PlanStatusRow> = {}): PlanStatusRow => ({
   ...overrides,
 });
 
-const statusOf = (overrides: Partial<PlanStatusRow> = {}) =>
+const statusOf = (overrides: Partial<ManagementPlanStatusGraph> = {}) =>
   getPlantingStatus(plan(overrides), TODAY);
 
 const inGround = { crop_management_plan: { already_in_ground: true } };

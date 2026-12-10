@@ -13,14 +13,14 @@
  *  GNU General Public License for more details, see <https://www.gnu.org/licenses/>.
  */
 
-import { getNurseryAndFinal, PlantingManagementPlanRow } from './locations.js';
+import { getNurseryAndFinal, PlantingManagementPlanGraph } from './locations.js';
 import { getPlantingStatus } from './status.js';
 import type { CropLifecycleType, IsTreated } from '../../models/types.js';
 import { StartingFrom } from './types.js';
 import type { DateValue, FarmCrop, Planting, SowingDatePrecision, Variety } from './types.js';
 import { toDateString } from '../../util/date.js';
 
-export interface CropVarietyRow {
+export interface CropVarietyRecord {
   crop_variety_id: string;
   farm_id: string;
   crop_id: number;
@@ -40,7 +40,7 @@ export interface FarmCropRecord {
   archived_at: Date | null;
 }
 
-export interface FarmCropRow extends FarmCropRecord {
+export interface FarmCropWithCrop extends FarmCropRecord {
   crop: {
     crop_translation_key: string;
     crop_photo_url: string;
@@ -49,7 +49,7 @@ export interface FarmCropRow extends FarmCropRecord {
   };
 }
 
-export interface ManagementPlanRow {
+export interface ManagementPlanGraph {
   management_plan_id: number;
   name: string | null;
   start_date: DateValue;
@@ -62,7 +62,7 @@ export interface ManagementPlanRow {
   treated: IsTreated | null;
   genetically_engineered: boolean | null;
   searched: boolean | null;
-  crop_variety: CropVarietyRow;
+  crop_variety: CropVarietyRecord;
   crop_management_plan: {
     already_in_ground: boolean;
     is_seed: boolean | null;
@@ -72,14 +72,14 @@ export interface ManagementPlanRow {
     plant_date: DateValue;
     harvest_date: DateValue;
     termination_date: DateValue;
-    planting_management_plans: PlantingManagementPlanRow[];
+    planting_management_plans: PlantingManagementPlanGraph[];
   };
 }
 
 const getStartingFrom = ({
   is_seed,
   needs_transplant,
-}: ManagementPlanRow['crop_management_plan']): StartingFrom => {
+}: ManagementPlanGraph['crop_management_plan']): StartingFrom => {
   if (is_seed === false) {
     return StartingFrom.SEEDLING;
   }
@@ -89,7 +89,7 @@ const getStartingFrom = ({
   return needs_transplant ? StartingFrom.SEED_TRANSPLANT : StartingFrom.DIRECT_SEED;
 };
 
-export const mapCropVarietyToVariety = (cropVariety: CropVarietyRow): Variety | null => {
+export const mapCropVarietyToVariety = (cropVariety: CropVarietyRecord): Variety | null => {
   if (cropVariety.represents_crop) {
     return null;
   }
@@ -101,8 +101,8 @@ export const mapCropVarietyToVariety = (cropVariety: CropVarietyRow): Variety | 
 };
 
 export const formatFarmCrop = (
-  farmCrop: FarmCropRow,
-  cropVarieties: CropVarietyRow[],
+  farmCrop: FarmCropWithCrop,
+  cropVarieties: CropVarietyRecord[],
 ): FarmCrop => ({
   id: farmCrop.id,
   crop_id: farmCrop.crop_id,
@@ -122,8 +122,8 @@ export const formatFarmCrop = (
 });
 
 const mapManagementPlanToPlanting = (
-  managementPlan: ManagementPlanRow,
-  farmCrop: FarmCropRow,
+  managementPlan: ManagementPlanGraph,
+  farmCrop: FarmCropWithCrop,
   today: string,
 ): Planting => {
   const { crop_management_plan: cropManagementPlan } = managementPlan;
@@ -153,14 +153,14 @@ const mapManagementPlanToPlanting = (
 };
 
 const findFarmCrop = (
-  farmCrops: FarmCropRow[],
-  { farm_id, crop_id }: CropVarietyRow,
-): FarmCropRow =>
+  farmCrops: FarmCropWithCrop[],
+  { farm_id, crop_id }: CropVarietyRecord,
+): FarmCropWithCrop =>
   farmCrops.find((farmCrop) => farmCrop.farm_id === farm_id && farmCrop.crop_id === crop_id)!;
 
 export const mapManagementPlansToPlantings = (
-  managementPlans: ManagementPlanRow[],
-  farmCrops: FarmCropRow[],
+  managementPlans: ManagementPlanGraph[],
+  farmCrops: FarmCropWithCrop[],
   today: string,
 ): Planting[] =>
   managementPlans.map((managementPlan) =>

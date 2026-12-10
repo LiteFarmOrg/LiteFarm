@@ -26,6 +26,8 @@ const MIGRATION_NAME = 'backfill_crop_plans';
 export const up = async function (knex) {
   // Row locks: fail after 10s of waiting rather than hang
   await knex.raw("SET LOCAL lock_timeout = '10s'");
+  // Fail rather than run on if a statement takes far longer than on the production copy (under a minute)
+  await knex.raw("SET LOCAL statement_timeout = '5min'");
 
   await insertMissingFarmCrops(knex, MIGRATION_NAME);
   await mergeNoVarietyCandidates(knex, MIGRATION_NAME);
@@ -35,6 +37,8 @@ export const up = async function (knex) {
 // Undoes up(); see undoCropPlanBackfill
 export const down = async function (knex) {
   await knex.raw("SET LOCAL lock_timeout = '10s'");
+  // Fail rather than run on if a statement takes far longer than on the production copy (under a minute)
+  await knex.raw("SET LOCAL statement_timeout = '5min'");
 
   await undoCropPlanBackfill(knex, MIGRATION_NAME);
 };

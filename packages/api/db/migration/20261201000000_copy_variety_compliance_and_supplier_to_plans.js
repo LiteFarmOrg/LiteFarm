@@ -21,6 +21,8 @@ const MIGRATION_NAME = 'copy_variety_compliance_and_supplier_to_plans';
 export const up = async function (knex) {
   // Row locks on management_plan: fail after 10s of waiting rather than hang
   await knex.raw("SET LOCAL lock_timeout = '10s'");
+  // Fail rather than run on if a statement takes far longer than on the production copy (under a minute)
+  await knex.raw("SET LOCAL statement_timeout = '5min'");
 
   // Skip varieties with no values to avoid writing nulls over nulls
   await knex.raw(
@@ -56,6 +58,8 @@ export const up = async function (knex) {
 // A value a user changed since on one of those plans is cleared too.
 export const down = async function (knex) {
   await knex.raw("SET LOCAL lock_timeout = '10s'");
+  // Fail rather than run on if a statement takes far longer than on the production copy (under a minute)
+  await knex.raw("SET LOCAL statement_timeout = '5min'");
 
   await knex.raw(
     `

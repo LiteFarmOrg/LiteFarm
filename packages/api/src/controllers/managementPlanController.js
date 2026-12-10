@@ -754,7 +754,10 @@ const managementPlanController = {
         const farm_id = req.params.farm_id;
         const managementPlans = await ManagementPlanModel.query()
           .withGraphJoined(planGraphFetchedQueryString, graphJoinedOptions)
-          .where('crop_variety.farm_id', farm_id);
+          .where('crop_variety.farm_id', farm_id)
+          .where((builder) =>
+            builder.where('management_plan.deleted', false).orWhere('crop_variety.deleted', false),
+          );
         const harvestedPlans = await getHarvestedToDate(
           managementPlans.map((mp) => mp.management_plan_id),
         );

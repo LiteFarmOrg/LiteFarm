@@ -44,10 +44,10 @@ export function checkAddFarmCrop() {
       return res.status(400).json({ error: 'Exactly one of crop_id and name is required' });
     }
     const trimmedName = checkAndTrimString(name);
-    if (name !== undefined && !trimmedName) {
+    if (name != null && !trimmedName) {
       return res.status(400).json({ error: 'name must be a non-empty string' });
     }
-    if (crop_photo_url !== undefined && name === undefined) {
+    if (crop_photo_url != null && name == null) {
       return res.status(400).json({ error: 'crop_photo_url can only be sent with name' });
     }
     if (typeof days_to_harvest === 'number' && days_to_harvest < 0) {

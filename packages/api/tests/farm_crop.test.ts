@@ -542,6 +542,19 @@ describe('Farm crop tests', () => {
 
         expect(res.status).toBe(400);
       });
+
+      test('Should accept null name and crop_photo_url with crop_id', async () => {
+        const crop = await addCatalogueCrop();
+
+        const res = await postRequest({
+          crop_id: crop.crop_id,
+          name: null,
+          crop_photo_url: null,
+          ...fields,
+        });
+
+        expect(res.status).toBe(201);
+      });
     });
 
     describe('Rollback', () => {

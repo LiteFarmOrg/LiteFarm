@@ -25,7 +25,7 @@ import { formatFarmCrop } from './readMapping.js';
 import type { CropVarietyRow, FarmCropRecord, FarmCropRow } from './readMapping.js';
 import { countPlantingStatuses, getPlantingStatus, plantingNeedsUpdate } from './status.js';
 import type { PlanStatusRow } from './status.js';
-import type { FarmCropWithCounts } from './types.js';
+import type { FarmCrop, FarmCropWithCounts } from './types.js';
 import { getFarmToday } from './farmToday.js';
 
 export interface FarmCropData {
@@ -71,6 +71,55 @@ export const createFarmCrop = async (
     });
 
   return farmCrop;
+};
+
+export interface AddCropToFarmData {
+  crop_id?: number;
+  name?: string;
+  crop_photo_url?: string;
+  lifecycle: CropLifecycleType;
+  can_be_cover_crop: boolean;
+  days_to_harvest?: number | null;
+}
+
+export const addCropToFarm = async (
+  trx: Transaction,
+  user_id: string,
+  farm_id: string,
+  data: AddCropToFarmData,
+): Promise<FarmCrop> => {
+  const { name, crop_photo_url, lifecycle, can_be_cover_crop, days_to_harvest } = data;
+
+  const crop: { crop_id: number; hs_code_id: string | null } = name
+    ? /* @ts-expect-error known issue with models */
+      await CropModel.query(trx)
+        .context({ user_id })
+        .insert({
+          farm_id,
+          crop_common_name: name,
+          crop_translation_key: name,
+          user_added: true,
+          ...(crop_photo_url && { crop_photo_url }),
+        })
+        .returning('*')
+    : /* @ts-expect-error known issue with models */
+      await CropModel.query(trx).findById(data.crop_id);
+
+  const farmCrop = await createFarmCrop(trx, user_id, {
+    farm_id,
+    crop_id: crop.crop_id,
+    lifecycle,
+    can_be_cover_crop,
+    days_to_harvest,
+    hs_code_id: crop.hs_code_id,
+  });
+
+  /* @ts-expect-error known issue with models */
+  const farmCropRow: FarmCropRow = await FarmCropModel.query(trx)
+    .findById(farmCrop.id)
+    .withGraphFetched('crop');
+
+  return formatFarmCrop(farmCropRow, []);
 };
 
 export const findOrCreateFarmCrop = async (

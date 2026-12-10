@@ -16,9 +16,18 @@
 import express from 'express';
 import checkScope from '../middleware/acl/checkScope.js';
 import farmCropController from '../controllers/farmCropController.js';
+import { checkAddFarmCrop, checkCropNotOnFarm } from '../middleware/validation/checkFarmCrop.js';
 
 const router = express.Router();
 
 router.get('/', checkScope(['get:crop_variety']), farmCropController.getFarmCrops());
+
+router.post(
+  '/',
+  checkScope(['add:crop_variety']),
+  checkAddFarmCrop(),
+  checkCropNotOnFarm(),
+  farmCropController.addFarmCrop(),
+);
 
 export default router;

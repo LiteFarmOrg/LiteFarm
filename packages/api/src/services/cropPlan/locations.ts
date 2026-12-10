@@ -15,18 +15,18 @@
 
 import type { DateValue, Pin, PlantingLocation } from './types.js';
 
-export interface TransplantTaskRow {
+export interface TransplantTaskGraph {
   task: {
     complete_date: DateValue;
   } | null;
 }
 
-export interface PlantingManagementPlanRow {
+export interface PlantingManagementPlanGraph {
   is_final_planting_management_plan: boolean | null;
   location_id: string | null;
   pin_coordinate: Pin | null;
   share_percent: number | null;
-  transplant_task?: TransplantTaskRow | null;
+  transplant_task?: TransplantTaskGraph | null;
 }
 
 export interface NurseryAndFinal {
@@ -45,7 +45,7 @@ const EMPTY_SHARE_PERCENT: Record<LocationRole, number> = {
 };
 
 const mapPlantingManagementPlanToLocation = (
-  row: PlantingManagementPlanRow,
+  row: PlantingManagementPlanGraph,
   role: LocationRole,
 ): PlantingLocation => ({
   location_id: row.location_id,
@@ -53,13 +53,13 @@ const mapPlantingManagementPlanToLocation = (
   pin: row.pin_coordinate,
 });
 
-const getCompletedTransplantDate = (row: PlantingManagementPlanRow): Date | null =>
+const getCompletedTransplantDate = (row: PlantingManagementPlanGraph): Date | null =>
   row.transplant_task?.task?.complete_date ?? null;
 
-const getFinalRow = (rows: PlantingManagementPlanRow[]): PlantingManagementPlanRow => {
+const getFinalRow = (rows: PlantingManagementPlanGraph[]): PlantingManagementPlanGraph => {
   const completedTransplants = rows
     .map((row) => ({ row, date: getCompletedTransplantDate(row) }))
-    .filter((transplant): transplant is { row: PlantingManagementPlanRow; date: Date } =>
+    .filter((transplant): transplant is { row: PlantingManagementPlanGraph; date: Date } =>
       Boolean(transplant.date),
     )
     .sort((a, b) => b.date.getTime() - a.date.getTime());
@@ -69,7 +69,7 @@ const getFinalRow = (rows: PlantingManagementPlanRow[]): PlantingManagementPlanR
   );
 };
 
-export const getNurseryAndFinal = (rows: PlantingManagementPlanRow[]): NurseryAndFinal => {
+export const getNurseryAndFinal = (rows: PlantingManagementPlanGraph[]): NurseryAndFinal => {
   const nurseryRow = rows.find((row) => row.is_final_planting_management_plan === false);
   return {
     nursery: nurseryRow

@@ -71,6 +71,7 @@ const TASK_WORDS: Record<string, string> = {
 };
 
 const ABANDON_REASONS = ['FLOODED', 'PESTS', 'DROUGHT', 'FROST', 'OTHER'];
+const PERENNIAL_ABANDON_REASONS = ['REMOVED', 'DIED', 'PESTS', 'DROUGHT', 'FROST', 'OTHER'];
 
 type MarkStage = 'plant_task' | 'transplant_task' | 'harvest';
 
@@ -159,6 +160,7 @@ export default function PlantingPage() {
   const taskOf = (type: string) => planting.tasks.find((task) => task.type === type);
   const open = (task?: ProtoPlantingTask) => task && !task.completed && !task.abandoned;
   const ended = planting.status === 'HARVESTED' || planting.status === 'ABANDONED';
+  const perennial = farmCrop?.lifecycle === 'PERENNIAL';
 
   const plant = taskOf('PLANT_TASK');
   const transplantTask = taskOf('TRANSPLANT_TASK');
@@ -254,7 +256,7 @@ export default function PlantingPage() {
         id,
         date,
         amount: amount ? Number(amount) : null,
-        last_harvest: lastHarvest,
+        last_harvest: !perennial && lastHarvest,
       });
       if ('error' in result) {
         setError(errorText(result.error));
@@ -273,7 +275,7 @@ export default function PlantingPage() {
     return run('harvest_task', harvest!.task_id, {
       task,
       harvest_uses: [],
-      last_harvest: lastHarvest,
+      last_harvest: !perennial && lastHarvest,
     });
   };
 
@@ -420,7 +422,7 @@ export default function PlantingPage() {
             </button>
             <button
               className={clsx(styles.btn, styles.primary, styles.md)}
-              onClick={() => openSheet(update.stage, update.stage === 'harvest')}
+              onClick={() => openSheet(update.stage, update.stage === 'harvest' && !perennial)}
               disabled={completing}
               data-testid="update-yes"
             >
@@ -430,12 +432,18 @@ export default function PlantingPage() {
         </div>
       )}
       {update && <ForUx>Does this look correct for the Needs update buttons?</ForUx>}
-      {update?.stage === 'harvest' && (
+      {update?.stage === 'harvest' && !perennial && (
         <ForUx>
           Yes, harvested opens one sheet: the open Seeding and Transplant tasks on top, each with
           its planned date filled in, and the harvest below, as the last harvest of the season. Like
           any last harvest, it abandons the other open tasks only this planting uses, and unlinks
           the ones it shares. Does this one sheet look correct?
+        </ForUx>
+      )}
+      {update?.stage === 'harvest' && perennial && (
+        <ForUx>
+          Yes, harvested opens one sheet: the open Seeding and Transplant tasks on top, each with
+          its planned date filled in, and the harvest below. Does this one sheet look correct?
         </ForUx>
       )}
       {next && !update && (
@@ -484,7 +492,7 @@ export default function PlantingPage() {
           no next step: every task is closed but the planting is still {planting.status}
         </ForDevs>
       )}
-      {ended && (
+      {ended && !perennial && (
         <button
           className={clsx(styles.btn, styles.primary, styles.block)}
           onClick={() =>
@@ -871,37 +879,40 @@ export default function PlantingPage() {
                     Which unit does a harvest amount use? Figma shows &quot;220 kg&quot; but no unit
                     picker
                   </ForUx>
-                  <div className={styles.field}>
-                    <button
-                      className={styles.check}
-                      role="checkbox"
-                      aria-checked={lastHarvest}
-                      onClick={() => setLastHarvest(!lastHarvest)}
-                      data-testid="last-harvest"
-                    >
-                      <span className={styles.box} />
-                      Last harvest of the season
-                    </button>
-                    <p className={styles.help}>
-                      Ticked, the planting moves to Past and its open tasks close. Left empty, it
-                      stays Active for the next picking.
+                  {perennial ? (
+                    <p className={styles.help} data-testid="perennial-harvest-help">
+                      {cropName(farmCrop)} is a perennial, so the planting stays Active. Log each
+                      picking here.
                     </p>
-                  </div>
+                  ) : (
+                    <div className={styles.field}>
+                      <button
+                        className={styles.check}
+                        role="checkbox"
+                        aria-checked={lastHarvest}
+                        onClick={() => setLastHarvest(!lastHarvest)}
+                        data-testid="last-harvest"
+                      >
+                        <span className={styles.box} />
+                        Last harvest of the season
+                      </button>
+                      <p className={styles.help}>
+                        Ticked, the planting moves to Past and its open tasks close. Left empty, it
+                        stays Active for the next picking.
+                      </p>
+                    </div>
+                  )}
                   {tickedForUpdate && (
                     <ForUx>
                       We tick Last harvest of the season when you answer Yes, harvested, because the
                       planting was overdue. Should it start ticked, here or on every harvest?
                     </ForUx>
                   )}
-                  <ForDevs>
-                    When the last harvest closes the planting&apos;s open tasks, are they abandoned,
-                    as Abandon does, or completed?
-                  </ForDevs>
-                  {farmCrop?.lifecycle === 'PERENNIAL' && (
-                    <ForUx>
-                      Does a perennial end with &quot;Last harvest of the season&quot;, or stay open
-                      from year to year and end only when it&apos;s removed? (UX 4, still open)
-                    </ForUx>
+                  {!perennial && (
+                    <ForDevs>
+                      When the last harvest closes the planting&apos;s open tasks, are they
+                      abandoned, as Abandon does, or completed?
+                    </ForDevs>
                   )}
                 </>
               ) : (
@@ -1013,7 +1024,7 @@ export default function PlantingPage() {
               What happened? <span className={styles.opt}>Optional</span>
             </span>
             <div className={styles.reasons}>
-              {ABANDON_REASONS.map((value) => (
+              {(perennial ? PERENNIAL_ABANDON_REASONS : ABANDON_REASONS).map((value) => (
                 <button
                   key={value}
                   className={clsx(

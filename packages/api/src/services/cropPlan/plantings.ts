@@ -983,6 +983,18 @@ export const logPlantings = async (
   return ids;
 };
 
+const perennialPlanIds = () =>
+  knex('management_plan as mp')
+    .join('crop_variety as cv', 'cv.crop_variety_id', 'mp.crop_variety_id')
+    .join('crop', 'crop.crop_id', 'cv.crop_id')
+    .leftJoin('farm_crop as fc', function () {
+      this.on('fc.farm_id', 'cv.farm_id')
+        .andOn('fc.crop_id', 'cv.crop_id')
+        .andOnVal('fc.deleted', false);
+    })
+    .whereRaw("coalesce(fc.lifecycle, crop.lifecycle) = 'PERENNIAL'")
+    .select('mp.management_plan_id');
+
 export const endPlantingsForTask = async (
   trx: Transaction,
   user_id: string,
@@ -1007,6 +1019,8 @@ export const endPlantingsForTask = async (
       'management_plan_id',
       knex('crop_management_plan').select('management_plan_id').where('for_cover', true),
     );
+  } else {
+    query.whereNotIn('management_plan_id', perennialPlanIds());
   }
   const ended: { management_plan_id: number }[] = await query
     .update({

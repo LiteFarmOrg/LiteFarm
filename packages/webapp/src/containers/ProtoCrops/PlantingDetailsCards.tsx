@@ -13,6 +13,7 @@
  *  GNU General Public License for more details, see <https://www.gnu.org/licenses/>.
  */
 import { ReactNode, useRef, useState } from 'react';
+import { useDispatch } from 'react-redux';
 import clsx from 'clsx';
 import {
   PlantingDetails,
@@ -33,6 +34,7 @@ import {
   styles,
   useCroplandLocations,
 } from './common';
+import { getManagementPlansAndTasks } from '../saga';
 
 type Values = Record<string, number | string | boolean | null>;
 
@@ -661,6 +663,7 @@ export const SaveRow = ({
 export default function PlantingDetailsCards({ planting }: { planting: ProtoPlanting }) {
   const { data: details } = useGetPlantingDetailsQuery(planting.id);
   const [save, { isLoading: saving }] = useSetPlantingDetailsMutation();
+  const dispatch = useDispatch();
   const [open, setOpen] = useState<Card[]>([]);
   const [error, setError] = useState('');
   const [showRequired, setShowRequired] = useState(false);
@@ -703,6 +706,7 @@ export default function PlantingDetailsCards({ planting }: { planting: ProtoPlan
       setError(errorText(result.error));
       return;
     }
+    dispatch(getManagementPlansAndTasks());
     pending.current = { ...pending.current, [card]: undefined };
     setShowRequired(false);
     setOpen((cards) => cards.filter((other) => other !== card));

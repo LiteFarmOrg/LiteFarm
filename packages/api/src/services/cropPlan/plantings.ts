@@ -2427,11 +2427,28 @@ const METHOD_COLUMNS = {
   ],
 } as const;
 export type PlantingMethodType = keyof typeof METHOD_COLUMNS;
-const METHOD_REQUIRED: Record<PlantingMethodType, string[]> = {
-  ROW_METHOD: ['same_length', 'plant_spacing'],
-  BED_METHOD: ['number_of_beds', 'number_of_rows_in_bed', 'bed_length', 'plant_spacing'],
-  BROADCAST_METHOD: ['percentage_planted', 'area_used', 'seeding_rate'],
-  CONTAINER_METHOD: ['in_ground'],
+const methodRequired = (type: PlantingMethodType, values: Record<string, unknown>): string[] => {
+  if (type === 'ROW_METHOD') {
+    return [
+      'same_length',
+      ...(values.same_length === false ? ['total_rows_length'] : ['number_of_rows', 'row_length']),
+      'plant_spacing',
+    ];
+  }
+  if (type === 'BED_METHOD') {
+    return ['number_of_beds', 'number_of_rows_in_bed', 'bed_length', 'plant_spacing'];
+  }
+  if (type === 'BROADCAST_METHOD') {
+    return ['percentage_planted', 'area_used', 'seeding_rate'];
+  }
+  if (values.in_ground === false) {
+    return ['in_ground', 'number_of_containers', 'plants_per_container'];
+  }
+  return [
+    'in_ground',
+    'total_plants',
+    ...(values.in_ground === true && Number(values.total_plants) === 1 ? [] : ['plant_spacing']),
+  ];
 };
 const METHOD_TABLES: Record<PlantingMethodType, string> = {
   ROW_METHOD: 'row_method',
@@ -2603,18 +2620,18 @@ export const setPlantingDetails = async (
       const table = METHOD_TABLES[type];
       const existing = await trx(table).where({ planting_management_plan_id: pmpId }).first();
       const merged = { ...(existing ?? {}), ...values };
-      const complete = METHOD_REQUIRED[type].every((column) => merged[column] != null);
-      if (existing && complete) {
+      const missing = methodRequired(type, merged).filter((column) => merged[column] == null);
+      if (missing.length) {
+        throw new CropPlanError(400, `The planting method needs ${missing.join(', ')}`);
+      }
+      if (existing) {
         if (Object.keys(values).length) {
           await trx(table).where({ planting_management_plan_id: pmpId }).update(values);
         }
-        saved = type;
-      } else if (complete) {
+      } else {
         await trx(table).insert({ planting_management_plan_id: pmpId, ...values });
-        saved = type;
-      } else if (existing) {
-        await trx(table).where({ planting_management_plan_id: pmpId }).delete();
       }
+      saved = type;
     }
     await trx('planting_management_plan')
       .where({ planting_management_plan_id: pmpId })

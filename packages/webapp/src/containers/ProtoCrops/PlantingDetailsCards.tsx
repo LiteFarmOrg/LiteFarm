@@ -43,22 +43,32 @@ const METHODS: { v: PlantingMethodType; t: string }[] = [
   { v: 'CONTAINER_METHOD', t: 'Container' },
 ];
 
-const REQUIRED: Record<PlantingMethodType, [string, string][]> = {
-  ROW_METHOD: [
-    ['same_length', 'Are your rows all the same length?'],
-    ['plant_spacing', 'Plant spacing'],
-  ],
-  BED_METHOD: [
-    ['number_of_beds', '# of beds'],
-    ['number_of_rows_in_bed', 'Rows per bed'],
-    ['bed_length', 'Length of bed'],
-    ['plant_spacing', 'Plant spacing'],
-  ],
-  BROADCAST_METHOD: [
-    ['percentage_planted', 'Percentage of the location planted'],
-    ['seeding_rate', 'Seeding rate'],
-  ],
-  CONTAINER_METHOD: [['in_ground', 'Are the plants in the ground?']],
+export const missingRequired = (type: PlantingMethodType | null, values: Values): string[] => {
+  if (!type) {
+    return [];
+  }
+  const required =
+    type === 'ROW_METHOD'
+      ? [
+          'same_length',
+          ...(values.same_length === false
+            ? ['total_rows_length']
+            : ['number_of_rows', 'row_length']),
+          'plant_spacing',
+        ]
+      : type === 'BED_METHOD'
+        ? ['number_of_beds', 'number_of_rows_in_bed', 'bed_length', 'plant_spacing']
+        : type === 'BROADCAST_METHOD'
+          ? ['percentage_planted', 'seeding_rate']
+          : values.in_ground === false
+            ? ['in_ground', 'number_of_containers', 'plants_per_container']
+            : [
+                'in_ground',
+                ...(values.in_ground === true
+                  ? ['total_plants', ...(values.total_plants === 1 ? [] : ['plant_spacing'])]
+                  : []),
+              ];
+  return required.filter((key) => values[key] == null || values[key] === '');
 };
 
 const YES_NO = [
@@ -79,6 +89,7 @@ const NumberField = ({
   onSave,
   testId,
   optional,
+  required,
 }: {
   label: string;
   value: number | string | boolean | null | undefined;
@@ -87,6 +98,7 @@ const NumberField = ({
   onSave: (value: number | null) => void;
   testId: string;
   optional?: boolean;
+  required?: boolean;
 }) => {
   const shown = typeof value === 'number' ? String(round(value / scale)) : '';
   const [text, setText] = useState<string | null>(null);
@@ -95,7 +107,7 @@ const NumberField = ({
       <label className={styles.lab}>
         {label} {optional && <span className={styles.opt}>Optional</span>}
       </label>
-      <span className={styles.inp}>
+      <span className={clsx(styles.inp, required && styles.inpErr)}>
         <input
           type="number"
           inputMode="decimal"
@@ -112,9 +124,12 @@ const NumberField = ({
         />
         {unit && <span className={styles.unit}>{unit}</span>}
       </span>
+      {required && <Required />}
     </div>
   );
 };
+
+const Required = () => <p className={styles.errmsg}>Required</p>;
 
 const TextField = ({
   label,
@@ -193,6 +208,7 @@ function MethodCard({
   saveRow,
   transplanted,
   seedingPlace,
+  showRequired,
 }: {
   details: PlantingDetails;
   send: (body: PlantingDetailsEdit) => void;
@@ -200,6 +216,7 @@ function MethodCard({
   saveRow: ReactNode;
   transplanted: boolean;
   seedingPlace: string;
+  showRequired: boolean;
 }) {
   const [draftType, setDraftType] = useState<PlantingMethodType | null>(details.method.type);
   const [draft, setDraft] = useState<Values>({});
@@ -212,7 +229,8 @@ function MethodCard({
     setDraft({ ...draft, ...next });
     send({ method: { type, values: { ...values, ...next } } });
   };
-  const missing = type ? REQUIRED[type].filter(([key]) => values[key] == null) : [];
+  const missing = showRequired ? missingRequired(type, values) : [];
+  const req = (key: string) => missing.includes(key);
   const plants = plantsOf(type, values);
   const seedNeed =
     plants && details.average_seed_weight ? plants * details.average_seed_weight : null;
@@ -228,6 +246,7 @@ function MethodCard({
       unit="m"
       onSave={(value) => setValues({ [key]: value, [`${key}_unit`]: 'm' })}
       testId={`method-${key}`}
+      required={req(key)}
     />
   );
   const spacing = (
@@ -238,6 +257,7 @@ function MethodCard({
       scale={0.01}
       onSave={(value) => setValues({ plant_spacing: value, plant_spacing_unit: 'cm' })}
       testId="method-plant_spacing"
+      required={req('plant_spacing')}
     />
   );
   const count = (key: string, label: string) => (
@@ -246,6 +266,7 @@ function MethodCard({
       value={values[key]}
       onSave={(value) => setValues({ [key]: value == null ? null : Math.round(value) })}
       testId={`method-${key}`}
+      required={req(key)}
     />
   );
 
@@ -281,17 +302,6 @@ function MethodCard({
           }}
         />
       </div>
-      {type && missing.length > 0 && (
-        <>
-          <p className={styles.help} data-testid="method-missing">
-            Saved once these are filled: {missing.map(([, label]) => label).join(', ')}.
-          </p>
-          <FyiForDevs>
-            today&apos;s method tables require these columns (NOT NULL), so the method is saved only
-            once they are filled; until then the planting row has no planting_method
-          </FyiForDevs>
-        </>
-      )}
       {type === 'ROW_METHOD' && (
         <>
           <div className={styles.two}>
@@ -305,6 +315,7 @@ function MethodCard({
               options={[...YES_NO]}
               onChange={(value) => setValues({ same_length: value === 'YES' })}
             />
+            {req('same_length') && <Required />}
           </div>
           {values.same_length === false && length('total_rows_length', 'Total length of rows')}
           {spacing}
@@ -337,6 +348,7 @@ function MethodCard({
               })
             }
             testId="method-percentage_planted"
+            required={req('percentage_planted')}
           />
           <NumberField
             label="Seeding rate"
@@ -345,6 +357,7 @@ function MethodCard({
             scale={0.0001}
             onSave={(value) => setValues({ seeding_rate: value })}
             testId="method-seeding_rate"
+            required={req('seeding_rate')}
           />
         </>
       )}
@@ -357,6 +370,7 @@ function MethodCard({
               options={[...YES_NO]}
               onChange={(value) => setValues({ in_ground: value === 'YES' })}
             />
+            {req('in_ground') && <Required />}
           </div>
           {values.in_ground === true && (
             <>
@@ -398,6 +412,7 @@ function MethodCard({
               scale={0.01}
               onSave={(value) => setValues({ planting_depth: value, planting_depth_unit: 'cm' })}
               testId="method-planting_depth"
+              optional
             />
           )}
           <TextField
@@ -417,6 +432,7 @@ function MethodCard({
           scale={seedUnit === 'g' ? 0.001 : 1}
           onSave={(value) => send({ estimated_seeds: value, estimated_seeds_unit: seedUnit })}
           testId="seed-amount"
+          optional
         />
         <div className={styles.field}>
           <span className={styles.lab}>Unit</span>
@@ -446,7 +462,9 @@ function MethodCard({
       )}
       <h3 className={styles.dcardSub}>Organic certification</h3>
       <div className={styles.field}>
-        <span className={styles.lab}>Is the seed or crop certified organic?</span>
+        <span className={styles.lab}>
+          Is the seed or crop certified organic? <span className={styles.opt}>Optional</span>
+        </span>
         <Seg
           value={toYesNo(details.organic)}
           options={[...YES_NO]}
@@ -457,7 +475,10 @@ function MethodCard({
       </div>
       {details.organic === false && (
         <div className={styles.field}>
-          <span className={styles.lab}>Did you perform a commercial availability search?</span>
+          <span className={styles.lab}>
+            Did you perform a commercial availability search?{' '}
+            <span className={styles.opt}>Optional</span>
+          </span>
           <Seg
             value={toYesNo(details.searched)}
             options={[...YES_NO]}
@@ -466,7 +487,9 @@ function MethodCard({
         </div>
       )}
       <div className={styles.field}>
-        <span className={styles.lab}>Is this crop genetically engineered?</span>
+        <span className={styles.lab}>
+          Is this crop genetically engineered? <span className={styles.opt}>Optional</span>
+        </span>
         <Seg
           value={toYesNo(details.genetically_engineered)}
           options={[...YES_NO]}
@@ -474,7 +497,9 @@ function MethodCard({
         />
       </div>
       <div className={styles.field}>
-        <span className={styles.lab}>Have the seeds for this crop been treated?</span>
+        <span className={styles.lab}>
+          Have the seeds for this crop been treated? <span className={styles.opt}>Optional</span>
+        </span>
         <Seg
           value={details.treated}
           options={[...YES_NO, { v: 'NOT_SURE', t: 'Not sure' }]}
@@ -638,6 +663,7 @@ export default function PlantingDetailsCards({ planting }: { planting: ProtoPlan
   const [save, { isLoading: saving }] = useSetPlantingDetailsMutation();
   const [open, setOpen] = useState<Card[]>([]);
   const [error, setError] = useState('');
+  const [showRequired, setShowRequired] = useState(false);
   const { nameOf } = useCroplandLocations();
   const pending = useRef<Partial<Record<Card, PlantingDetailsEdit>>>({});
   const [, setVersion] = useState(0);
@@ -661,19 +687,29 @@ export default function PlantingDetailsCards({ planting }: { planting: ProtoPlan
   const saveCard = async (card: Card) => {
     const body = pending.current[card];
     if (!body) {
+      setOpen(open.filter((other) => other !== card));
       return;
     }
     setError('');
+    if (card === 'method') {
+      const view = viewOf('method')!;
+      if (missingRequired(view.method.type, view.method.values as Values).length) {
+        setShowRequired(true);
+        return;
+      }
+    }
     const result = await save({ id: planting.id, ...body });
     if ('error' in result) {
       setError(errorText(result.error));
       return;
     }
     pending.current = { ...pending.current, [card]: undefined };
-    setVersion((version) => version + 1);
+    setShowRequired(false);
+    setOpen((cards) => cards.filter((other) => other !== card));
   };
   const toggle = (card: Card) => {
     pending.current = { ...pending.current, [card]: undefined };
+    setShowRequired(false);
     setOpen(open.includes(card) ? open.filter((other) => other !== card) : [...open, card]);
   };
   const saveRow = (card: Card) => (
@@ -699,6 +735,7 @@ export default function PlantingDetailsCards({ planting }: { planting: ProtoPlan
               ? nameOf(details.seeding_task.location_id)
               : 'the seedling location'
           }
+          showRequired={showRequired}
         />
       ) : (
         <button

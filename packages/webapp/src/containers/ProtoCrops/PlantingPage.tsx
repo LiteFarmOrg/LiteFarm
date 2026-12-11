@@ -329,7 +329,7 @@ export default function PlantingPage() {
     ? null
     : planting.needs_update === 'PLANT_TASK'
       ? {
-          question: `Is ${shortName} in ${place} growing?`,
+          question: `Was ${shortName} planted in ${place}?`,
           yes: 'Yes, planted',
           stages: ['plant_task'] as MarkStage[],
         }

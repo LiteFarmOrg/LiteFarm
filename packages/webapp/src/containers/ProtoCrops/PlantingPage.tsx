@@ -80,6 +80,12 @@ const MARK_TEXT = {
   transplant_task: 'Mark as transplanted',
 };
 
+const SECTION_LABEL: Record<MarkStage, string> = {
+  plant_task: 'Seeding task',
+  transplant_task: 'Transplant task',
+  harvest: 'Harvest',
+};
+
 type NextStep = {
   text: string;
   task: ProtoPlantingTask;
@@ -128,15 +134,19 @@ export default function PlantingPage() {
   const [deletePlanting, { isLoading: deleting }] = useDeletePlantingMutation();
 
   const [dialog, setDialog] = useState<
-    'harvest' | 'abandon' | 'menu' | 'seedling' | 'edit' | 'variety' | 'delete' | 'mark' | null
+    'abandon' | 'menu' | 'seedling' | 'edit' | 'variety' | 'delete' | 'mark' | null
   >(null);
-  const [markQueue, setMarkQueue] = useState<MarkStage[]>([]);
-  const [markDate, setMarkDate] = useState(today());
+  const [sections, setSections] = useState<MarkStage[]>([]);
+  const [markDates, setMarkDates] = useState<Record<MarkStage, string>>({
+    plant_task: today(),
+    transplant_task: today(),
+    harvest: today(),
+  });
+  const [tickedForUpdate, setTickedForUpdate] = useState(false);
   const [markLocation, setMarkLocation] = useState('');
   const [editPlanting, { isLoading: moving }] = useEditPlantingMutation();
   const [planAhead, setPlanAhead] = useState<(typeof PLAN_AHEAD)[number] | null>(null);
   const [seedlingPick, setSeedlingPick] = useState('');
-  const [harvestDate, setHarvestDate] = useState(today());
   const [amount, setAmount] = useState('');
   const [lastHarvest, setLastHarvest] = useState(false);
   const [abandonDate, setAbandonDate] = useState(today());
@@ -194,12 +204,11 @@ export default function PlantingPage() {
       return;
     }
     if (next.kind === 'harvest') {
-      setHarvestDate(today());
-      setDialog('harvest');
+      openSheet('harvest');
       return;
     }
     if (next.path === 'plant_task' || next.path === 'transplant_task') {
-      openMark([next.path]);
+      openSheet(next.path);
       return;
     }
     await run(next.path, next.task.task_id, { complete_date: today() });
@@ -215,84 +224,46 @@ export default function PlantingPage() {
     return planned && planned.slice(0, 10) <= today() ? planned.slice(0, 10) : today();
   };
 
-  const openMark = (queue: MarkStage[]) => {
+  const STAGE_ORDER: MarkStage[] = ['plant_task', 'transplant_task', 'harvest'];
+  const stageOpen = (stage: MarkStage) =>
+    stage === 'harvest' ||
+    Boolean(open(taskOf(stage === 'plant_task' ? 'PLANT_TASK' : 'TRANSPLANT_TASK')));
+
+  const openSheet = (target: MarkStage, tickLast = false) => {
     setError('');
-    setMarkQueue(queue);
-    const [stage] = queue;
-    if (stage === 'harvest') {
-      setHarvestDate(today());
-      setAmount('');
-      setLastHarvest(true);
-      setDialog('harvest');
-      return;
-    }
-    setMarkDate(queue.length > 1 ? plannedDateOf(stage) : today());
+    const shown = STAGE_ORDER.slice(0, STAGE_ORDER.indexOf(target) + 1).filter(stageOpen);
+    setSections(shown);
+    setMarkDates({
+      plant_task: shown.length > 1 ? plannedDateOf('plant_task') : today(),
+      transplant_task: shown.length > 1 ? plannedDateOf('transplant_task') : today(),
+      harvest: today(),
+    });
     setMarkLocation(planting.final.location_id ?? '');
+    setAmount('');
+    setLastHarvest(tickLast);
+    setTickedForUpdate(tickLast);
     setDialog('mark');
   };
 
-  const markStage = markQueue[0] === 'harvest' ? null : markQueue[0];
-  const markTask =
-    markStage && taskOf(markStage === 'plant_task' ? 'PLANT_TASK' : 'TRANSPLANT_TASK');
+  const setMarkDate = (stage: MarkStage) => (value: string) =>
+    setMarkDates((dates) => ({ ...dates, [stage]: value }));
 
-  const saveMark = async () => {
-    if (!markStage || !markTask) {
-      return;
-    }
-    if (markDate > today()) {
-      setError('The date can’t be in the future.');
-      return;
-    }
-    if (
-      markStage === 'transplant_task' &&
-      markLocation &&
-      markLocation !== planting.final.location_id
-    ) {
-      const result = await editPlanting({
-        id,
-        final: { location_id: markLocation, share_percent: planting.final.share_percent ?? 100 },
-        location_change: 'CORRECTION',
-      });
-      if ('error' in result) {
-        setError(errorText(result.error));
-        return;
-      }
-    }
-    if (await run(markStage, markTask.task_id, { complete_date: markDate })) {
-      const rest = markQueue.slice(1);
-      if (rest.length) {
-        openMark(rest);
-      } else {
-        setMarkQueue([]);
-        setDialog(null);
-      }
-    }
-  };
-
-  const openStages = (stages: MarkStage[]) =>
-    stages.filter(
-      (stage) =>
-        stage === 'harvest' ||
-        open(taskOf(stage === 'plant_task' ? 'PLANT_TASK' : 'TRANSPLANT_TASK')),
-    );
-
-  const saveHarvest = async () => {
+  const saveHarvestSection = async () => {
+    const date = markDates.harvest;
     if (!open(harvest)) {
-      setError('');
       const result = await logHarvest({
         id,
-        date: harvestDate,
+        date,
         amount: amount ? Number(amount) : null,
         last_harvest: lastHarvest,
       });
       if ('error' in result) {
         setError(errorText(result.error));
-        return;
+        return false;
       }
-      setDialog(null);
-      return;
+      return true;
     }
-    const task: Record<string, unknown> = { complete_date: harvestDate };
+    const task: Record<string, unknown> = { complete_date: date };
     if (amount) {
       task.harvest_task = {
         task_id: harvest!.task_id,
@@ -300,15 +271,53 @@ export default function PlantingPage() {
         actual_quantity_unit: 'kg',
       };
     }
-    const ok = await run('harvest_task', harvest!.task_id, {
+    return run('harvest_task', harvest!.task_id, {
       task,
       harvest_uses: [],
       last_harvest: lastHarvest,
     });
-    if (ok) {
-      setMarkQueue([]);
-      setDialog(null);
+  };
+
+  const saveSheet = async () => {
+    setError('');
+    if (sections.some((stage) => stage !== 'harvest' && markDates[stage] > today())) {
+      setError('The date can’t be in the future.');
+      return;
     }
+    for (const [index, stage] of sections.entries()) {
+      let ok: boolean;
+      if (stage === 'harvest') {
+        ok = await saveHarvestSection();
+      } else {
+        if (
+          stage === 'transplant_task' &&
+          markLocation &&
+          markLocation !== planting.final.location_id
+        ) {
+          const result = await editPlanting({
+            id,
+            final: {
+              location_id: markLocation,
+              share_percent: planting.final.share_percent ?? 100,
+            },
+            location_change: 'CORRECTION',
+          });
+          if ('error' in result) {
+            setError(errorText(result.error));
+            setSections(sections.slice(index));
+            return;
+          }
+        }
+        const task = taskOf(stage === 'plant_task' ? 'PLANT_TASK' : 'TRANSPLANT_TASK')!;
+        ok = await run(stage, task.task_id, { complete_date: markDates[stage] });
+      }
+      if (!ok) {
+        setSections(sections.slice(index));
+        return;
+      }
+    }
+    setSections([]);
+    setDialog(null);
   };
 
   const saveAbandon = async () => {
@@ -331,18 +340,18 @@ export default function PlantingPage() {
       ? {
           question: `Was ${shortName} planted in ${place}?`,
           yes: 'Yes, planted',
-          stages: ['plant_task'] as MarkStage[],
+          stage: 'plant_task' as MarkStage,
         }
       : planting.needs_update === 'TRANSPLANT_TASK'
         ? {
             question: `Was ${shortName} transplanted into ${place}?`,
             yes: 'Yes, transplanted',
-            stages: ['plant_task', 'transplant_task'] as MarkStage[],
+            stage: 'transplant_task' as MarkStage,
           }
         : {
             question: `Was ${shortName} in ${place} harvested?`,
             yes: 'Yes, harvested',
-            stages: ['plant_task', 'transplant_task', 'harvest'] as MarkStage[],
+            stage: 'harvest' as MarkStage,
           };
 
   const workDone = planting.tasks
@@ -412,7 +421,7 @@ export default function PlantingPage() {
             </button>
             <button
               className={clsx(styles.btn, styles.primary, styles.md)}
-              onClick={() => openMark(openStages(update.stages))}
+              onClick={() => openSheet(update.stage, update.stage === 'harvest')}
               disabled={completing}
               data-testid="update-yes"
             >
@@ -422,12 +431,12 @@ export default function PlantingPage() {
         </div>
       )}
       {update && <ForUx>Does this look correct for the Needs update buttons?</ForUx>}
-      {update?.stages.includes('harvest') && (
+      {update?.stage === 'harvest' && (
         <ForUx>
-          Yes, harvested also marks the open Seeding and Transplant tasks done, one sheet each with
-          the planned date filled in, then opens the harvest sheet as the last harvest of the
-          season. Like any last harvest, it abandons the other open tasks only this planting uses,
-          and unlinks the ones it shares. Is this correct?
+          Yes, harvested opens one sheet: the open Seeding and Transplant tasks on top, each with
+          its planned date filled in, and the harvest below, as the last harvest of the season. Like
+          any last harvest, it abandons the other open tasks only this planting uses, and unlinks
+          the ones it shares. Does this one sheet look correct?
         </ForUx>
       )}
       {next && !update && (
@@ -460,12 +469,7 @@ export default function PlantingPage() {
         <>
           <button
             className={clsx(styles.btn, styles.primary, styles.block)}
-            onClick={() => {
-              setHarvestDate(today());
-              setAmount('');
-              setLastHarvest(false);
-              setDialog('harvest');
-            }}
+            onClick={() => openSheet('harvest')}
             data-testid="log-another-harvest"
           >
             Log a harvest
@@ -819,38 +823,125 @@ export default function PlantingPage() {
         </Sheet>
       )}
 
-      {dialog === 'mark' && markStage && (
+      {dialog === 'mark' && sections.length > 0 && (
         <Sheet onClose={() => setDialog(null)}>
-          <h2>{MARK_TEXT[markStage]}</h2>
+          <h2>
+            {sections.includes('harvest')
+              ? 'Log a harvest'
+              : MARK_TEXT[sections[sections.length - 1] as keyof typeof MARK_TEXT]}
+          </h2>
           <p className={styles.sub} style={{ margin: 0 }}>
             {title} · {nameOf(planting.final.location_id)}
           </p>
-          <div className={styles.field}>
-            <label className={styles.lab}>
-              {markStage === 'transplant_task' ? 'Transplanted on' : 'Planted on'}
-            </label>
-            <DateInput
-              value={markDate}
-              onChange={setMarkDate}
-              max={today()}
-              error={markDate > today()}
-              testId="mark-date"
-            />
-          </div>
-          {markStage === 'transplant_task' && (
-            <div className={styles.field}>
-              <label className={styles.lab}>Into</label>
-              <SelectInput
-                value={markLocation}
-                onChange={setMarkLocation}
-                options={cropland
-                  .filter((location) => location.location_id !== planting.nursery?.location_id)
-                  .map((location) => ({ v: location.location_id, t: location.name }))}
-                placeholder="Pick a location"
-                testId="mark-location"
-              />
+          {sections.map((stage) => (
+            <div
+              key={stage}
+              className={clsx(sections.length > 1 && styles.sheetSection)}
+              data-testid={`section-${stage}`}
+            >
+              {sections.length > 1 && (
+                <p className={styles.sheetSectionLab}>{SECTION_LABEL[stage]}</p>
+              )}
+              {stage === 'harvest' ? (
+                <>
+                  <div className={styles.field}>
+                    <label className={styles.lab}>
+                      {sections.length > 1 ? 'Harvested on' : 'Date'}
+                    </label>
+                    <DateInput
+                      value={markDates.harvest}
+                      onChange={setMarkDate('harvest')}
+                      testId="harvest-date"
+                    />
+                  </div>
+                  <div className={styles.field}>
+                    <label className={styles.lab}>
+                      Amount <span className={styles.opt}>Optional</span>
+                    </label>
+                    <span className={styles.inp}>
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        min="0"
+                        placeholder="e.g. 120"
+                        value={amount}
+                        onChange={(event) => setAmount(event.target.value)}
+                        data-testid="harvest-amount"
+                      />
+                      <span className={styles.unit}>kg</span>
+                    </span>
+                  </div>
+                  <ForUx>
+                    Which unit does a harvest amount use? Figma shows &quot;220 kg&quot; but no unit
+                    picker
+                  </ForUx>
+                  <div className={styles.field}>
+                    <button
+                      className={styles.check}
+                      role="checkbox"
+                      aria-checked={lastHarvest}
+                      onClick={() => setLastHarvest(!lastHarvest)}
+                      data-testid="last-harvest"
+                    >
+                      <span className={styles.box} />
+                      Last harvest of the season
+                    </button>
+                    <p className={styles.help}>
+                      Ticked, the planting moves to Past and its open tasks close. Left empty, it
+                      stays Active for the next picking.
+                    </p>
+                  </div>
+                  {tickedForUpdate && (
+                    <ForUx>
+                      We tick Last harvest of the season when you answer Yes, harvested, because the
+                      planting was overdue. Should it start ticked, here or on every harvest?
+                    </ForUx>
+                  )}
+                  <ForDevs>
+                    When the last harvest closes the planting&apos;s open tasks, are they abandoned,
+                    as Abandon does, or completed?
+                  </ForDevs>
+                  {farmCrop?.lifecycle === 'PERENNIAL' && (
+                    <ForUx>
+                      Does a perennial end with &quot;Last harvest of the season&quot;, or stay open
+                      from year to year and end only when it&apos;s removed? (UX 4, still open)
+                    </ForUx>
+                  )}
+                </>
+              ) : (
+                <>
+                  <div className={styles.field}>
+                    <label className={styles.lab}>
+                      {stage === 'transplant_task' ? 'Transplanted on' : 'Planted on'}
+                    </label>
+                    <DateInput
+                      value={markDates[stage]}
+                      onChange={setMarkDate(stage)}
+                      max={today()}
+                      error={markDates[stage] > today()}
+                      testId={sections.length > 1 ? `mark-date-${stage}` : 'mark-date'}
+                    />
+                  </div>
+                  {stage === 'transplant_task' && (
+                    <div className={styles.field}>
+                      <label className={styles.lab}>Into</label>
+                      <SelectInput
+                        value={markLocation}
+                        onChange={setMarkLocation}
+                        options={cropland
+                          .filter(
+                            (location) => location.location_id !== planting.nursery?.location_id,
+                          )
+                          .map((location) => ({ v: location.location_id, t: location.name }))}
+                        placeholder="Pick a location"
+                        testId="mark-location"
+                      />
+                    </div>
+                  )}
+                </>
+              )}
             </div>
-          )}
+          ))}
           {error && <p className={styles.errmsg}>{error}</p>}
           <div className={styles.acts}>
             <button
@@ -861,87 +952,11 @@ export default function PlantingPage() {
             </button>
             <button
               className={clsx(styles.btn, styles.primary, styles.md)}
-              onClick={saveMark}
-              disabled={completing || moving || !markDate}
-              data-testid="confirm-mark"
+              onClick={saveSheet}
+              disabled={completing || moving || logging}
+              data-testid={sections.includes('harvest') ? 'save-harvest' : 'confirm-mark'}
             >
-              {markQueue.length > 1 ? 'Confirm and next' : 'Confirm'}
-            </button>
-          </div>
-        </Sheet>
-      )}
-
-      {dialog === 'harvest' && (
-        <Sheet onClose={() => setDialog(null)}>
-          <h2>Log a harvest</h2>
-          <p className={styles.sub} style={{ margin: 0 }}>
-            {title} · {nameOf(planting.final.location_id)}
-          </p>
-          <div className={styles.field}>
-            <label className={styles.lab}>Date</label>
-            <DateInput value={harvestDate} onChange={setHarvestDate} testId="harvest-date" />
-          </div>
-          <div className={styles.field}>
-            <label className={styles.lab}>
-              Amount <span className={styles.opt}>Optional</span>
-            </label>
-            <span className={styles.inp}>
-              <input
-                type="number"
-                inputMode="decimal"
-                min="0"
-                placeholder="e.g. 120"
-                value={amount}
-                onChange={(event) => setAmount(event.target.value)}
-                data-testid="harvest-amount"
-              />
-              <span className={styles.unit}>kg</span>
-            </span>
-          </div>
-          <ForUx>
-            Which unit does a harvest amount use? Figma shows &quot;220 kg&quot; but no unit picker
-          </ForUx>
-          <div className={styles.field}>
-            <button
-              className={styles.check}
-              role="checkbox"
-              aria-checked={lastHarvest}
-              onClick={() => setLastHarvest(!lastHarvest)}
-              data-testid="last-harvest"
-            >
-              <span className={styles.box} />
-              Last harvest of the season
-            </button>
-            <p className={styles.help}>
-              Ticked, the planting moves to Past and its open tasks close. Left empty, it stays
-              Active for the next picking.
-            </p>
-          </div>
-          <ForDevs>
-            When the last harvest closes the planting&apos;s open tasks, are they abandoned, as
-            Abandon does, or completed?
-          </ForDevs>
-          {farmCrop?.lifecycle === 'PERENNIAL' && (
-            <ForUx>
-              Does a perennial end with &quot;Last harvest of the season&quot;, or stay open from
-              year to year and end only when it&apos;s removed? (UX 4, still open)
-            </ForUx>
-          )}
-          {error && <p className={styles.errmsg}>{error}</p>}
-          <div className={styles.acts}>
-            <button
-              className={clsx(styles.btn, styles.secondary, styles.md)}
-              onClick={() => setDialog(null)}
-            >
-              Cancel
-            </button>
-            <button
-              className={clsx(styles.btn, styles.primary, styles.md)}
-              onClick={saveHarvest}
-              disabled={completing || logging}
-              data-testid="save-harvest"
-            >
-              Save harvest
+              {sections.includes('harvest') ? 'Save harvest' : 'Confirm'}
             </button>
           </div>
         </Sheet>

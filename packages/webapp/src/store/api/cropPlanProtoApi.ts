@@ -249,7 +249,6 @@ export interface PlantingDetails {
   estimated_yield: number | null;
   estimated_yield_unit: string | null;
   harvest_notes: string | null;
-  termination_method: string | null;
   termination_notes: string | null;
   location_area_m2: number | null;
   average_seed_weight: number | null;

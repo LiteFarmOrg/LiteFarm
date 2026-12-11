@@ -2470,7 +2470,6 @@ export interface PlantingDetails {
   estimated_yield: number | null;
   estimated_yield_unit: string | null;
   harvest_notes: string | null;
-  termination_method: string | null;
   termination_notes: string | null;
   location_area_m2: number | null;
   average_seed_weight: number | null;
@@ -2530,7 +2529,6 @@ export const getPlantingDetails = async (
       'management_plan.treated',
       'management_plan.genetically_engineered',
       'management_plan.searched',
-      'management_plan.termination_method',
       'crop_management_plan.estimated_yield',
       'crop_management_plan.estimated_yield_unit',
       'crop.average_seed_weight',
@@ -2571,7 +2569,6 @@ export const getPlantingDetails = async (
     estimated_yield: num(mp.estimated_yield),
     estimated_yield_unit: mp.estimated_yield_unit ?? null,
     harvest_notes: planting.cover_crop ? null : (task?.notes ?? null),
-    termination_method: mp.termination_method ?? null,
     termination_notes: planting.cover_crop ? (task?.notes ?? null) : null,
     location_area_m2: area ? Number(area.total_area) : null,
     average_seed_weight: num(mp.average_seed_weight),
@@ -2653,16 +2650,7 @@ export const setPlantingDetails = async (
       .update(pmpValues);
   }
   const mpValues = Object.fromEntries(
-    (
-      [
-        'seed_supplier',
-        'organic',
-        'treated',
-        'genetically_engineered',
-        'searched',
-        'termination_method',
-      ] as const
-    )
+    (['seed_supplier', 'organic', 'treated', 'genetically_engineered', 'searched'] as const)
       .filter((column) => body[column] !== undefined)
       .map((column) => [column, body[column]]),
   );

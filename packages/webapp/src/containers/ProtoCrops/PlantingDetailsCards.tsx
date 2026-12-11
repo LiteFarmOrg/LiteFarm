@@ -590,14 +590,6 @@ function HarvestCard({
   );
 }
 
-const TERMINATION_METHODS = [
-  { v: 'MOWING', t: 'Mowing' },
-  { v: 'ROLLER_CRIMPING', t: 'Roller-crimping' },
-  { v: 'TILLAGE', t: 'Tillage' },
-  { v: 'WINTER_KILL', t: 'Winter-kill' },
-  { v: 'OTHER', t: 'Other' },
-];
-
 function TerminationCard({
   details,
   send,
@@ -617,16 +609,6 @@ function TerminationCard({
           close
         </button>
       </div>
-      <div className={styles.field}>
-        <span className={styles.lab}>
-          How will it be terminated? <span className={styles.opt}>Optional</span>
-        </span>
-        <Seg
-          value={details.termination_method}
-          options={TERMINATION_METHODS}
-          onChange={(value) => send({ termination_method: value })}
-        />
-      </div>
       <TextField
         label="Termination notes"
         value={details.termination_notes}
@@ -635,12 +617,10 @@ function TerminationCard({
         placeholder="When to terminate, what to watch for."
         multiline
       />
-      <FyiForDevs>
-        no design or today&apos;s app has a list of termination methods, so this short one is made
-        up. The method is stored in management_plan.termination_method, a column added by the
-        prototype-only migration 20261203000000_termination_method.js; the notes are the Termination
-        task&apos;s notes
-      </FyiForDevs>
+      <ForUx>
+        No Figma screen draws a Termination card, and the UX prototype&apos;s has nothing inside. We
+        built notes only, saved on the Termination task. Is this card right?
+      </ForUx>
       {saveRow}
     </div>
   );
@@ -734,7 +714,7 @@ export default function PlantingDetailsCards({ planting }: { planting: ProtoPlan
   );
 
   const endCard = planting.cover_crop
-    ? ['Termination', 'Method and notes']
+    ? ['Termination', 'Notes']
     : ['Harvest', 'Expected yield, harvest notes'];
 
   return (
@@ -794,9 +774,7 @@ export default function PlantingDetailsCards({ planting }: { planting: ProtoPlan
                     ? details.estimated_yield / LB
                     : details.estimated_yield,
                 )} ${details.estimated_yield_unit === 'lb' ? 'lb' : 'kg'}`
-              : planting.cover_crop && details?.termination_method
-                ? TERMINATION_METHODS.find((method) => method.v === details.termination_method)?.t
-                : endCard[1]}
+              : endCard[1]}
           </span>
         </button>
       )}
@@ -806,9 +784,6 @@ export default function PlantingDetailsCards({ planting }: { planting: ProtoPlan
             <FigmaLink node="85809:86963" /> draws no Termination card on a planting page; the{' '}
             <UxLink /> has &quot;+ Termination · Method and notes&quot; as a stub
           </FigmaVsUx>
-          <ForUx>
-            Is there a Termination card on a cover crop&apos;s planting page, and what does it hold?
-          </ForUx>
         </>
       )}
       {open.length > 0 && (

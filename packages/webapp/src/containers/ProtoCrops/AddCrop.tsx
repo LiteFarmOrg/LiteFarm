@@ -426,6 +426,7 @@ export function PlanOrLog() {
   const { farmCropId } = useParams();
   const [params] = useSearchParams();
   const fromNew = params.get('from') === 'new';
+  const variety = params.get('variety');
   const { withLocation } = useCarriedLocation();
   const { data: farmCrops = [] } = useGetFarmCropsQuery();
   const farmCrop = farmCrops.find((crop) => crop.id === Number(farmCropId));
@@ -499,7 +500,13 @@ export function PlanOrLog() {
         </button>
         <button
           className={clsx(styles.btn, styles.primary, styles.sm)}
-          onClick={() => navigate(withLocation(`${BASE}/${farmCropId}/${choice}`))}
+          onClick={() =>
+            navigate(
+              withLocation(
+                `${BASE}/${farmCropId}/${choice}${variety ? `?variety=${variety}` : ''}`,
+              ),
+            )
+          }
         >
           Continue <ChevronRight />
         </button>

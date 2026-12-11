@@ -14,7 +14,7 @@
  */
 
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import clsx from 'clsx';
 import {
   LogStartingFrom,
@@ -65,7 +65,10 @@ export default function LogEssentials() {
   const { location_id: carriedLocationId } = useCarriedLocation();
   const [logPlantings, { isLoading }] = useLogPlantingsMutation();
 
-  const [selected, setSelected] = useState<VarietyId[]>([]);
+  const [params] = useSearchParams();
+  const [selected, setSelected] = useState<VarietyId[]>(
+    params.get('variety') ? [params.get('variety')] : [],
+  );
   const [pickerOpen, setPickerOpen] = useState(false);
   const [newVarietyOpen, setNewVarietyOpen] = useState(false);
   const [locationId, setLocationId] = useState(carriedLocationId ?? '');

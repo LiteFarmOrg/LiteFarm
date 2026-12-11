@@ -814,6 +814,27 @@ export default function PlantingPage() {
                 </span>
               </button>
             )}
+            {perennial && (
+              <button
+                className={styles.row}
+                onClick={() =>
+                  navigate(
+                    `${BASE}/${planting.farm_crop_id}/start?${new URLSearchParams({
+                      ...(planting.final.location_id && { location: planting.final.location_id }),
+                      ...(planting.variety_id && { variety: planting.variety_id }),
+                    })}`,
+                  )
+                }
+                data-testid="add-more-plants"
+              >
+                <span className={styles.main}>
+                  <span className={styles.t}>Add more trees or plants</span>
+                  <span className={styles.m}>
+                    A new planting of {title}. Plan new ones, or log ones already growing.
+                  </span>
+                </span>
+              </button>
+            )}
             <button
               className={styles.row}
               onClick={() =>

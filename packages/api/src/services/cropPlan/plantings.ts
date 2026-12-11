@@ -1826,7 +1826,12 @@ export const logHarvest = async (
   user_id: string,
   farm_id: string,
   planting_id: number,
-  body: { date: string; amount?: number | null; last_harvest?: boolean },
+  body: {
+    date: string;
+    amount?: number | null;
+    last_harvest?: boolean;
+    next_harvest_date?: string | null;
+  },
 ) => {
   const [plan] = await getPlanRows(farm_id, { management_plan_ids: [planting_id] });
   if (!plan) {
@@ -1858,6 +1863,100 @@ export const logHarvest = async (
   if (body.last_harvest) {
     await endPlantingsForTask(trx, user_id, task.task_id, body.date, false);
   }
+  await makeNextPerennialHarvest(trx, user_id, task.task_id, body.next_harvest_date);
+};
+
+const daysBetween = (from: string, to: string) =>
+  Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000);
+
+export const defaultNextHarvest = (harvestDates: string[], on: string) => {
+  const earlier = harvestDates.filter((date) => date < on).sort();
+  const gap = earlier.length ? daysBetween(earlier[earlier.length - 1], on) : 0;
+  return addDays(on, gap > 0 ? gap : 365);
+};
+
+export const makeNextPerennialHarvest = async (
+  trx: Transaction,
+  user_id: string,
+  task_id: number,
+  next_harvest_date?: string | null,
+): Promise<string | null> => {
+  const done = await trx('task')
+    .join('harvest_task', 'harvest_task.task_id', 'task.task_id')
+    .where('task.task_id', task_id)
+    .whereNotNull('task.complete_date')
+    .first();
+  if (!done) {
+    return null;
+  }
+  const plans: { management_plan_id: number; farm_id: string }[] = await trx('management_tasks')
+    .join(
+      'planting_management_plan as pmp',
+      'pmp.planting_management_plan_id',
+      'management_tasks.planting_management_plan_id',
+    )
+    .join('management_plan as mp', 'mp.management_plan_id', 'pmp.management_plan_id')
+    .join('crop_variety as cv', 'cv.crop_variety_id', 'mp.crop_variety_id')
+    .where('management_tasks.task_id', task_id)
+    .where('mp.deleted', false)
+    .whereNull('mp.complete_date')
+    .whereNull('mp.abandon_date')
+    .whereIn('mp.management_plan_id', perennialPlanIds())
+    .distinct('mp.management_plan_id', 'cv.farm_id');
+  if (plans.length !== 1) {
+    return null;
+  }
+  const { management_plan_id, farm_id } = plans[0];
+  const harvests: {
+    task_id: number;
+    complete_date: Date | null;
+    abandon_date: Date | null;
+  }[] = await trx('task')
+    .join('harvest_task', 'harvest_task.task_id', 'task.task_id')
+    .join('management_tasks', 'management_tasks.task_id', 'task.task_id')
+    .join(
+      'planting_management_plan as pmp',
+      'pmp.planting_management_plan_id',
+      'management_tasks.planting_management_plan_id',
+    )
+    .where('pmp.management_plan_id', management_plan_id)
+    .where('task.deleted', false)
+    .distinct('task.task_id', 'task.complete_date', 'task.abandon_date');
+  if (harvests.some((task) => !task.complete_date && !task.abandon_date)) {
+    return null;
+  }
+  const on = toDay(done.complete_date)!;
+  const due =
+    next_harvest_date ||
+    defaultNextHarvest(
+      harvests
+        .filter((task) => task.complete_date && task.task_id !== task_id)
+        .map((task) => toDay(task.complete_date)!),
+      on,
+    );
+  const [plan] = await getPlanRows(farm_id, { management_plan_ids: [management_plan_id] });
+  const finalRow = getFinalPmp(plan);
+  /* @ts-expect-error known issue with models */
+  await TaskModel.query(trx)
+    .context({ user_id })
+    .upsertGraph(
+      {
+        due_date: due,
+        task_type_id: done.task_type_id,
+        owner_user_id: user_id,
+        assignee_user_id: done.assignee_user_id,
+        notes: done.notes,
+        harvest_task: {
+          projected_quantity: done.projected_quantity,
+          projected_quantity_unit: done.projected_quantity_unit,
+          harvest_everything: done.harvest_everything,
+        },
+        ...(finalRow.location_id && { locations: [{ location_id: finalRow.location_id }] }),
+        managementPlans: [{ planting_management_plan_id: finalRow.planting_management_plan_id }],
+      },
+      { relate: ['locations', 'managementPlans'] },
+    );
+  return due;
 };
 
 const correctRowTasks = async (

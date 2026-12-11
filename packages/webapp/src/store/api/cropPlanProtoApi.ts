@@ -431,7 +431,13 @@ export const cropPlanProtoApi = api.injectEndpoints({
     }),
     logHarvest: build.mutation<
       ProtoPlanting,
-      { id: number; date: string; amount: number | null; last_harvest: boolean }
+      {
+        id: number;
+        date: string;
+        amount: number | null;
+        last_harvest: boolean;
+        next_harvest_date?: string | null;
+      }
     >({
       query: ({ id, ...body }) => ({ url: `/planting/${id}/harvest`, method: 'POST', body }),
       invalidatesTags: ['Plantings', 'FarmCrops'],

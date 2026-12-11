@@ -59,6 +59,8 @@ import {
   SelectInput,
   startOf,
   daysLabel,
+  defaultNextHarvest,
+  useToast,
 } from './common';
 
 const TASK_WORDS: Record<string, string> = {
@@ -150,6 +152,8 @@ export default function PlantingPage() {
   const [seedlingPick, setSeedlingPick] = useState('');
   const [amount, setAmount] = useState('');
   const [lastHarvest, setLastHarvest] = useState(false);
+  const [nextHarvest, setNextHarvest] = useState<string | null>(null);
+  const toast = useToast();
   const [abandonDate, setAbandonDate] = useState(today());
   const [reason, setReason] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -165,7 +169,17 @@ export default function PlantingPage() {
 
   const plant = taskOf('PLANT_TASK');
   const transplantTask = taskOf('TRANSPLANT_TASK');
-  const harvest = taskOf('HARVEST_TASK');
+  const harvest =
+    planting.tasks.find((task) => task.type === 'HARVEST_TASK' && open(task)) ??
+    taskOf('HARVEST_TASK');
+  const harvestDates = planting.tasks
+    .filter((task) => task.type === 'HARVEST_TASK' && task.completed && task.complete_date)
+    .map((task) => task.complete_date!.slice(0, 10));
+  const completesHarvestTask =
+    Boolean(open(harvest)) &&
+    (!perennial || (harvest!.due_date ?? '').slice(0, 10) <= markDates.harvest);
+  const makesNextHarvest = perennial && (!open(harvest) || completesHarvestTask);
+  const nextHarvestValue = nextHarvest ?? defaultNextHarvest(harvestDates, markDates.harvest);
   const termination = taskOf('TERMINATION_TASK');
 
   let next: NextStep | null = null;
@@ -242,6 +256,7 @@ export default function PlantingPage() {
     });
     setMarkLocation(planting.final.location_id ?? '');
     setAmount('');
+    setNextHarvest(null);
     setLastHarvest(tickLast);
     setTickedForUpdate(tickLast);
     setDialog('mark');
@@ -252,12 +267,14 @@ export default function PlantingPage() {
 
   const saveHarvestSection = async () => {
     const date = markDates.harvest;
-    if (!open(harvest)) {
+    const next_harvest_date = makesNextHarvest ? nextHarvestValue : null;
+    if (!completesHarvestTask) {
       const result = await logHarvest({
         id,
         date,
         amount: amount ? Number(amount) : null,
         last_harvest: !perennial && lastHarvest,
+        next_harvest_date,
       });
       if ('error' in result) {
         setError(errorText(result.error));
@@ -277,6 +294,7 @@ export default function PlantingPage() {
       task,
       harvest_uses: [],
       last_harvest: !perennial && lastHarvest,
+      next_harvest_date,
     });
   };
 
@@ -284,6 +302,10 @@ export default function PlantingPage() {
     setError('');
     if (sections.some((stage) => stage !== 'harvest' && markDates[stage] > today())) {
       setError('The date can’t be in the future.');
+      return;
+    }
+    if (sections.includes('harvest') && makesNextHarvest && nextHarvestValue <= markDates.harvest) {
+      setError('The next harvest comes after this one.');
       return;
     }
     for (const [index, stage] of sections.entries()) {
@@ -317,6 +339,13 @@ export default function PlantingPage() {
         setSections(sections.slice(index));
         return;
       }
+    }
+    if (sections.includes('harvest') && perennial) {
+      toast(
+        `Harvest logged${amount ? `, ${Number(amount).toLocaleString('en')} kg` : ''}. Still Active.${
+          makesNextHarvest ? ` Next Harvest task: ${formatDate(nextHarvestValue)}.` : ''
+        }`,
+      );
     }
     setSections([]);
     setDialog(null);
@@ -880,6 +909,21 @@ export default function PlantingPage() {
                     Which unit does a harvest amount use? Figma shows &quot;220 kg&quot; but no unit
                     picker
                   </ForUx>
+                  {makesNextHarvest && (
+                    <div className={styles.field}>
+                      <label className={styles.lab}>Next harvest</label>
+                      <DateInput
+                        value={nextHarvestValue}
+                        onChange={setNextHarvest}
+                        testId="next-harvest"
+                      />
+                      <p className={styles.help}>
+                        {harvestDates.filter((date) => date < markDates.harvest).length
+                          ? 'The same gap as between the last two harvests. Change it if you expect it sooner or later.'
+                          : 'A year after this one. Change it if you expect it sooner.'}
+                      </p>
+                    </div>
+                  )}
                   {perennial ? (
                     <p className={styles.help} data-testid="perennial-harvest-help">
                       {cropName(farmCrop)} is a perennial, so the planting stays Active. Log each

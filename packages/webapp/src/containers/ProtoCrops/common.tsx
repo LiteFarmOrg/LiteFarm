@@ -274,8 +274,10 @@ export const SelectInput = ({
   </div>
 );
 
-type Notice = { text: string; undecided?: string } | null;
-const NoticeContext = createContext<(text: string, undecided?: string) => void>(() => undefined);
+type Notice = { text: string; undecided?: string; plain?: boolean } | null;
+const NoticeContext = createContext<(text: string, undecided?: string, plain?: boolean) => void>(
+  () => undefined,
+);
 
 export const NoticeProvider = ({
   children,
@@ -286,8 +288,8 @@ export const NoticeProvider = ({
 }) => {
   const [notice, setNotice] = useState<Notice>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>();
-  const show = useCallback((text: string, undecided?: string) => {
-    setNotice({ text, undecided });
+  const show = useCallback((text: string, undecided?: string, plain?: boolean) => {
+    setNotice({ text, undecided, plain });
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setNotice(null), 4000);
   }, []);
@@ -295,7 +297,12 @@ export const NoticeProvider = ({
     <NoticeContext.Provider value={show}>
       <div className={clsx(styles.root, isCompactSideMenu && styles.compactSideMenu)}>
         {children}
-        {notice && (
+        {notice?.plain && (
+          <div className={styles.toast} role="status" data-testid="toast">
+            {notice.text}
+          </div>
+        )}
+        {notice && !notice.plain && (
           <div className={styles.toast} role="status" data-testid="not-in-prototype">
             Not in prototype: {notice.text}
             {notice.undecided && (
@@ -309,6 +316,20 @@ export const NoticeProvider = ({
 };
 
 export const useNotInPrototype = () => useContext(NoticeContext);
+
+export const useToast = () => {
+  const show = useContext(NoticeContext);
+  return (text: string) => show(text, undefined, true);
+};
+
+export const defaultNextHarvest = (harvestDates: string[], on: string) => {
+  const earlier = harvestDates.filter((date) => date < on).sort();
+  const last = earlier[earlier.length - 1];
+  const gap = last
+    ? Math.round((Date.parse(`${on}T00:00:00Z`) - Date.parse(`${last}T00:00:00Z`)) / 86400000)
+    : 0;
+  return addDays(on, gap > 0 ? gap : 365);
+};
 
 export interface CatalogueCrop {
   crop_id: number;

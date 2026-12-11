@@ -38,6 +38,7 @@ import {
   assignToCompleterIfUnassigned,
   endPlantingsForTask,
   followConfirmedDate,
+  makeNextPerennialHarvest,
   isTerminationTask,
 } from '../services/cropPlan/plantings.js';
 import AnimalMovementPurposeModel from '../models/animalMovementPurposeModel.js';
@@ -1015,6 +1016,10 @@ const taskController = {
 
         if (req.body.last_harvest) {
           await endPlantingsForTask(trx, user_id, task_id, task.complete_date, false);
+        }
+
+        if (!isRecompleting) {
+          await makeNextPerennialHarvest(trx, user_id, task_id, req.body.next_harvest_date);
         }
 
         return result;

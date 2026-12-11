@@ -31,10 +31,10 @@ jest.mock('../src/middleware/acl/checkJwt.js', () =>
   }),
 );
 import mocks from './mock.factories.js';
-import { returnUserFarms } from './utils/testDataSetup.js';
+import { createUserFarmIds, returnUserFarms } from './utils/testDataSetup.js';
 import { createFarmCrop } from '../src/services/cropPlan/farmCrop.js';
 import { HeadersParams } from './types.js';
-import { Crop, Farm, User } from '../src/models/types.js';
+import { Crop, CropLifecycleType, Farm, User } from '../src/models/types.js';
 import { FarmCropWithCounts } from '../src/services/cropPlan/types.js';
 
 const PAST = '2000-01-01';
@@ -59,7 +59,11 @@ describe('Farm crop tests', () => {
       createdUser: Promise.resolve([owner]),
     });
     const farmCrop = await knex.transaction((trx) =>
-      createFarmCrop(trx, owner.user_id, { farm_id: onFarm.farm_id, crop_id: crop.crop_id }),
+      createFarmCrop(trx, owner.user_id, {
+        farm_id: onFarm.farm_id,
+        crop_id: crop.crop_id,
+        lifecycle: CropLifecycleType.ANNUAL,
+      }),
     );
     const noVariety = await knex('crop_variety')
       .where({ farm_id: onFarm.farm_id, crop_id: crop.crop_id, represents_crop: true })
@@ -328,6 +332,268 @@ describe('Farm crop tests', () => {
 
         expect(res.status).toBe(200);
         expect(res.body[0].counts).toEqual({ active: 1, planned: 0, past: 0, needs_update: 1 });
+      });
+    });
+  });
+
+  describe('POST /farm_crop', () => {
+    const HS_CODE_ID = '70200';
+
+    const postRequest = (
+      data: object,
+      { user_id = owner.user_id, farm_id = farm.farm_id }: Partial<HeadersParams> = {},
+    ) =>
+      chai
+        .request(server)
+        .post('/farm_crop')
+        .set('user_id', user_id)
+        .set('farm_id', farm_id)
+        .send(data);
+
+    const addCatalogueCrop = async (data = {}) => {
+      const [crop]: Crop[] = await mocks.cropFactory(
+        {
+          promisedFarm: Promise.resolve([{ farm_id: null }]),
+          createdUser: Promise.resolve([owner]),
+        },
+        mocks.fakeCrop({ hs_code_id: HS_CODE_ID, ...data }),
+      );
+      return crop;
+    };
+
+    const fields = { lifecycle: 'ANNUAL', can_be_cover_crop: false, days_to_harvest: 80 };
+
+    const farmCropRows = () => knex('farm_crop').where({ farm_id: farm.farm_id });
+    const varietyRows = () => knex('crop_variety').where({ farm_id: farm.farm_id });
+    const customCropRows = () => knex('crop').where({ farm_id: farm.farm_id });
+
+    describe('Catalogue crop', () => {
+      test('Should add the farm crop and its no-variety row', async () => {
+        const crop = await addCatalogueCrop();
+
+        const res = await postRequest({ crop_id: crop.crop_id, ...fields });
+
+        expect(res.status).toBe(201);
+        const [farmCrop] = await farmCropRows();
+        expect(farmCrop).toMatchObject({
+          crop_id: crop.crop_id,
+          lifecycle: 'ANNUAL',
+          can_be_cover_crop: false,
+          days_to_harvest: 80,
+          hs_code_id: HS_CODE_ID,
+        });
+        const varieties = await varietyRows();
+        expect(varieties).toHaveLength(1);
+        expect(varieties[0]).toMatchObject({
+          crop_id: crop.crop_id,
+          represents_crop: true,
+          crop_variety_name: crop.crop_common_name,
+          crop_variety_photo_url: crop.crop_photo_url,
+          harvest_days: 80,
+          hs_code_id: HS_CODE_ID,
+        });
+        expect(res.body).toMatchObject({
+          id: farmCrop.id,
+          crop_id: crop.crop_id,
+          crop_translation_key: crop.crop_translation_key,
+          crop_photo_url: crop.crop_photo_url,
+          lifecycle: 'ANNUAL',
+          can_be_cover_crop: false,
+          days_to_harvest: 80,
+          hs_code_id: HS_CODE_ID,
+          archived: false,
+          varieties: [],
+        });
+        expect(res.body).not.toHaveProperty('counts');
+
+        const list = await getRequest();
+        expect(findFarmCrop(list.body, crop)).toMatchObject({ id: farmCrop.id });
+      });
+    });
+
+    describe('Custom crop', () => {
+      test('Should add a crop row, the farm crop and its no-variety row', async () => {
+        const crop_photo_url = 'https://example.com/ground-cherry.webp';
+
+        const res = await postRequest({ name: ' Ground cherry ', crop_photo_url, ...fields });
+
+        expect(res.status).toBe(201);
+        const [crop] = await customCropRows();
+        expect(crop).toMatchObject({
+          crop_common_name: 'Ground cherry',
+          crop_translation_key: 'Ground cherry',
+          user_added: true,
+          crop_photo_url,
+        });
+        const [farmCrop] = await farmCropRows();
+        expect(farmCrop).toMatchObject({ crop_id: crop.crop_id, hs_code_id: null });
+        const varieties = await varietyRows();
+        expect(varieties).toHaveLength(1);
+        expect(varieties[0]).toMatchObject({
+          crop_id: crop.crop_id,
+          represents_crop: true,
+          crop_variety_photo_url: crop_photo_url,
+        });
+        expect(res.body).toMatchObject({ crop_id: crop.crop_id, varieties: [] });
+      });
+
+      test('Should give the default photo when none is sent', async () => {
+        const res = await postRequest({ name: 'Ground cherry', ...fields });
+
+        expect(res.status).toBe(201);
+        const [crop] = await customCropRows();
+        expect(crop.crop_photo_url).toContain('default');
+      });
+    });
+
+    describe('Crop not found', () => {
+      test("Should refuse a custom crop by crop_id, this farm's or another farm's", async () => {
+        const [otherFarm] = await mocks.farmFactory();
+        for (const onFarm of [farm, otherFarm]) {
+          const [crop]: Crop[] = await mocks.cropFactory({
+            promisedFarm: Promise.resolve([onFarm]),
+            createdUser: Promise.resolve([owner]),
+          });
+
+          const res = await postRequest({ crop_id: crop.crop_id, ...fields });
+
+          expect(res.status).toBe(400);
+          expect(res.body).toEqual({ error: 'Crop not found' });
+        }
+      });
+    });
+
+    describe('Duplicates', () => {
+      test('Should refuse a catalogue crop already on the farm', async () => {
+        const crop = await addCatalogueCrop();
+        await postRequest({ crop_id: crop.crop_id, ...fields });
+
+        const res = await postRequest({ crop_id: crop.crop_id, ...fields });
+
+        expect(res.status).toBe(409);
+        expect(res.body).toEqual({ error: 'Crop already on farm' });
+        expect(await farmCropRows()).toHaveLength(1);
+      });
+
+      test('Should refuse a custom name differing only in case and spaces', async () => {
+        await postRequest({ name: 'Ground cherry', ...fields });
+
+        const res = await postRequest({ name: '  GROUND CHERRY ', ...fields });
+
+        expect(res.status).toBe(409);
+        expect(await customCropRows()).toHaveLength(1);
+      });
+
+      test("Should refuse a custom name equal to a catalogue farm crop's name", async () => {
+        const crop = await addCatalogueCrop({ crop_common_name: 'Tomato' });
+        await postRequest({ crop_id: crop.crop_id, ...fields });
+
+        const res = await postRequest({ name: 'tomato', ...fields });
+
+        expect(res.status).toBe(409);
+        expect(await customCropRows()).toHaveLength(0);
+      });
+
+      test('Should refuse a crop whose farm crop is archived', async () => {
+        const crop = await addCatalogueCrop();
+        await postRequest({ crop_id: crop.crop_id, ...fields });
+        await farmCropRows().update({ archived_at: new Date() });
+
+        const res = await postRequest({ crop_id: crop.crop_id, ...fields });
+
+        expect(res.status).toBe(409);
+      });
+
+      test('Should add a new farm crop when the earlier one was deleted', async () => {
+        const crop = await addCatalogueCrop();
+        const first = await postRequest({ crop_id: crop.crop_id, ...fields });
+        await farmCropRows().update({ deleted: true });
+        await varietyRows().update({ deleted: true });
+
+        const res = await postRequest({ crop_id: crop.crop_id, ...fields });
+
+        expect(res.status).toBe(201);
+        expect(res.body.id).not.toBe(first.body.id);
+        expect(await farmCropRows().where({ id: first.body.id }).first()).toMatchObject({
+          deleted: true,
+        });
+        expect(await farmCropRows().where({ deleted: false })).toHaveLength(1);
+      });
+    });
+
+    describe('Validation', () => {
+      test.each([
+        ['neither crop_id nor name', { ...fields }],
+        ['both crop_id and name', { crop_id: 1, name: 'Ground cherry', ...fields }],
+        ['a blank name', { name: '   ', ...fields }],
+        ['no lifecycle', { name: 'Ground cherry', can_be_cover_crop: false }],
+        ['a null lifecycle', { name: 'Ground cherry', ...fields, lifecycle: null }],
+        ['no can_be_cover_crop', { name: 'Ground cherry', lifecycle: 'ANNUAL' }],
+        ['a negative days_to_harvest', { name: 'Ground cherry', ...fields, days_to_harvest: -1 }],
+      ])('Should refuse %s', async (_, data) => {
+        const res = await postRequest(data);
+
+        expect(res.status).toBe(400);
+      });
+
+      test('Should refuse crop_photo_url with crop_id', async () => {
+        const crop = await addCatalogueCrop();
+
+        const res = await postRequest({
+          crop_id: crop.crop_id,
+          crop_photo_url: 'https://example.com/a.webp',
+          ...fields,
+        });
+
+        expect(res.status).toBe(400);
+      });
+
+      test('Should accept null name and crop_photo_url with crop_id', async () => {
+        const crop = await addCatalogueCrop();
+
+        const res = await postRequest({
+          crop_id: crop.crop_id,
+          name: null,
+          crop_photo_url: null,
+          ...fields,
+        });
+
+        expect(res.status).toBe(201);
+      });
+    });
+
+    describe('Rollback', () => {
+      test('Should leave no farm crop when the no-variety insert fails', async () => {
+        const crop = await addCatalogueCrop();
+        await mocks.crop_varietyFactory(
+          { promisedFarm: Promise.resolve([farm]), promisedCrop: Promise.resolve([crop]) },
+          mocks.fakeCropVariety({ represents_crop: true }),
+        );
+
+        const res = await postRequest({ crop_id: crop.crop_id, ...fields });
+
+        expect(res.status).toBe(409);
+        expect(await farmCropRows()).toHaveLength(0);
+        expect(await varietyRows()).toHaveLength(1);
+      });
+
+      test('Should leave no custom crop row when the farm crop insert fails', async () => {
+        const res = await postRequest({ name: 'Ground cherry', ...fields, lifecycle: 'BIENNIAL' });
+
+        expect(res.status).toBe(400);
+        expect(await customCropRows()).toHaveLength(0);
+        expect(await farmCropRows()).toHaveLength(0);
+      });
+    });
+
+    describe('Access', () => {
+      test('Should return 403 for a worker', async () => {
+        const crop = await addCatalogueCrop();
+        const userFarmIds = await createUserFarmIds(3);
+
+        const res = await postRequest({ crop_id: crop.crop_id, ...fields }, userFarmIds);
+
+        expect(res.status).toBe(403);
       });
     });
   });

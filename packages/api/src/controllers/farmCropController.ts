@@ -14,7 +14,13 @@
  */
 
 import { Response } from 'express';
-import { getFarmCropsWithCounts } from '../services/cropPlan/farmCrop.js';
+import { Model, transaction } from 'objection';
+import CropModel from '../models/cropModel.js';
+import type { AddFarmCropBody } from '../middleware/validation/checkFarmCrop.js';
+import { createFarmCrop, getFarmCropsWithCounts } from '../services/cropPlan/farmCrop.js';
+import { formatFarmCrop } from '../services/cropPlan/readMapping.js';
+import type { CropRecord } from '../services/cropPlan/readMapping.js';
+import { handleObjectionError } from '../util/errorCodes.js';
 import { HttpError, LiteFarmRequest } from '../types.js';
 
 const farmCropController = {
@@ -29,6 +35,50 @@ const farmCropController = {
         const err = error as HttpError;
         const status = err.status || err.code || 500;
         return res.status(status).json({ error: err.message || err });
+      }
+    };
+  },
+
+  addFarmCrop() {
+    return async (
+      req: LiteFarmRequest<unknown, unknown, unknown, AddFarmCropBody>,
+      res: Response,
+    ) => {
+      const { farm_id } = req.headers;
+      const { user_id } = req.auth!;
+      const { crop_id, name, crop_photo_url, lifecycle, can_be_cover_crop, days_to_harvest } =
+        req.body;
+
+      const trx = await transaction.start(Model.knex());
+      try {
+        const crop: CropRecord = name
+          ? /* @ts-expect-error known issue with models */
+            await CropModel.query(trx)
+              .context({ user_id })
+              .insert({
+                farm_id,
+                crop_common_name: name,
+                crop_translation_key: name,
+                user_added: true,
+                ...(crop_photo_url && { crop_photo_url }),
+              })
+              .returning('*')
+          : /* @ts-expect-error known issue with models */
+            await CropModel.query(trx).findById(crop_id);
+
+        const farmCrop = await createFarmCrop(trx, user_id!, {
+          farm_id: farm_id!,
+          crop_id: crop.crop_id,
+          lifecycle,
+          can_be_cover_crop,
+          days_to_harvest,
+          hs_code_id: crop.hs_code_id,
+        });
+
+        await trx.commit();
+        return res.status(201).json(formatFarmCrop({ ...farmCrop, crop }));
+      } catch (error) {
+        return await handleObjectionError(error as Error, res, trx);
       }
     };
   },

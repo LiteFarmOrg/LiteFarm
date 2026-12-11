@@ -61,6 +61,7 @@ import {
   daysLabel,
   defaultNextHarvest,
   useToast,
+  addDays,
 } from './common';
 
 const TASK_WORDS: Record<string, string> = {
@@ -111,6 +112,11 @@ const sowingText = (planting: ProtoPlanting) => {
   }
   return formatDate(start);
 };
+
+const KG_PER: Record<string, number> = { kg: 1, lb: 0.45359237, mt: 1000, t: 1000 };
+const kgOf = (task: ProtoPlantingTask) =>
+  task.harvested ? task.harvested.quantity * (KG_PER[task.harvested.unit] ?? 1) : 0;
+const kgText = (kg: number) => `${Math.round(kg).toLocaleString('en')} kg`;
 
 const KV = ({ k, children, dim }: { k: string; children: ReactNode; dim?: boolean }) => (
   <div>
@@ -404,15 +410,30 @@ export default function PlantingPage() {
   const where = `${nameOf(planting.final.location_id)} · ${pct(planting.final.share_percent)}`;
   const planned = planting.status === 'PLANNED';
   const transplantOpen = Boolean(open(transplantTask));
-  const dateLabel = planned
-    ? planting.starting_from === 'SEED_TRANSPLANT'
-      ? 'Seedling sowing date'
-      : planting.starting_from === 'SEEDLING'
-        ? 'Planting date'
-        : 'Sowing date'
-    : planting.starting_from === 'SEEDLING' || planting.starting_from === 'NOT_SURE'
-      ? 'Planted'
-      : 'Sown';
+  const harvestsDone = planting.tasks
+    .filter((task) => task.type === 'HARVEST_TASK' && task.completed)
+    .sort((a, b) => (b.complete_date ?? '').localeCompare(a.complete_date ?? ''));
+  const harvestedKg = harvestsDone.reduce((sum, task) => sum + kgOf(task), 0);
+  const yearAgo = addDays(today(), -365);
+  const lastYearKg = harvestsDone
+    .filter((task) => (task.complete_date ?? '') > yearAgo)
+    .reduce((sum, task) => sum + kgOf(task), 0);
+  const openHarvest = planting.tasks.find(
+    (task) => task.type === 'HARVEST_TASK' && !task.completed && !task.abandoned,
+  );
+  const dateLabel = perennial
+    ? planned
+      ? 'Planting date'
+      : 'Planted'
+    : planned
+      ? planting.starting_from === 'SEED_TRANSPLANT'
+        ? 'Seedling sowing date'
+        : planting.starting_from === 'SEEDLING'
+          ? 'Planting date'
+          : 'Sowing date'
+      : planting.starting_from === 'SEEDLING' || planting.starting_from === 'NOT_SURE'
+        ? 'Planted'
+        : 'Sown';
 
   return (
     <div className={styles.page}>
@@ -572,10 +593,13 @@ export default function PlantingPage() {
           {farmCrop?.can_be_cover_crop && (
             <KV k="Grown as">{planting.cover_crop ? 'Cover crop' : 'A crop to harvest'}</KV>
           )}
-          <KV k={dateLabel} dim={!startOf(planting)}>
+          <KV k={dateLabel} dim={!startOf(planting) && !planting.approximate_age}>
             {sowingText(planting)}
+            {!startOf(planting) && planting.approximate_age ? ` · ${planting.approximate_age}` : ''}
           </KV>
-          {planting.approximate_age && <KV k="Approximate age">{planting.approximate_age}</KV>}
+          {planting.approximate_age && startOf(planting) && (
+            <KV k="Approximate age">{planting.approximate_age}</KV>
+          )}
           {planting.starting_from === 'SEED_TRANSPLANT' && planting.nursery && (
             <>
               <KV k={planned || transplantOpen ? 'Transplant date' : 'Transplanted'}>
@@ -638,6 +662,10 @@ export default function PlantingPage() {
             <KV k="Abandoned">Yes</KV>
           ) : planting.cover_crop ? (
             <KV k="Termination date">{formatDate(planting.termination_date)}</KV>
+          ) : perennial ? (
+            <KV k="Next harvest" dim={!openHarvest}>
+              {openHarvest ? formatDate(openHarvest.due_date) : 'No open Harvest task'}
+            </KV>
           ) : (
             <KV k="Estimated harvest" dim={!planting.harvest_date}>
               {planting.harvest_date
@@ -649,6 +677,36 @@ export default function PlantingPage() {
         <span className={styles.help}>planting #{planting.id}</span>
       </div>
       <PlantingDetailsCards planting={planting} />
+
+      {perennial && harvestsDone.length > 0 && (
+        <div className={styles.section} data-testid="harvests">
+          <div className={styles.sectionHead}>
+            <h2>Harvests</h2>
+            <span className={styles.opt}>
+              {harvestsDone.length} ·{' '}
+              {harvestedKg ? `${kgText(harvestedKg)} in total` : 'no amounts yet'}
+            </span>
+          </div>
+          {lastYearKg > 0 && (
+            <p className={styles.help} style={{ marginTop: -4 }}>
+              {kgText(lastYearKg)} in the last 12 months
+            </p>
+          )}
+          <div className={styles.rows}>
+            {harvestsDone.map((task) => (
+              <div key={task.task_id} className={clsx(styles.row, styles.rowFlat)}>
+                <span className={styles.main}>
+                  <span className={styles.t}>{formatDate(task.complete_date)}</span>
+                  <span className={styles.m}>
+                    {task.harvested ? kgText(kgOf(task)) : 'No amount'} ·{' '}
+                    {task.assignee?.first_name ?? 'Unassigned'}
+                  </span>
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className={styles.section}>
         <h2>Tasks</h2>

@@ -64,6 +64,7 @@ export interface ProtoPlantingTask {
   task_type: { task_type_id: number; task_translation_key: string; farm_id: string | null };
   location_id: string | null;
   shared_with: { planting_id: number; name: string; location_id: string | null }[];
+  harvested: { quantity: number; unit: string } | null;
 }
 
 export interface ProtoPlanting {

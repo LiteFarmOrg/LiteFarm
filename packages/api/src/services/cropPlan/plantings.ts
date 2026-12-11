@@ -115,6 +115,7 @@ export interface PlantingTask {
   task_type: { task_type_id: number; task_translation_key: string; farm_id: string | null };
   location_id: string | null;
   shared_with: { planting_id: number; name: string; location_id: string | null }[];
+  harvested: { quantity: number; unit: string } | null;
 }
 
 const getTasksByPlan = async (management_plan_ids: number[]) => {
@@ -156,6 +157,7 @@ const getTasksByPlan = async (management_plan_ids: number[]) => {
       'field_work_task.field_work_type_id',
     )
     .leftJoin('users', 'users.user_id', 'task.assignee_user_id')
+    .leftJoin('harvest_task', 'harvest_task.task_id', 'task.task_id')
     .whereIn(
       'task.task_id',
       links.map((link: { task_id: number }) => link.task_id),
@@ -172,6 +174,8 @@ const getTasksByPlan = async (management_plan_ids: number[]) => {
       'users.first_name',
       'task_type.task_type_id',
       'task_type.farm_id as task_type_farm_id',
+      'harvest_task.actual_quantity',
+      'harvest_task.actual_quantity_unit',
     )
     .orderBy('task.due_date');
   const taskLocations = await knex('location_tasks')
@@ -244,6 +248,10 @@ const getTasksByPlan = async (management_plan_ids: number[]) => {
             name: row.crop_variety_name,
             location_id: row.location_id,
           })),
+        harvested:
+          task.actual_quantity != null
+            ? { quantity: Number(task.actual_quantity), unit: task.actual_quantity_unit ?? 'kg' }
+            : null,
       });
     }
     byPlan.set(link.management_plan_id, list);

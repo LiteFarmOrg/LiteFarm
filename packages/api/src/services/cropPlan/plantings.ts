@@ -468,7 +468,7 @@ export const addFarmCrop = async (
     throw new CropPlanError(400, 'crop_id or new_crop is required');
   }
   const catalogueCrop = await trx('crop').where({ crop_id, deleted: false }).first();
-  if (!catalogueCrop || (catalogueCrop.farm_id && catalogueCrop.farm_id !== farm_id)) {
+  if (!catalogueCrop || (catalogueCrop.farm_id && !new_crop)) {
     throw new CropPlanError(404, 'Crop not found');
   }
   /* @ts-expect-error known issue with models */

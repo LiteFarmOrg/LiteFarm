@@ -75,6 +75,7 @@ export function AddCropSearch() {
       .filter(
         (crop) =>
           !crop.deleted &&
+          !crop.farm_id &&
           !farmCrops.some((farmCrop) => farmCrop.crop_id === crop.crop_id) &&
           catalogueName(crop).toLowerCase().includes(term),
       )
@@ -160,7 +161,6 @@ export function AddCropSearch() {
                     {lifecycleText(crop.lifecycle)}
                     {crop.can_be_cover_crop ? ' · can be a cover crop' : ''} ·{' '}
                     {crop.crop_group ?? 'no group'}
-                    {crop.farm_id && ' · custom crop'}
                   </span>
                 </span>
                 <span className={styles.go}>Add ›</span>

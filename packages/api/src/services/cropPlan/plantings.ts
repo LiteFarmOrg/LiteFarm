@@ -114,6 +114,7 @@ export interface PlantingTask {
   assignee: { user_id: string; first_name: string } | null;
   task_type: { task_type_id: number; task_translation_key: string; farm_id: string | null };
   location_id: string | null;
+  shared_with: { planting_id: number; name: string; location_id: string | null }[];
 }
 
 const getTasksByPlan = async (management_plan_ids: number[]) => {
@@ -179,6 +180,30 @@ const getTasksByPlan = async (management_plan_ids: number[]) => {
       'task_id',
       links.map((link: { task_id: number }) => link.task_id),
     );
+  const sharers: {
+    task_id: number;
+    management_plan_id: number;
+    location_id: string | null;
+    crop_variety_name: string;
+  }[] = await knex('management_tasks')
+    .join(
+      'planting_management_plan as pmp',
+      'pmp.planting_management_plan_id',
+      'management_tasks.planting_management_plan_id',
+    )
+    .join('management_plan as mp', 'mp.management_plan_id', 'pmp.management_plan_id')
+    .join('crop_variety as cv', 'cv.crop_variety_id', 'mp.crop_variety_id')
+    .where('mp.deleted', false)
+    .whereIn(
+      'management_tasks.task_id',
+      links.map((link: { task_id: number }) => link.task_id),
+    )
+    .select(
+      'management_tasks.task_id',
+      'pmp.management_plan_id',
+      'pmp.location_id',
+      'cv.crop_variety_name',
+    );
   const byPlan = new Map<number, PlantingTask[]>();
   for (const link of links) {
     const task = tasks.find((row: { task_id: number }) => row.task_id === link.task_id);
@@ -209,6 +234,16 @@ const getTasksByPlan = async (management_plan_ids: number[]) => {
         location_id:
           taskLocations.find((row: { task_id: number }) => row.task_id === task.task_id)
             ?.location_id ?? link.location_id,
+        shared_with: sharers
+          .filter(
+            (row) =>
+              row.task_id === task.task_id && row.management_plan_id !== link.management_plan_id,
+          )
+          .map((row) => ({
+            planting_id: row.management_plan_id,
+            name: row.crop_variety_name,
+            location_id: row.location_id,
+          })),
       });
     }
     byPlan.set(link.management_plan_id, list);
@@ -1794,6 +1829,37 @@ export const logHarvest = async (
   }
 };
 
+const correctRowTasks = async (
+  trx: Transaction,
+  planting_management_plan_id: string,
+  from: string,
+  to: string,
+) => {
+  const links: { task_id: number }[] = await trx('management_tasks')
+    .join('location_tasks', 'location_tasks.task_id', 'management_tasks.task_id')
+    .select('management_tasks.task_id')
+    .where({ planting_management_plan_id, 'location_tasks.location_id': from });
+  for (const { task_id } of links) {
+    const present = await trx('location_tasks').where({ task_id, location_id: to }).first();
+    if (!present) {
+      await trx('location_tasks').insert({ task_id, location_id: to });
+    }
+    const stillThere = await trx('management_tasks')
+      .join(
+        'planting_management_plan',
+        'planting_management_plan.planting_management_plan_id',
+        'management_tasks.planting_management_plan_id',
+      )
+      .where('management_tasks.task_id', task_id)
+      .whereNot('management_tasks.planting_management_plan_id', planting_management_plan_id)
+      .where('planting_management_plan.location_id', from)
+      .first();
+    if (!stillThere) {
+      await trx('location_tasks').where({ task_id, location_id: from }).delete();
+    }
+  }
+};
+
 export const setSeedlingLocation = async (
   trx: Transaction,
   farm_id: string,
@@ -2309,14 +2375,13 @@ export const editPlanting = async (
       await trx('planting_management_plan')
         .where({ planting_management_plan_id: finalPmp.planting_management_plan_id })
         .update({ location_id: body.final.location_id, share_percent: share });
-      const linked = trx('management_tasks')
-        .select('task_id')
-        .where({ planting_management_plan_id: finalPmp.planting_management_plan_id });
       if (old) {
-        await trx('location_tasks')
-          .whereIn('task_id', linked)
-          .where({ location_id: old })
-          .update({ location_id: body.final.location_id });
+        await correctRowTasks(
+          trx,
+          finalPmp.planting_management_plan_id,
+          old,
+          body.final.location_id,
+        );
       }
     }
   }

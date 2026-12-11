@@ -26,6 +26,7 @@ import { daysOf, estimateHarvest } from './harvestEstimate';
 import {
   DateInput,
   ForDevs,
+  ForUx,
   SelectInput,
   Sheet,
   addDays,
@@ -40,6 +41,13 @@ import {
 } from './common';
 
 const NO_VARIETY = 'none';
+const taskWord = (key: string) => {
+  const words = key
+    .replace(/_TASK$/, '')
+    .replace(/_/g, ' ')
+    .toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
 const day = (date: string | null | undefined) => (date ? date.slice(0, 10) : '');
 
 export default function EditDetailsSheet({
@@ -76,6 +84,15 @@ export default function EditDetailsSheet({
   const days = daysOf(farmCrop, varietyId);
   const moved = location !== planting.final.location_id;
   const askChange = moved && inFinalLocation;
+  const oldPlace = nameOf(planting.final.location_id);
+  const sharedTask = planting.tasks.find(
+    (task) =>
+      task.location_id === planting.final.location_id &&
+      (task.shared_with ?? []).some((other) => other.location_id === planting.final.location_id),
+  );
+  const sharedWith = (sharedTask?.shared_with ?? []).find(
+    (other) => other.location_id === planting.final.location_id,
+  );
 
   const { data: occupancy = [] } = useGetOccupancyQuery(
     { from: transplanted ? transplant || sowing : sowing, to: end || null },
@@ -284,6 +301,13 @@ export default function EditDetailsSheet({
           moves, completed ones and tasks shared with other plantings included; SO reads Nov 26 as
           only the work done in this location
         </ForDevs>
+      )}
+      {askChange && change === 'CORRECTION' && sharedTask && sharedWith && (
+        <ForUx>
+          {taskWord(sharedTask.task_type.task_translation_key)} is shared with {sharedWith.name},
+          still in {oldPlace}. We add {nameOf(location)} to the task, so it shows both places. Is
+          that right?
+        </ForUx>
       )}
       <div className={styles.field}>
         <label className={styles.lab}>Share of {nameOf(location)}</label>

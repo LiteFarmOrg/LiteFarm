@@ -251,6 +251,7 @@ export interface PlantingDetails {
   estimated_yield: number | null;
   estimated_yield_unit: string | null;
   harvest_notes: string | null;
+  harvest_task_due: string | null;
   termination_notes: string | null;
   location_area_m2: number | null;
   average_seed_weight: number | null;
@@ -259,7 +260,10 @@ export interface PlantingDetails {
 }
 
 export type PlantingDetailsEdit = Partial<
-  Omit<PlantingDetails, 'method' | 'location_area_m2' | 'average_seed_weight' | 'yield_per_plant'>
+  Omit<
+    PlantingDetails,
+    'method' | 'location_area_m2' | 'average_seed_weight' | 'yield_per_plant' | 'harvest_task_due'
+  >
 > & {
   method?: {
     type: PlantingMethodType | null;

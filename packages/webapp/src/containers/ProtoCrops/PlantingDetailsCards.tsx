@@ -20,6 +20,7 @@ import {
   PlantingDetailsEdit,
   PlantingMethodType,
   ProtoPlanting,
+  useGetFarmCropsQuery,
   useGetPlantingDetailsQuery,
   useSetPlantingDetailsMutation,
 } from '../../store/api/cropPlanProtoApi';
@@ -32,6 +33,7 @@ import {
   errorText,
   styles,
   useCroplandLocations,
+  formatDate,
 } from './common';
 import { getManagementPlansAndTasks } from '../saga';
 
@@ -524,11 +526,13 @@ const LB = 0.45359237;
 
 function HarvestCard({
   details,
+  perennial,
   send,
   onClose,
   saveRow,
 }: {
   details: PlantingDetails;
+  perennial: boolean;
   send: (body: PlantingDetailsEdit) => void;
   onClose: () => void;
   saveRow: ReactNode;
@@ -547,6 +551,13 @@ function HarvestCard({
           close
         </button>
       </div>
+      {perennial && (
+        <p className={styles.help} data-testid="harvest-task-due">
+          {details.harvest_task_due
+            ? `Saved to the Harvest task due ${formatDate(details.harvest_task_due)}.`
+            : 'No open Harvest task: harvest notes can’t be saved.'}
+        </p>
+      )}
       <div className={styles.two}>
         <NumberField
           label="Estimated harvest"
@@ -657,6 +668,9 @@ export default function PlantingDetailsCards({ planting }: { planting: ProtoPlan
   const [error, setError] = useState('');
   const [showRequired, setShowRequired] = useState(false);
   const { nameOf } = useCroplandLocations();
+  const { data: farmCrops = [] } = useGetFarmCropsQuery();
+  const perennial =
+    farmCrops.find((crop) => crop.id === planting.farm_crop_id)?.lifecycle === 'PERENNIAL';
   const pending = useRef<Partial<Record<Card, PlantingDetailsEdit>>>({});
   const [, setVersion] = useState(0);
 
@@ -750,6 +764,7 @@ export default function PlantingDetailsCards({ planting }: { planting: ProtoPlan
       {details && open.includes('end') && !planting.cover_crop && (
         <HarvestCard
           details={viewOf('end')!}
+          perennial={perennial}
           send={stage('end')}
           onClose={() => toggle('end')}
           saveRow={saveRow('end')}

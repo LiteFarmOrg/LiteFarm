@@ -2677,6 +2677,7 @@ export interface PlantingDetails {
   estimated_yield: number | null;
   estimated_yield_unit: string | null;
   harvest_notes: string | null;
+  harvest_task_due: string | null;
   termination_notes: string | null;
   location_area_m2: number | null;
   average_seed_weight: number | null;
@@ -2691,9 +2692,19 @@ const getDetailRows = async (farm_id: string, planting_id: number) => {
     throw new CropPlanError(404, 'Planting not found');
   }
   const finalPmp = getFinalPmp(plan);
-  const endTask = planting.tasks.find(
-    (task) => task.type === (planting.cover_crop ? 'TERMINATION_TASK' : 'HARVEST_TASK'),
+  const endType = planting.cover_crop ? 'TERMINATION_TASK' : 'HARVEST_TASK';
+  const perennial = Boolean(
+    await knex
+      .from(perennialPlanIds().as('perennial'))
+      .where('management_plan_id', planting_id)
+      .first(),
   );
+  const openEndTask = planting.tasks.find(
+    (task) => task.type === endType && !task.completed && !task.abandoned,
+  );
+  const endTask = perennial
+    ? openEndTask
+    : (openEndTask ?? planting.tasks.find((task) => task.type === endType));
   const seedingTask = planting.tasks.find((task) => task.type === 'PLANT_TASK');
   const seedingLink = seedingTask
     ? await knex('plant_task').where({ task_id: seedingTask.task_id }).first()
@@ -2776,6 +2787,7 @@ export const getPlantingDetails = async (
     estimated_yield: num(mp.estimated_yield),
     estimated_yield_unit: mp.estimated_yield_unit ?? null,
     harvest_notes: planting.cover_crop ? null : (task?.notes ?? null),
+    harvest_task_due: !planting.cover_crop && endTask ? endTask.due_date : null,
     termination_notes: planting.cover_crop ? (task?.notes ?? null) : null,
     location_area_m2: area ? Number(area.total_area) : null,
     average_seed_weight: num(mp.average_seed_weight),

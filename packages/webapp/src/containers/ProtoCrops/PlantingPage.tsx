@@ -45,7 +45,6 @@ import {
   StatusTag,
   tagOf,
   ForDevs,
-  FyiForDevs,
   ForUx,
   cropName,
   errorText,
@@ -474,9 +473,6 @@ export default function PlantingPage() {
           >
             Log a harvest
           </button>
-          <FyiForDevs>
-            each later picking adds a completed Harvest task linked to this planting
-          </FyiForDevs>
           <ForDevs>
             Which permission does a later picking need? It creates a task (add:task), which workers
             lack, so a worker can log the first harvest but not the next
@@ -979,13 +975,6 @@ export default function PlantingPage() {
               testId="seedling-location-select"
             />
           </div>
-          {planting.nursery?.location_id && (
-            <FyiForDevs>
-              a change is saved as a correction: the nursery row&apos;s location changes and the
-              Seeding task moves with it. The Nov 26 choice, &quot;It was always there&quot; or
-              &quot;I moved it&quot;, is not asked
-            </FyiForDevs>
-          )}
           {error && <p className={styles.errmsg}>{error}</p>}
           <div className={styles.acts}>
             <button
@@ -1050,9 +1039,6 @@ export default function PlantingPage() {
             <FigmaLink node="85809:87164" />: asks the date, reason as a picker; <UxLink />: no date
             (today), reason as buttons
           </FigmaVsUx>
-          <FyiForDevs>
-            the reason is stored as sent; open tasks are abandoned with reason OTHER, as today
-          </FyiForDevs>
           {error && <p className={styles.errmsg}>{error}</p>}
           <div className={styles.acts}>
             <button

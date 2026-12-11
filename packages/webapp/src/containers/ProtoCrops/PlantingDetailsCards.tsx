@@ -27,7 +27,6 @@ import {
   FigmaLink,
   FigmaVsUx,
   ForUx,
-  FyiForDevs,
   Seg,
   UxLink,
   errorText,

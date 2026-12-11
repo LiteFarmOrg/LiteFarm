@@ -50,12 +50,6 @@ export const ForDevs = ({ children }: { children: ReactNode }) => (
   </span>
 );
 
-export const FyiForDevs = ({ children }: { children: ReactNode }) => (
-  <span data-fyi-for-devs className={clsx(styles.undecided, styles.forDevs)}>
-    <b>FYI for devs:</b> {children}
-  </span>
-);
-
 export const FigmaVsUx = ({ children }: { children: ReactNode }) => (
   <div data-figma-vs-ux className={styles.figmaVsUx}>
     <b>Figma vs UX prototype:</b> {children}

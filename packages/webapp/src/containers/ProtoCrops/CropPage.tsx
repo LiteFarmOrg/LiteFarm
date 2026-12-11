@@ -38,7 +38,6 @@ import {
   Sheet,
   StatusTag,
   tagOf,
-  FyiForDevs,
   ForUx,
   cropName,
   errorText,
@@ -441,11 +440,6 @@ export default function CropPage() {
             No plantings use it, so it&apos;s removed from your farm for good. This can&apos;t be
             undone.
           </p>
-          <FyiForDevs>
-            deleting soft-deletes the farm crop and all its varieties, &quot;No variety&quot;
-            included. The API also refuses (409) when a sale line or expense allocation uses one of
-            them
-          </FyiForDevs>
           <div className={styles.acts}>
             <button
               className={clsx(styles.btn, styles.dangerFill, styles.md)}

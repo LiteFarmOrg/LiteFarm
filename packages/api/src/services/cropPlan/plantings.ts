@@ -2173,6 +2173,7 @@ export const PLAN_AHEAD_TYPES = [
   'FIELD_WORK_TASK',
   'SOIL_AMENDMENT_TASK',
   'IRRIGATION_TASK',
+  'HARVEST_TASK',
 ] as const;
 export type PlanAheadType = (typeof PLAN_AHEAD_TYPES)[number];
 
@@ -2276,6 +2277,41 @@ export const getPlanAheadTaskRequest = async (
     locations: [{ location_id: finalRow.location_id }],
     managementPlans: [{ planting_management_plan_id: finalRow.planting_management_plan_id }],
   };
+  if (body.type === 'HARVEST_TASK') {
+    const perennial = await knex
+      .from(perennialPlanIds().as('perennial'))
+      .where('management_plan_id', planting_id)
+      .first();
+    const status = getPlantingStatus(
+      plan as unknown as Parameters<typeof getPlantingStatus>[0],
+      await getFarmToday(farm_id),
+    );
+    if (!perennial || status !== 'ACTIVE') {
+      throw new CropPlanError(409, 'Harvest tasks are added here on an Active perennial only');
+    }
+    if (!body.due_date) {
+      throw new CropPlanError(400, 'Pick the date of the harvest');
+    }
+    const openHarvest = await knex('task')
+      .join('harvest_task', 'harvest_task.task_id', 'task.task_id')
+      .join('management_tasks', 'management_tasks.task_id', 'task.task_id')
+      .join(
+        'planting_management_plan as pmp',
+        'pmp.planting_management_plan_id',
+        'management_tasks.planting_management_plan_id',
+      )
+      .where('pmp.management_plan_id', planting_id)
+      .where('task.deleted', false)
+      .whereNull('task.complete_date')
+      .whereNull('task.abandon_date')
+      .orderBy('task.due_date')
+      .select('task.assignee_user_id', 'task.notes')
+      .first();
+    task.assignee_user_id = openHarvest?.assignee_user_id ?? null;
+    task.notes = openHarvest?.notes ?? null;
+    task.harvest_task = { harvest_everything: false };
+    return { path: 'harvest_task', body: task };
+  }
   if (body.type === 'FIELD_WORK_TASK') {
     task.field_work_task = { field_work_type_id: body.field_work_type_id };
     return { path: 'field_work_task', body: task };

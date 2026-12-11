@@ -271,7 +271,11 @@ export type PlantingDetailsEdit = Partial<
   };
 };
 
-export type PlanAheadType = 'FIELD_WORK_TASK' | 'SOIL_AMENDMENT_TASK' | 'IRRIGATION_TASK';
+export type PlanAheadType =
+  | 'FIELD_WORK_TASK'
+  | 'SOIL_AMENDMENT_TASK'
+  | 'IRRIGATION_TASK'
+  | 'HARVEST_TASK';
 
 export interface PlanAheadOptions {
   field_work_types: { id: number; name: string }[];

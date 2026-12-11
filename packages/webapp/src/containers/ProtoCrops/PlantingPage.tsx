@@ -29,7 +29,7 @@ import {
   useGetPlantingsQuery,
   useLogHarvestMutation,
 } from '../../store/api/cropPlanProtoApi';
-import PlanAheadSheet, { PLAN_AHEAD } from './PlanAheadSheet';
+import PlanAheadSheet, { PLAN_AHEAD, PLAN_AHEAD_HARVEST } from './PlanAheadSheet';
 import EditDetailsSheet from './EditDetailsSheet';
 import VarietyPickSheet from './VarietyPickSheet';
 import PlantingDetailsCards from './PlantingDetailsCards';
@@ -148,7 +148,9 @@ export default function PlantingPage() {
   const [tickedForUpdate, setTickedForUpdate] = useState(false);
   const [markLocation, setMarkLocation] = useState('');
   const [editPlanting, { isLoading: moving }] = useEditPlantingMutation();
-  const [planAhead, setPlanAhead] = useState<(typeof PLAN_AHEAD)[number] | null>(null);
+  const [planAhead, setPlanAhead] = useState<
+    (typeof PLAN_AHEAD)[number] | typeof PLAN_AHEAD_HARVEST | null
+  >(null);
   const [seedlingPick, setSeedlingPick] = useState('');
   const [amount, setAmount] = useState('');
   const [lastHarvest, setLastHarvest] = useState(false);
@@ -663,7 +665,22 @@ export default function PlantingPage() {
                   + {item.label}
                 </button>
               ))}
+              {perennial && planting.status === 'ACTIVE' && (
+                <button
+                  onClick={() => setPlanAhead(PLAN_AHEAD_HARVEST)}
+                  data-testid="plan-ahead-HARVEST_TASK"
+                >
+                  + Harvest
+                </button>
+              )}
             </div>
+            {perennial && planting.status === 'ACTIVE' && (
+              <ForUx>
+                Most perennial plantings in LiteFarm have one Harvest task at a time. Some farmers
+                plan several pickings ahead, often a few weeks apart: about 360 perennial plantings
+                had several harvests added on the same day. Should + Harvest be here?
+              </ForUx>
+            )}
           </>
         )}
         <PlantingTaskCards

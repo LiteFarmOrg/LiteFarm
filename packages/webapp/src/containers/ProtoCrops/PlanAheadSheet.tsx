@@ -21,6 +21,7 @@ import {
   useGetPlanAheadOptionsQuery,
 } from '../../store/api/cropPlanProtoApi';
 import {
+  DateInput,
   ForUx,
   Seg,
   SelectInput,
@@ -38,6 +39,12 @@ export const PLAN_AHEAD: { label: string; type: PlanAheadType; offset: number }[
   { label: 'Soil amendment', type: 'SOIL_AMENDMENT_TASK', offset: -7 },
   { label: 'Irrigation', type: 'IRRIGATION_TASK', offset: 0 },
 ];
+
+export const PLAN_AHEAD_HARVEST = {
+  label: 'Harvest',
+  type: 'HARVEST_TASK' as PlanAheadType,
+  offset: 0,
+};
 
 const UNITS = ['kg', 'lb', 'l', 'gal'];
 
@@ -82,13 +89,19 @@ export default function PlanAheadSheet({
   const [purposes, setPurposes] = useState<number[]>([]);
   const [quantity, setQuantity] = useState('');
   const [unit, setUnit] = useState('kg');
+  const [harvestDue, setHarvestDue] = useState('');
   const [tried, setTried] = useState(false);
   const [error, setError] = useState('');
 
-  const due = planAheadDueDate(planting, offset);
+  const harvest = type === 'HARVEST_TASK';
+  const due = harvest ? harvestDue : planAheadDueDate(planting, offset);
+  const copiedFrom = planting.tasks.find(
+    (task) => task.type === 'HARVEST_TASK' && !task.completed && !task.abandoned,
+  );
 
-  const missing =
-    type === 'FIELD_WORK_TASK'
+  const missing = harvest
+    ? !harvestDue
+    : type === 'FIELD_WORK_TASK'
       ? !fieldWorkType
       : type === 'IRRIGATION_TASK'
         ? !irrigationType || !measuring
@@ -130,19 +143,42 @@ export default function PlanAheadSheet({
       <p className={styles.sub} style={{ margin: 0 }}>
         {subtitle} · {locationName}
       </p>
-      <p className={styles.help} data-testid="plan-ahead-due">
-        Due {formatDate(due)}. Unassigned.
-      </p>
-      <ForUx>
-        We decided to open this short pop-up, asking only what today&apos;s add-task flow requires
-        for this task. No Figma screen draws what the plan-ahead buttons open. Is a pop-up right, or
-        should they open the add-task flow?
-      </ForUx>
-      <ForUx>
-        When is a plan-ahead task due? It is set from the sowing date, as in the UX prototype: field
-        prep 2 weeks before, soil amendment 1 week before, irrigation on the day, and never before
-        today
-      </ForUx>
+      {harvest ? (
+        <>
+          <div className={styles.field}>
+            <label className={styles.lab}>Due</label>
+            <DateInput
+              value={harvestDue}
+              onChange={setHarvestDue}
+              testId="plan-ahead-harvest-due"
+              error={tried && !harvestDue}
+            />
+          </div>
+          <p className={styles.help} data-testid="plan-ahead-harvest-copies">
+            {copiedFrom
+              ? `Same assignee and notes as the Harvest task due ${formatDate(copiedFrom.due_date)}.`
+              : 'Unassigned, with no notes.'}
+          </p>
+        </>
+      ) : (
+        <p className={styles.help} data-testid="plan-ahead-due">
+          Due {formatDate(due)}. Unassigned.
+        </p>
+      )}
+      {!harvest && (
+        <ForUx>
+          We decided to open this short pop-up, asking only what today&apos;s add-task flow requires
+          for this task. No Figma screen draws what the plan-ahead buttons open. Is a pop-up right,
+          or should they open the add-task flow?
+        </ForUx>
+      )}
+      {!harvest && (
+        <ForUx>
+          When is a plan-ahead task due? It is set from the sowing date, as in the UX prototype:
+          field prep 2 weeks before, soil amendment 1 week before, irrigation on the day, and never
+          before today
+        </ForUx>
+      )}
       {beforeTransplant && (
         <ForUx>
           Before the transplant, does a plan-ahead task go in the field or in the seedling location?
@@ -292,7 +328,9 @@ export default function PlanAheadSheet({
       )}
 
       {tried && missing && type !== 'SOIL_AMENDMENT_TASK' && (
-        <p className={styles.errmsg}>Fill in the fields above.</p>
+        <p className={styles.errmsg}>
+          {harvest ? 'Pick the date of the harvest.' : 'Fill in the fields above.'}
+        </p>
       )}
       {error && <p className={styles.errmsg}>{error}</p>}
       <div className={styles.acts}>

@@ -244,6 +244,7 @@
     },
     "PLANTING_FROM": "Planting from",
     "PLANTING_METHOD": "Planting method",
+    "PLANTING_METHOD_NOT_RECORDED": "not recorded",
     "PLANTING_STOCK": "Planting stock",
     "PLANTING_TASK": "Seeding Task",
     "PLANTING_TASK_MODAL": "Starting a new seeding task creates a new crop plan. Go to the crop catalogue to select the crop you would like to plant.",

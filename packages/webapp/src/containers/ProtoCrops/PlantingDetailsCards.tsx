@@ -304,6 +304,14 @@ function MethodCard({
           }}
         />
       </div>
+      <ForUx>
+        Planting depth is part of the planting method&apos;s questions (Rows, Beds, Container), so
+        it is saved only when a method is picked. Planting notes, seed amount and the seed questions
+        are saved without one. On the Seeding task, a planting with no method shows its notes and
+        seed amount, but no depth, and none of the other spacing details today&apos;s task asks with
+        a method (row or bed width, the space between rows or beds). Should depth be saved without a
+        method too?
+      </ForUx>
       {type === 'ROW_METHOD' && (
         <>
           <div className={styles.two}>
@@ -403,9 +411,9 @@ function MethodCard({
           {harvest != null && ` Estimated harvest ${massText(harvest)}.`}
         </p>
       )}
+      <h3 className={styles.dcardSub}>Seeding guidance</h3>
       {type && (
         <>
-          <h3 className={styles.dcardSub}>Seeding guidance</h3>
           {type !== 'BROADCAST_METHOD' && (
             <NumberField
               label="Planting depth"
@@ -417,15 +425,15 @@ function MethodCard({
               optional
             />
           )}
-          <TextField
-            label="Planting notes"
-            value={details.planting_notes}
-            onSave={(value) => send({ planting_notes: value })}
-            testId="method-planting_notes"
-            multiline
-          />
         </>
       )}
+      <TextField
+        label="Planting notes"
+        value={details.planting_notes}
+        onSave={(value) => send({ planting_notes: value })}
+        testId="method-planting_notes"
+        multiline
+      />
       <h3 className={styles.dcardSub}>Seed amount</h3>
       <div className={styles.two}>
         <NumberField

@@ -7,6 +7,9 @@ import PureContainerForm from '../../Crop/PlantInContainer/PureContainerForm';
 import PureRowForm from '../../Crop/RowMethod/PureRowForm';
 import { PurePlanGuidanceForm } from '../../Crop/BedPlan/PurePlanGuidanceForm';
 import { PureBedForm } from '../../Crop/BedPlan/PureBedForm';
+import Unit from '../../Form/Unit';
+import InputAutoSize from '../../Form/InputAutoSize';
+import { seedWeight } from '../../../util/convert-units/unit';
 
 export function PurePlantingTask({
   task,
@@ -41,6 +44,38 @@ export function PurePlantingTask({
             ? t('ADD_TASK.SEED')
             : t('ADD_TASK.PLANTING_STOCK')}
         </Main>
+      )}
+
+      {isPlantTask && !plantingMethodForm[plantingMethod] && (
+        <>
+          <Main style={{ marginBottom: '24px' }}>
+            {t('ADD_TASK.PLANTING_METHOD')}: {t('ADD_TASK.PLANTING_METHOD_NOT_RECORDED')}
+          </Main>
+          <Unit
+            register={register}
+            label={t('MANAGEMENT_PLAN.ESTIMATED_SEED')}
+            name={`${taskType}.planting_management_plan.estimated_seeds`}
+            displayUnitName={`${taskType}.planting_management_plan.estimated_seeds_unit`}
+            unitType={seedWeight}
+            system={system}
+            hookFormSetValue={setValue}
+            hookFormGetValue={getValues}
+            hookFromWatch={watch}
+            control={control}
+            required={false}
+            disabled={disabled}
+          />
+          <InputAutoSize
+            label={t('BROADCAST_PLAN.PLANTING_NOTES')}
+            style={{ paddingBottom: '40px' }}
+            hookFormRegister={register(`${taskType}.planting_management_plan.notes`, {
+              maxLength: { value: 10000, message: t('MANAGEMENT_PLAN.NOTES_CHAR_LIMIT') },
+            })}
+            optional
+            errors={errors?.[`${taskType}.planting_management_plan.notes`]?.message}
+            disabled={disabled}
+          />
+        </>
       )}
 
       {plantingMethodForm[plantingMethod] && (

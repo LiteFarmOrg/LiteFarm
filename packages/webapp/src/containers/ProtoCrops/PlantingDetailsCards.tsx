@@ -661,7 +661,9 @@ export const SaveRow = ({
 );
 
 export default function PlantingDetailsCards({ planting }: { planting: ProtoPlanting }) {
-  const { data: details } = useGetPlantingDetailsQuery(planting.id);
+  const { data: details, refetch } = useGetPlantingDetailsQuery(planting.id, {
+    refetchOnMountOrArgChange: true,
+  });
   const [save, { isLoading: saving }] = useSetPlantingDetailsMutation();
   const dispatch = useDispatch();
   const [open, setOpen] = useState<Card[]>([]);
@@ -714,6 +716,9 @@ export default function PlantingDetailsCards({ planting }: { planting: ProtoPlan
   const toggle = (card: Card) => {
     pending.current = { ...pending.current, [card]: undefined };
     setShowRequired(false);
+    if (!open.includes(card)) {
+      refetch();
+    }
     setOpen(open.includes(card) ? open.filter((other) => other !== card) : [...open, card]);
   };
   const saveRow = (card: Card) => (

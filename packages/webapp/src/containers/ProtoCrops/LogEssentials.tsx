@@ -28,6 +28,7 @@ import {
   ChevronDown,
   CtaBar,
   DateInput,
+  addDays,
   FigmaLink,
   ForUx,
   Seg,
@@ -74,6 +75,7 @@ export default function LogEssentials() {
   const [age, setAge] = useState('');
   const [harvestedOn, setHarvestedOn] = useState('');
   const [amount, setAmount] = useState('');
+  const [nextHarvest, setNextHarvest] = useState('');
   const [startingFrom, setStartingFrom] = useState<LogStartingFrom>('DIRECT_SEED');
   const [error, setError] = useState('');
   const [tried, setTried] = useState(false);
@@ -95,8 +97,15 @@ export default function LogEssentials() {
     );
   const pickerName = (id: VarietyId) => (id === null ? 'No variety' : varietyName(farmCrop, id));
 
+  const askNextHarvest =
+    perennial &&
+    plantingIds.some((id) => {
+      const days = daysOf(farmCrop, id);
+      return !sowingDate || days == null || addDays(sowingDate, days) < today();
+    });
+
   const validate = () => {
-    const found: Partial<Record<'date' | 'loc' | 'harvested', string>> = {};
+    const found: Partial<Record<'date' | 'loc' | 'harvested' | 'next', string>> = {};
     if (!locationId) {
       found.loc = "Pick a location. A planting can't exist without one.";
     }
@@ -106,6 +115,11 @@ export default function LogEssentials() {
       } else if (sowingDate > today()) {
         found.date = 'That date is in the future. To plan ahead, go back and pick Plan ahead.';
       }
+    }
+    if (askNextHarvest && !nextHarvest) {
+      found.next = 'Pick the date of the next harvest.';
+    } else if (askNextHarvest && nextHarvest < today()) {
+      found.next = 'The next harvest can’t be in the past.';
     }
     if (harvestedOn > today()) {
       found.harvested = "Harvested on can't be in the future.";
@@ -120,11 +134,13 @@ export default function LogEssentials() {
     ? plantingIds.filter((id) => daysOf(farmCrop, id) != null).length
     : 0;
   const single = plantingIds.length === 1;
-  const tasksLine = harvestedOn
-    ? 'Harvested on is filled, so this saves as Past · Harvested, with a completed Harvest task.'
-    : withHarvestTask
-      ? `Creates ${withHarvestTask > 1 ? `${withHarvestTask} Harvest tasks` : 'a Harvest task'} from the days to harvest. No tasks for what already happened.`
-      : 'No tasks for what already happened.';
+  const tasksLine = perennial
+    ? `Saves as Active. Creates ${single ? 'a Harvest task' : `${plantingIds.length} Harvest tasks`}.`
+    : harvestedOn
+      ? 'Harvested on is filled, so this saves as Past · Harvested, with a completed Harvest task.'
+      : withHarvestTask
+        ? `Creates ${withHarvestTask > 1 ? `${withHarvestTask} Harvest tasks` : 'a Harvest task'} from the days to harvest. No tasks for what already happened.`
+        : 'No tasks for what already happened.';
 
   const save = async () => {
     setError('');
@@ -144,6 +160,7 @@ export default function LogEssentials() {
       location_id: locationId,
       harvested_on: harvestedOn || null,
       amount: harvestedOn && single && amount ? Number(amount) : null,
+      next_harvest_date: askNextHarvest ? nextHarvest : null,
     });
     if ('error' in result) {
       setError(errorText(result.error));
@@ -365,6 +382,32 @@ export default function LogEssentials() {
             />
           </div>
         </div>
+      )}
+
+      {askNextHarvest && (
+        <>
+          <div className={styles.field}>
+            <label className={styles.lab}>Next harvest</label>
+            <DateInput
+              value={nextHarvest}
+              onChange={setNextHarvest}
+              testId="log-next-harvest"
+              error={Boolean(errors.next)}
+            />
+            {errors.next ? (
+              <p className={styles.errmsg}>{errors.next}</p>
+            ) : (
+              <p className={styles.help}>
+                It stays Active for as long as it grows. A Harvest task is set for this date, and a
+                new one after each harvest.
+              </p>
+            )}
+          </div>
+          <ForUx>
+            UX preferred an undated Harvest task for perennials. We ask the next harvest date
+            because today&apos;s task list needs one. Is that right?
+          </ForUx>
+        </>
       )}
 
       <div className={styles.field}>

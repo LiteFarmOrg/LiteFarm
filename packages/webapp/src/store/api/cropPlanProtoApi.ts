@@ -147,6 +147,7 @@ export interface LogBody {
   location_id: string;
   harvested_on: string | null;
   amount: number | null;
+  next_harvest_date?: string | null;
 }
 
 export interface OccupancyPlanting {

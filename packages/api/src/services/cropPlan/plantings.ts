@@ -694,25 +694,30 @@ export const createPlantings = async (
     .first();
 
   const is_seed = body.starting_from !== 'SEEDLING';
+  const perennial = (farmCrop.lifecycle ?? farmCrop.crop.lifecycle) === 'PERENNIAL';
+  const today = await getFarmToday(farm_id);
   const ids: number[] = [];
   for (const [index, cropVariety] of resolvedVarieties.entries()) {
     const daysToHarvest = cropVariety.represents_crop
       ? farmCrop.days_to_harvest
       : (cropVariety.harvest_days ?? farmCrop.days_to_harvest);
+    const fromDays =
+      daysToHarvest != null
+        ? needs_transplant
+          ? addDays(body.transplant_date!, daysToHarvest)
+          : addDays(body.sowing_date, daysToHarvest)
+        : null;
     const endDate = cover
       ? (body.termination_date ?? null)
-      : (body.harvest_date ??
-        (daysToHarvest != null
-          ? needs_transplant
-            ? addDays(body.transplant_date!, daysToHarvest)
-            : addDays(body.sowing_date, daysToHarvest)
-          : null));
+      : (body.harvest_date ?? (perennial && fromDays && fromDays < today ? null : fromDays));
     if (!endDate) {
       throw new CropPlanError(
         400,
         cover
           ? 'termination_date is required for a cover crop'
-          : 'harvest_date is required when the crop and variety have no days to harvest',
+          : perennial
+            ? 'harvest_date (the next harvest) is required when the planting date and days to first harvest give no date from today on'
+            : 'harvest_date is required when the crop and variety have no days to harvest',
       );
     }
     const finalRow = {
@@ -833,6 +838,7 @@ export interface LogBody {
   location_id: string;
   harvested_on?: string | null;
   amount?: number | null;
+  next_harvest_date?: string | null;
 }
 
 export const logPlantings = async (
@@ -860,7 +866,7 @@ export const logPlantings = async (
   if (!body.variety_ids?.length) {
     throw new CropPlanError(400, 'variety_ids needs at least one entry (null = no variety)');
   }
-  const perennial = farmCrop.crop.lifecycle === 'PERENNIAL';
+  const perennial = (farmCrop.lifecycle ?? farmCrop.crop.lifecycle) === 'PERENNIAL';
   body = withStartDate(body);
   if (!body.sowing_date && !perennial) {
     throw new CropPlanError(400, 'An annual needs a sowing date, to the day or the month');
@@ -869,7 +875,10 @@ export const logPlantings = async (
   if (body.sowing_date && body.sowing_date > today) {
     throw new CropPlanError(400, 'sowing_date is in the future: plan it instead');
   }
-  const harvestedOn = body.harvested_on || null;
+  const harvestedOn = perennial ? null : body.harvested_on || null;
+  if (perennial && body.next_harvest_date && body.next_harvest_date < today) {
+    throw new CropPlanError(400, "next_harvest_date can't be in the past");
+  }
   if (harvestedOn && harvestedOn > today) {
     throw new CropPlanError(400, "harvested_on can't be in the future");
   }
@@ -915,9 +924,17 @@ export const logPlantings = async (
     const daysToHarvest = cropVariety.represents_crop
       ? farmCrop.days_to_harvest
       : (cropVariety.harvest_days ?? farmCrop.days_to_harvest);
-    const harvestDate =
-      harvestedOn ??
-      (body.sowing_date && daysToHarvest != null ? addDays(body.sowing_date, daysToHarvest) : null);
+    const fromDays =
+      body.sowing_date && daysToHarvest != null ? addDays(body.sowing_date, daysToHarvest) : null;
+    const harvestDate = perennial
+      ? (body.next_harvest_date ?? (fromDays && fromDays >= today ? fromDays : null))
+      : (harvestedOn ?? fromDays);
+    if (perennial && !harvestDate) {
+      throw new CropPlanError(
+        400,
+        'next_harvest_date is required when the planting date and days to first harvest give no date from today on',
+      );
+    }
 
     /* @ts-expect-error known issue with models */
     const plan = await ManagementPlanModel.query(trx)

@@ -191,6 +191,9 @@ function PlanForm({ source, sourceMode }: { source?: ProtoPlanting; sourceMode: 
     if (harvestDate) {
       return harvestDate;
     }
+    return daysEnd(id);
+  };
+  const daysEnd = (id: VarietyId) => {
     const { days } = daysFor(id);
     if (days == null) {
       return null;
@@ -272,6 +275,16 @@ function PlanForm({ source, sourceMode }: { source?: ProtoPlanting; sourceMode: 
   const groupTotal = mainIds.reduce((sum, id) => sum + (mainShare(id) ?? 0), 0);
   const daysOfAll = plantingIds.map((id) => daysFor(id).days);
   const missingDays = !cover && daysOfAll.some((days) => days == null);
+  const perennial = farmCrop?.lifecycle === 'PERENNIAL';
+  const askNextHarvest =
+    perennial &&
+    !cover &&
+    (missingDays ||
+      plantingIds.some((id) => {
+        const end = daysEnd(id);
+        return end !== null && end < today();
+      }));
+  const askHarvestDate = missingDays || askNextHarvest;
 
   const validate = () => {
     const found: Partial<
@@ -295,7 +308,11 @@ function PlanForm({ source, sourceMode }: { source?: ProtoPlanting; sourceMode: 
     if (cover && !terminationDate) {
       found.termination = 'Pick a termination date.';
     }
-    if (!cover && missingDays && !harvestDate) {
+    if (askNextHarvest && !harvestDate) {
+      found.harvest = 'Pick the date of the next harvest.';
+    } else if (askNextHarvest && harvestDate < today()) {
+      found.harvest = 'The next harvest can’t be in the past.';
+    } else if (!cover && missingDays && !harvestDate) {
       found.harvest = 'Pick a harvest date. Neither the crop nor the variety has days to harvest.';
     }
     return found;
@@ -342,7 +359,7 @@ function PlanForm({ source, sourceMode }: { source?: ProtoPlanting; sourceMode: 
         ? { planting_date: sowingDate }
         : { sowing_date: sowingDate }),
       transplant_date: transplant ? transplantDate || null : null,
-      harvest_date: !cover && harvestDate ? harvestDate : null,
+      harvest_date: !cover && askHarvestDate && harvestDate ? harvestDate : null,
       termination_date: cover ? terminationDate || null : null,
       nursery: transplant && nurseryId ? { location_id: nurseryId } : null,
       final: {
@@ -914,10 +931,10 @@ function PlanForm({ source, sourceMode }: { source?: ProtoPlanting; sourceMode: 
           {errors.termination && <p className={styles.errmsg}>{errors.termination}</p>}
         </div>
       ) : (
-        missingDays && (
+        askHarvestDate && (
           <>
             <div className={styles.field}>
-              <label className={styles.lab}>Harvest date</label>
+              <label className={styles.lab}>{perennial ? 'Next harvest' : 'Harvest date'}</label>
               <DateInput
                 value={harvestDate}
                 onChange={setHarvestDate}
@@ -926,12 +943,20 @@ function PlanForm({ source, sourceMode }: { source?: ProtoPlanting; sourceMode: 
               />
               {errors.harvest && <p className={styles.errmsg}>{errors.harvest}</p>}
             </div>
-            <ForUx>
-              When neither the crop nor a picked variety has days to harvest, does the form ask one
-              harvest date for all the plantings, or one per variety?{' '}
-              <FigmaLink node="85809:88640">Figma</FigmaLink> doesn&apos;t draw this case: every
-              Plan form frame has days to harvest from the crop or the variety
-            </ForUx>
+            {perennial && (
+              <ForUx>
+                UX preferred an undated Harvest task for perennials. We ask the next harvest date
+                because today&apos;s task list needs one. Is that right?
+              </ForUx>
+            )}
+            {missingDays && (
+              <ForUx>
+                When neither the crop nor a picked variety has days to harvest, does the form ask
+                one harvest date for all the plantings, or one per variety?{' '}
+                <FigmaLink node="85809:88640">Figma</FigmaLink> doesn&apos;t draw this case: every
+                Plan form frame has days to harvest from the crop or the variety
+              </ForUx>
+            )}
           </>
         )
       )}

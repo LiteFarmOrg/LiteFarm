@@ -1882,9 +1882,21 @@ export const setSeedlingLocation = async (
       throw new CropPlanError(404, 'Location not found');
     }
   }
+  const nurseryRows: { planting_management_plan_id: string; location_id: string | null }[] =
+    await trx('planting_management_plan').where({
+      management_plan_id: planting_id,
+      is_final_planting_management_plan: false,
+    });
   await trx('planting_management_plan')
     .where({ management_plan_id: planting_id, is_final_planting_management_plan: false })
     .update({ location_id });
+  if (location_id) {
+    for (const row of nurseryRows) {
+      if (row.location_id && row.location_id !== location_id) {
+        await correctRowTasks(trx, row.planting_management_plan_id, row.location_id, location_id);
+      }
+    }
+  }
 };
 
 const ORGANIC_TABLES = ['field', 'garden', 'greenhouse'] as const;

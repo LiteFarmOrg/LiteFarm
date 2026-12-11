@@ -444,11 +444,12 @@ export const addFarmCrop = async (
   const { crop_id: catalogueCropId, new_crop, ...values } = body;
   let crop_id = catalogueCropId;
   if (new_crop) {
-    const duplicateCustom = await trx('crop')
-      .where({ farm_id, deleted: false })
-      .whereRaw('lower(crop_common_name) = lower(?)', [new_crop.crop_common_name])
+    const duplicate = await trx('farm_crop')
+      .join('crop', 'crop.crop_id', 'farm_crop.crop_id')
+      .where({ 'farm_crop.farm_id': farm_id, 'farm_crop.deleted': false })
+      .whereRaw('upper(trim(crop.crop_common_name)) = upper(trim(?))', [new_crop.crop_common_name])
       .first();
-    if (duplicateCustom) {
+    if (duplicate) {
       throw new CropPlanError(409, 'This farm already has a crop with this name');
     }
     const [crop] = await trx('crop')

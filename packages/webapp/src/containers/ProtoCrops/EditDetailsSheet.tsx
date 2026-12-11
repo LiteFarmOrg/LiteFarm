@@ -25,7 +25,6 @@ import {
 import { daysOf, estimateHarvest } from './harvestEstimate';
 import {
   DateInput,
-  ForDevs,
   ForUx,
   SelectInput,
   Sheet,
@@ -295,12 +294,19 @@ export default function EditDetailsSheet({
           </div>
         </div>
       )}
-      {askChange && change !== 'MOVE' && (
-        <ForDevs>
-          Which completed tasks does a correction move? Here every task linked to the planting
-          moves, completed ones and tasks shared with other plantings included; SO reads Nov 26 as
-          only the work done in this location
-        </ForDevs>
+      {askChange && change === 'CORRECTION' && transplanted && (
+        <ForUx>
+          {cropName(farmCrop)} was started in{' '}
+          {planting.nursery?.location_id
+            ? nameOf(planting.nursery.location_id)
+            : 'its seedling location'}{' '}
+          and transplanted here. The transplant and the work done here move to {nameOf(location)};
+          the seeding and the work done in{' '}
+          {planting.nursery?.location_id
+            ? nameOf(planting.nursery.location_id)
+            : 'the seedling location'}{' '}
+          stay there. Is that right?
+        </ForUx>
       )}
       {askChange && change === 'CORRECTION' && sharedTask && sharedWith && (
         <ForUx>

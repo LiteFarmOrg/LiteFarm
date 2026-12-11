@@ -481,7 +481,10 @@ export const addFarmCrop = async (
     crop_id,
     lifecycle: values.lifecycle ?? catalogueCrop.lifecycle ?? null,
     can_be_cover_crop: values.can_be_cover_crop ?? catalogueCrop.can_be_cover_crop ?? false,
-    days_to_harvest: values.days_to_harvest ?? catalogueCrop.harvest_days ?? null,
+    days_to_harvest:
+      values.days_to_harvest !== undefined
+        ? values.days_to_harvest
+        : (catalogueCrop.harvest_days ?? null),
     hs_code_id: catalogueCrop.hs_code_id ?? null,
   });
   return farmCrop.id;

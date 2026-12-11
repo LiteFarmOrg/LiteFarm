@@ -45,6 +45,7 @@ import {
   formatShort,
   lifeText,
   lifecycleText,
+  daysLabel,
   pct,
   styles,
   useCroplandLocations,
@@ -388,7 +389,7 @@ export default function CropPage() {
             <div className={styles.v}>{farmCrop.can_be_cover_crop ? 'Yes' : 'No'}</div>
           </div>
           <div>
-            <div className={styles.k}>Days to harvest</div>
+            <div className={styles.k}>{daysLabel(farmCrop.lifecycle)}</div>
             <div className={clsx(styles.v, !farmCrop.days_to_harvest && styles.dim)}>
               {farmCrop.days_to_harvest ? `${farmCrop.days_to_harvest} days` : 'Not set'}
             </div>

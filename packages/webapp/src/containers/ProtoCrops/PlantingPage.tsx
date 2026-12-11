@@ -58,6 +58,7 @@ import {
   varietyName,
   SelectInput,
   startOf,
+  daysLabel,
 } from './common';
 
 const TASK_WORDS: Record<string, string> = {
@@ -594,7 +595,7 @@ export default function PlantingPage() {
             )}
           </KV>
           {!planting.cover_crop && (
-            <KV k="Days to harvest" dim={days == null}>
+            <KV k={daysLabel(farmCrop?.lifecycle)} dim={days == null}>
               {days != null ? `${days} days · from ${daysFrom}` : 'Not set'}
             </KV>
           )}

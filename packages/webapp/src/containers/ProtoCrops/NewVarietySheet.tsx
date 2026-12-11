@@ -20,7 +20,7 @@ import {
   ProtoVariety,
   useAddVarietyMutation,
 } from '../../store/api/cropPlanProtoApi';
-import { CropThumb, Sheet, cropName, errorText, styles, usePhotoUpload } from './common';
+import { CropThumb, Sheet, cropName, daysLabel, errorText, styles, usePhotoUpload } from './common';
 
 export default function NewVarietySheet({
   farmCrop,
@@ -99,7 +99,7 @@ export default function NewVarietySheet({
       </div>
       <div className={styles.field}>
         <label className={styles.lab}>
-          Days to harvest <span className={styles.opt}>Optional</span>
+          {daysLabel(farmCrop.lifecycle)} <span className={styles.opt}>Optional</span>
         </label>
         <div className={styles.inp}>
           <input

@@ -36,6 +36,7 @@ import {
   errorText,
   formatShort,
   lifecycleText,
+  daysLabel,
   pct,
   styles,
   useCroplandLocations,
@@ -159,7 +160,7 @@ export default function VarietyPage() {
         <h2>Its own numbers</h2>
         <div className={styles.kv}>
           <div>
-            <div className={styles.k}>Days to harvest</div>
+            <div className={styles.k}>{daysLabel(farmCrop.lifecycle)}</div>
             <div className={styles.v}>
               {variety.days_to_harvest != null
                 ? `${variety.days_to_harvest} days · set here`

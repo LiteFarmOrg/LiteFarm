@@ -20,7 +20,7 @@ import {
   ProtoFarmCrop,
   useEditFarmCropMutation,
 } from '../../store/api/cropPlanProtoApi';
-import { ForUx, Seg, Sheet, cropName, errorText, styles } from './common';
+import { ForUx, Seg, Sheet, cropName, daysLabel, errorText, styles } from './common';
 
 export default function EditCropSheet({
   farmCrop,
@@ -95,7 +95,7 @@ export default function EditCropSheet({
       </div>
       <div className={styles.field}>
         <label className={styles.lab}>
-          Days to harvest <span className={styles.opt}>Optional</span>
+          {daysLabel(farmCrop.lifecycle)} <span className={styles.opt}>Optional</span>
         </label>
         <div className={styles.inp}>
           <input

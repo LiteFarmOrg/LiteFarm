@@ -33,11 +33,13 @@ import {
   CtaBar,
   FigmaVsUx,
   FigmaLink,
+  ForUx,
   UxLink,
   Seg,
   cropName,
   errorText,
   lifecycleText,
+  daysLabel,
   photoOf,
   styles,
   useCatalogue,
@@ -311,7 +313,7 @@ export function NewCropForm() {
                 <span className={styles.m}>
                   {catalogueCrop.crop_group ?? 'no group'} ·{' '}
                   {catalogueCrop.harvest_days
-                    ? `${catalogueCrop.harvest_days} days to harvest`
+                    ? `${catalogueCrop.harvest_days} ${daysLabel(catalogueCrop.lifecycle).replace('Days', 'days')}`
                     : 'no harvest estimate'}
                   , from the catalogue
                 </span>
@@ -360,7 +362,7 @@ export function NewCropForm() {
       </div>
       <div className={styles.field}>
         <label className={styles.lab}>
-          Days to harvest
+          {daysLabel(lifecycle)}
           {lifecycle === 'PERENNIAL' && <span className={styles.opt}>Optional</span>}
         </label>
         <div className={styles.inp}>
@@ -377,8 +379,16 @@ export function NewCropForm() {
         <p className={styles.help}>
           {catalogueCrop?.harvest_days
             ? 'From the catalogue. Change it if your seed says otherwise.'
-            : 'From transplant if you transplant, otherwise from sowing. A rough number is fine.'}
+            : lifecycle === 'PERENNIAL'
+              ? 'From planting to the first harvest. A rough number is fine.'
+              : 'From transplant if you transplant, otherwise from sowing. A rough number is fine.'}
         </p>
+        {lifecycle === 'PERENNIAL' && (
+          <ForUx>
+            We kept days to harvest for perennials, as &quot;Days to first harvest&quot;: it dates
+            the first Harvest task when the planting date is known. Is that right?
+          </ForUx>
+        )}
       </div>
       <div className={styles.field}>
         <span className={styles.lab}>Can this be grown as a cover crop?</span>

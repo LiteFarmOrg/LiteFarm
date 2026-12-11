@@ -55,6 +55,7 @@ import {
   useCarriedLocation,
   plantingName,
   startOf,
+  daysLabel,
 } from './common';
 import { daysOf } from './harvestEstimate';
 
@@ -654,7 +655,7 @@ function PlanForm({ source, sourceMode }: { source?: ProtoPlanting; sourceMode: 
   const pickerName = (id: VarietyId) => (id === null ? 'No variety' : varietyName(farmCrop, id));
   const varietyDays = (days: number | null) =>
     days != null
-      ? `${days} days to harvest`
+      ? `${days} ${daysLabel(farmCrop.lifecycle).replace('Days', 'days')}`
       : farmCrop.days_to_harvest
         ? `${farmCrop.days_to_harvest} days · from ${crop}`
         : 'no days set';

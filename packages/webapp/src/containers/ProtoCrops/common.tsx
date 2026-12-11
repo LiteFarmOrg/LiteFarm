@@ -339,6 +339,9 @@ export const photoOf = (farmCrop: ProtoFarmCrop, catalogue: CatalogueCrop[]) =>
 export const lifecycleText = (lifecycle: string | null) =>
   lifecycle ? lifecycle.charAt(0) + lifecycle.slice(1).toLowerCase() : 'No lifecycle';
 
+export const daysLabel = (lifecycle: string | null | undefined) =>
+  lifecycle === 'PERENNIAL' ? 'Days to first harvest' : 'Days to harvest';
+
 export const lifeText = (farmCrop?: Pick<ProtoFarmCrop, 'lifecycle' | 'can_be_cover_crop'>) =>
   `${lifecycleText(farmCrop?.lifecycle ?? null)}${farmCrop?.can_be_cover_crop ? ' · can be a cover crop' : ''}`;
 

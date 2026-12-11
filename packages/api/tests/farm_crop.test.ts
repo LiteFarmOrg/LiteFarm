@@ -34,7 +34,7 @@ import mocks from './mock.factories.js';
 import { createUserFarmIds, returnUserFarms } from './utils/testDataSetup.js';
 import { createFarmCrop } from '../src/services/cropPlan/farmCrop.js';
 import { HeadersParams } from './types.js';
-import { Crop, Farm, User } from '../src/models/types.js';
+import { Crop, CropLifecycleType, Farm, User } from '../src/models/types.js';
 import { FarmCropWithCounts } from '../src/services/cropPlan/types.js';
 
 const PAST = '2000-01-01';
@@ -59,7 +59,11 @@ describe('Farm crop tests', () => {
       createdUser: Promise.resolve([owner]),
     });
     const farmCrop = await knex.transaction((trx) =>
-      createFarmCrop(trx, owner.user_id, { farm_id: onFarm.farm_id, crop_id: crop.crop_id }),
+      createFarmCrop(trx, owner.user_id, {
+        farm_id: onFarm.farm_id,
+        crop_id: crop.crop_id,
+        lifecycle: CropLifecycleType.ANNUAL,
+      }),
     );
     const noVariety = await knex('crop_variety')
       .where({ farm_id: onFarm.farm_id, crop_id: crop.crop_id, represents_crop: true })
@@ -523,6 +527,7 @@ describe('Farm crop tests', () => {
         ['both crop_id and name', { crop_id: 1, name: 'Ground cherry', ...fields }],
         ['a blank name', { name: '   ', ...fields }],
         ['no lifecycle', { name: 'Ground cherry', can_be_cover_crop: false }],
+        ['a null lifecycle', { name: 'Ground cherry', ...fields, lifecycle: null }],
         ['no can_be_cover_crop', { name: 'Ground cherry', lifecycle: 'ANNUAL' }],
         ['a negative days_to_harvest', { name: 'Ground cherry', ...fields, days_to_harvest: -1 }],
       ])('Should refuse %s', async (_, data) => {

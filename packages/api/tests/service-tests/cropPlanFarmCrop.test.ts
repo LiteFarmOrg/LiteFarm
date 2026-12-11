@@ -41,7 +41,9 @@ beforeEach(async () => {
   farm_id = farm.farm_id;
 });
 
-const addFarmCrop = (data?: Omit<FarmCropData, 'farm_id' | 'crop_id'>) =>
+const addFarmCrop = (
+  data: Omit<FarmCropData, 'farm_id' | 'crop_id'> = { lifecycle: CropLifecycleType.ANNUAL },
+) =>
   knex.transaction((trx) =>
     createFarmCrop(trx, user_id, { ...data, farm_id, crop_id: crop.crop_id }),
   );
@@ -107,7 +109,11 @@ describe('findOrCreateFarmCrop', () => {
     });
 
     const farmCrop = await knex.transaction((trx) =>
-      findOrCreateFarmCrop(trx, user_id, { farm_id, crop_id: crop.crop_id }),
+      findOrCreateFarmCrop(trx, user_id, {
+        farm_id,
+        crop_id: crop.crop_id,
+        lifecycle: CropLifecycleType.ANNUAL,
+      }),
     );
 
     expect(farmCrop.id).toBe(existing.id);

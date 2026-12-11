@@ -33,7 +33,7 @@ export interface FarmCropRecord {
   id: number;
   farm_id: string;
   crop_id: number;
-  lifecycle: CropLifecycleType | null;
+  lifecycle: CropLifecycleType;
   can_be_cover_crop: boolean;
   days_to_harvest: number | null;
   hs_code_id: string | null;

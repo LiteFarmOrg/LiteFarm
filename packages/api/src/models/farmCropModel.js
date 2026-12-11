@@ -29,12 +29,12 @@ class FarmCropModel extends BaseModel {
   static get jsonSchema() {
     return {
       type: 'object',
-      required: ['farm_id', 'crop_id'],
+      required: ['farm_id', 'crop_id', 'lifecycle'],
       properties: {
         id: { type: 'integer' },
         farm_id: { type: 'string' },
         crop_id: { type: 'integer' },
-        lifecycle: { type: ['string', 'null'], enum: ['ANNUAL', 'PERENNIAL', null] },
+        lifecycle: { type: 'string', enum: ['ANNUAL', 'PERENNIAL'] },
         can_be_cover_crop: { type: 'boolean' },
         days_to_harvest: { type: ['integer', 'null'] },
         hs_code_id: { anyOf: [{ type: 'string' }, { type: 'number' }, { type: 'null' }] },

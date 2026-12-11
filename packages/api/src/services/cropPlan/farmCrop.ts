@@ -61,7 +61,7 @@ export const createFarmCrop = async (
       crop_id,
       crop_variety_name: crop.crop_common_name,
       represents_crop: true,
-      ...(farmCrop.lifecycle && { lifecycle: farmCrop.lifecycle }),
+      lifecycle: farmCrop.lifecycle,
       can_be_cover_crop: farmCrop.can_be_cover_crop,
       needs_transplant: crop.needs_transplant,
       transplant_days: crop.transplant_days,

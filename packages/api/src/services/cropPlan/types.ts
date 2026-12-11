@@ -58,7 +58,7 @@ export interface FarmCrop {
   crop_id: number;
   crop_translation_key: string;
   crop_photo_url: string;
-  lifecycle: CropLifecycleType | null;
+  lifecycle: CropLifecycleType;
   can_be_cover_crop: boolean;
   days_to_harvest: number | null;
   hs_code_id: string | null;

@@ -79,6 +79,7 @@ export default function LogEssentials() {
   const [harvestedOn, setHarvestedOn] = useState('');
   const [amount, setAmount] = useState('');
   const [nextHarvest, setNextHarvest] = useState('');
+  const [otherLocations, setOtherLocations] = useState<string[]>([]);
   const [startingFrom, setStartingFrom] = useState<LogStartingFrom>('DIRECT_SEED');
   const [error, setError] = useState('');
   const [tried, setTried] = useState(false);
@@ -92,7 +93,9 @@ export default function LogEssentials() {
   const sowingDate =
     dateMode === 'day' ? date || null : dateMode === 'month' && month ? `${month}-01` : null;
   const dateLabel =
-    startingFrom === 'SEEDLING' || startingFrom === 'NOT_SURE' ? 'Planting date' : 'Sowing date';
+    perennial || startingFrom === 'SEEDLING' || startingFrom === 'NOT_SURE'
+      ? 'Planting date'
+      : 'Sowing date';
 
   const toggle = (id: VarietyId) =>
     setSelected((current) =>
@@ -108,9 +111,14 @@ export default function LogEssentials() {
     });
 
   const validate = () => {
-    const found: Partial<Record<'date' | 'loc' | 'harvested' | 'next', string>> = {};
+    const found: Partial<Record<'date' | 'loc' | 'others' | 'harvested' | 'next', string>> = {};
     if (!locationId) {
       found.loc = "Pick a location. A planting can't exist without one.";
+    }
+    if (otherLocations.some((id) => !id)) {
+      found.others = 'Pick a location, or remove the row.';
+    } else if (new Set([locationId, ...otherLocations]).size !== otherLocations.length + 1) {
+      found.others = 'Each location once.';
     }
     if (dateMode !== 'unknown') {
       if (!sowingDate) {
@@ -137,8 +145,9 @@ export default function LogEssentials() {
     ? plantingIds.filter((id) => daysOf(farmCrop, id) != null).length
     : 0;
   const single = plantingIds.length === 1;
+  const plantingCount = plantingIds.length * (perennial ? otherLocations.length + 1 : 1);
   const tasksLine = perennial
-    ? `Saves as Active. Creates ${single ? 'a Harvest task' : `${plantingIds.length} Harvest tasks`}.`
+    ? `Saves as Active. Creates ${plantingCount === 1 ? 'a Harvest task' : `${plantingCount} Harvest tasks`}.`
     : harvestedOn
       ? 'Harvested on is filled, so this saves as Past · Harvested, with a completed Harvest task.'
       : withHarvestTask
@@ -154,15 +163,16 @@ export default function LogEssentials() {
     const result = await logPlantings({
       farm_crop_id,
       variety_ids: plantingIds,
-      starting_from: startingFrom,
+      starting_from: perennial ? 'NOT_SURE' : startingFrom,
       ...(startingFrom === 'SEEDLING'
         ? { planting_date: sowingDate }
         : { sowing_date: sowingDate }),
       sowing_date_precision: dateMode === 'month' ? 'MONTH' : 'DAY',
       approximate_age: perennial ? age.trim() || null : null,
       location_id: locationId,
-      harvested_on: harvestedOn || null,
-      amount: harvestedOn && single && amount ? Number(amount) : null,
+      harvested_on: perennial ? null : harvestedOn || null,
+      amount: !perennial && harvestedOn && single && amount ? Number(amount) : null,
+      ...(perennial && otherLocations.length && { other_location_ids: otherLocations }),
       next_harvest_date: askNextHarvest ? nextHarvest : null,
     });
     if ('error' in result) {
@@ -322,6 +332,50 @@ export default function LogEssentials() {
           error={Boolean(errors.loc)}
         />
         {errors.loc && <p className={styles.errmsg}>{errors.loc}</p>}
+        {perennial &&
+          otherLocations.map((other, index) => (
+            <div key={index} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <div style={{ flex: 1 }}>
+                <SelectInput
+                  value={other}
+                  onChange={(value) =>
+                    setOtherLocations(otherLocations.map((id, at) => (at === index ? value : id)))
+                  }
+                  options={cropland.map((location) => ({
+                    v: location.location_id,
+                    t: location.name,
+                  }))}
+                  placeholder="Pick a field or garden"
+                  testId={`log-location-${index + 1}`}
+                  error={Boolean(errors.others) && !other}
+                />
+              </div>
+              <button
+                className={styles.link}
+                onClick={() => setOtherLocations(otherLocations.filter((_, at) => at !== index))}
+                aria-label="Remove this location"
+                data-testid={`log-location-remove-${index + 1}`}
+              >
+                Remove
+              </button>
+            </div>
+          ))}
+        {perennial && (
+          <button
+            className={styles.link}
+            style={{ alignSelf: 'flex-start' }}
+            onClick={() => setOtherLocations([...otherLocations, ''])}
+            data-testid="log-location-add"
+          >
+            + Also growing in another location
+          </button>
+        )}
+        {errors.others && <p className={styles.errmsg}>{errors.others}</p>}
+        {perennial && otherLocations.length > 0 && (
+          <p className={styles.help}>
+            Each location becomes its own planting, with the same variety and date.
+          </p>
+        )}
       </div>
       <ForUx>
         We decided that a logged planting takes all of its location (split evenly when several
@@ -413,11 +467,13 @@ export default function LogEssentials() {
         </>
       )}
 
-      <div className={styles.field}>
-        <span className={styles.lab}>Starting from</span>
-        <Seg value={startingFrom} options={STARTING_FROM} onChange={setStartingFrom} />
-      </div>
-      {startingFrom === 'SEED_TRANSPLANT' && (
+      {!perennial && (
+        <div className={styles.field}>
+          <span className={styles.lab}>Starting from</span>
+          <Seg value={startingFrom} options={STARTING_FROM} onChange={setStartingFrom} />
+        </div>
+      )}
+      {!perennial && startingFrom === 'SEED_TRANSPLANT' && (
         <ForUx>
           Is a logged Seed → transplant planting already transplanted? We save it in this location
           with no seedling location and no Transplant task, because{' '}
@@ -426,23 +482,25 @@ export default function LogEssentials() {
         </ForUx>
       )}
 
-      <div className={styles.field}>
-        <label className={styles.lab}>
-          Harvested on <span className={styles.opt}>Optional</span>
-        </label>
-        <DateInput
-          value={harvestedOn}
-          onChange={setHarvestedOn}
-          testId="log-harvested-on"
-          error={Boolean(errors.harvested)}
-        />
-        {errors.harvested ? (
-          <p className={styles.errmsg}>{errors.harvested}</p>
-        ) : (
-          <p className={styles.help}>Leave empty if it is still growing.</p>
-        )}
-      </div>
-      {harvestedOn && single && (
+      {!perennial && (
+        <div className={styles.field}>
+          <label className={styles.lab}>
+            Harvested on <span className={styles.opt}>Optional</span>
+          </label>
+          <DateInput
+            value={harvestedOn}
+            onChange={setHarvestedOn}
+            testId="log-harvested-on"
+            error={Boolean(errors.harvested)}
+          />
+          {errors.harvested ? (
+            <p className={styles.errmsg}>{errors.harvested}</p>
+          ) : (
+            <p className={styles.help}>Leave empty if it is still growing.</p>
+          )}
+        </div>
+      )}
+      {!perennial && harvestedOn && single && (
         <div className={styles.field}>
           <label className={styles.lab}>
             Amount harvested <span className={styles.opt}>Optional</span>
@@ -460,7 +518,7 @@ export default function LogEssentials() {
           </span>
         </div>
       )}
-      {harvestedOn && !single && (
+      {!perennial && harvestedOn && !single && (
         <ForUx>
           With several varieties, does the Log form ask an amount harvested for each? We ask none:{' '}
           <FigmaLink node="85809:86849">Figma S2.4</FigmaLink> draws one variety
@@ -479,10 +537,10 @@ export default function LogEssentials() {
           onClick={save}
           data-testid="save-log"
         >
-          {harvestedOn
+          {!perennial && harvestedOn
             ? 'Save as Harvested'
-            : plantingIds.length > 1
-              ? `Save ${plantingIds.length} plantings`
+            : plantingCount > 1
+              ? `Save ${plantingCount} plantings`
               : 'Save planting'}
         </button>
       </CtaBar>

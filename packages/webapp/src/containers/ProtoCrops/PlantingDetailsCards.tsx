@@ -259,14 +259,9 @@ function MethodCard({
       </div>
       {details.seeding_task && (
         <p className={styles.help} data-testid="method-seeding-task">
-          Saved to the Planting task{transplanted ? `, in ${seedingPlace}` : ''}.
+          Saved to the Seeding task{transplanted ? `, in ${seedingPlace}` : ''}.
         </p>
       )}
-      <ForUx>
-        This card saves to the task the task list calls &quot;Planting&quot;. Is it a &quot;Planting
-        task&quot; or a &quot;Seeding task&quot;? The crop view and the task view must use the same
-        name
-      </ForUx>
       {transplanted && (
         <ForUx>
           Started from seed and transplanted: this card describes the sowing in the seedling

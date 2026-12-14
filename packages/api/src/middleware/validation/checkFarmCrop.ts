@@ -16,7 +16,9 @@
 import { NextFunction, Response } from 'express';
 import CropModel from '../../models/cropModel.js';
 import FarmCropModel from '../../models/farmCropModel.js';
+import ManagementPlanModel from '../../models/managementPlanModel.js';
 import { CropLifecycleType } from '../../models/types.js';
+import type { FarmCropWithCrop } from '../../services/cropPlan/readMapping.js';
 import { LiteFarmRequest } from '../../types.js';
 import { notExactlyOneValue } from '../../util/middleware.js';
 import { checkAndTrimString, compareUpperCaseTrim } from '../../util/util.js';
@@ -32,6 +34,29 @@ export interface AddFarmCropBody {
   can_be_cover_crop?: boolean;
   days_to_harvest?: number | null;
 }
+
+export interface EditFarmCropBody {
+  can_be_cover_crop?: boolean;
+  days_to_harvest?: number | null;
+  hs_code_id?: string | number | null;
+  name?: string | null;
+  crop_photo_url?: string | null;
+  genus?: string | null;
+  species?: string | null;
+  crop_group?: string | null;
+}
+
+const CUSTOM_CROP_FIELDS = ['name', 'crop_photo_url', 'genus', 'species', 'crop_group'] as const;
+
+const getFarmCropNames = async (
+  farm_id: string,
+): Promise<{ id: number; crop_id: number; crop_common_name: string }[]> =>
+  /* @ts-expect-error known issue with models */
+  FarmCropModel.query()
+    .whereNotDeleted()
+    .where('farm_crop.farm_id', farm_id)
+    .joinRelated('crop')
+    .select('farm_crop.id', 'farm_crop.crop_id', 'crop.crop_common_name');
 
 export function checkAddFarmCrop() {
   return (
@@ -89,13 +114,7 @@ export function checkCropNotOnFarm() {
         }
       }
 
-      const farmCrops: { crop_id: number; crop_common_name: string }[] =
-        /* @ts-expect-error known issue with models */
-        await FarmCropModel.query()
-          .whereNotDeleted()
-          .where('farm_crop.farm_id', farm_id)
-          .joinRelated('crop')
-          .select('farm_crop.crop_id', 'crop.crop_common_name');
+      const farmCrops = await getFarmCropNames(farm_id!);
 
       const isOnFarm = farmCrops.some((farmCrop) =>
         name ? compareUpperCaseTrim(farmCrop.crop_common_name, name) : farmCrop.crop_id === crop_id,
@@ -125,6 +144,85 @@ export function checkFarmCropExists() {
       if (!farmCrop) {
         return res.status(404).json({ error: 'Farm crop not found' });
       }
+      next();
+    } catch (error) {
+      console.error(error);
+      return res.status(500).json({ error });
+    }
+  };
+}
+
+export function checkEditFarmCrop() {
+  return async (
+    req: LiteFarmRequest<unknown, { id: string }, unknown, EditFarmCropBody>,
+    res: Response,
+    next: NextFunction,
+  ) => {
+    try {
+      const { farm_id } = req.headers;
+      const { name, genus, species, days_to_harvest, hs_code_id } = req.body;
+
+      /* @ts-expect-error known issue with models */
+      const farmCrop: FarmCropWithCrop = await FarmCropModel.query()
+        .findById(req.params.id)
+        .withGraphFetched('crop');
+
+      const isCustom = farmCrop.crop.farm_id === farmCrop.farm_id;
+      if (!isCustom && CUSTOM_CROP_FIELDS.some((field) => req.body[field] !== undefined)) {
+        return res.status(400).json({
+          error: "A catalogue crop's name, photo, genus, species and crop group can't be changed",
+        });
+      }
+
+      const trimmedName = checkAndTrimString(name);
+      if (name !== undefined && !trimmedName) {
+        return res.status(400).json({ error: 'name must be a non-empty string' });
+      }
+      if (typeof days_to_harvest === 'number' && days_to_harvest < 0) {
+        return res.status(400).json({ error: 'days_to_harvest must not be negative' });
+      }
+      if (hs_code_id != null) {
+        // HS codes are often written with periods (0801.31). We store digits only (80131).
+        const hsCodeDigits = String(hs_code_id).replaceAll('.', '');
+
+        if (!/^\d+$/.test(hsCodeDigits)) {
+          return res.status(400).json({ error: 'hs_code_id must contain only digits and periods' });
+        }
+        req.body.hs_code_id = hsCodeDigits;
+      }
+
+      if (days_to_harvest !== undefined && days_to_harvest !== farmCrop.days_to_harvest) {
+        /* @ts-expect-error known issue with models */
+        const plan = await ManagementPlanModel.query()
+          .whereNotDeleted()
+          .joinRelated('crop_variety')
+          .where({ 'crop_variety.farm_id': farm_id, 'crop_variety.crop_id': farmCrop.crop_id })
+          .first();
+        if (plan) {
+          return res
+            .status(409)
+            .json({ error: "Days to harvest can't change while the crop has plantings" });
+        }
+      }
+
+      if (trimmedName) {
+        const farmCrops = await getFarmCropNames(farm_id!);
+        const isOnFarm = farmCrops.some(
+          (other) =>
+            other.id !== farmCrop.id && compareUpperCaseTrim(other.crop_common_name, trimmedName),
+        );
+        if (isOnFarm) {
+          return res.status(409).json({ error: 'Crop already on farm' });
+        }
+        req.body.name = trimmedName;
+      }
+      if (typeof genus === 'string') {
+        req.body.genus = checkAndTrimString(genus);
+      }
+      if (typeof species === 'string') {
+        req.body.species = checkAndTrimString(species);
+      }
+
       next();
     } catch (error) {
       console.error(error);

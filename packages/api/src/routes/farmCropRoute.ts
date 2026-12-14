@@ -20,6 +20,7 @@ import farmCropController from '../controllers/farmCropController.js';
 import {
   checkAddFarmCrop,
   checkCropNotOnFarm,
+  checkEditFarmCrop,
   checkFarmCropExists,
 } from '../middleware/validation/checkFarmCrop.js';
 
@@ -41,6 +42,15 @@ router.post(
   checkAddFarmCrop(),
   checkCropNotOnFarm(),
   farmCropController.addFarmCrop(),
+);
+
+router.patch(
+  '/:id',
+  hasFarmAccess({ tableName: 'farm_crop' }),
+  checkScope(['edit:crop_variety']),
+  checkFarmCropExists(),
+  checkEditFarmCrop(),
+  farmCropController.editFarmCrop(),
 );
 
 export default router;

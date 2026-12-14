@@ -270,14 +270,17 @@ export const getFarmCropsWithCounts = async (farm_id: string): Promise<FarmCropW
   });
 };
 
-export const getFarmCropDetails = async (farm_crop_id: number): Promise<FarmCropDetails> => {
+export const getFarmCropDetails = async (
+  farm_crop_id: number,
+  trx?: Transaction,
+): Promise<FarmCropDetails> => {
   /* @ts-expect-error known issue with models */
-  const farmCrop: FarmCropWithCrop = await FarmCropModel.query()
+  const farmCrop: FarmCropWithCrop = await FarmCropModel.query(trx)
     .findById(farm_crop_id)
     .withGraphFetched('crop');
 
   /* @ts-expect-error known issue with models */
-  const cropVarieties: CropVarietyRecord[] = await CropVarietyModel.query()
+  const cropVarieties: CropVarietyRecord[] = await CropVarietyModel.query(trx)
     .context({ showHidden: true })
     .whereNotDeleted()
     .where({ farm_id: farmCrop.farm_id, crop_id: farmCrop.crop_id });

@@ -154,7 +154,7 @@
     "mailparser": "^3.5.0",
     "react-select-event": "^5.5.1",
     "sass": "^1.56.1",
-    "storybook": "^8.2.8",
+    "storybook": "^8.6.19",
     "typescript": "^5.7.3",
     "vite": "^5.4.11",
     "vite-plugin-istanbul": "^5.0.0",

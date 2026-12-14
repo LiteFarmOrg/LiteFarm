@@ -108,7 +108,7 @@ export interface FarmCropEdit {
   lifecycle?: 'ANNUAL' | 'PERENNIAL' | null;
   can_be_cover_crop?: boolean;
   days_to_harvest?: number | null;
-  hs_code_id?: number | null;
+  hs_code_id?: string | null;
   crop?: {
     crop_common_name?: string;
     crop_photo_url?: string | null;

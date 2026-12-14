@@ -1760,7 +1760,7 @@ export interface FarmCropEdit {
   lifecycle?: CropLifecycleType | null;
   can_be_cover_crop?: boolean;
   days_to_harvest?: number | null;
-  hs_code_id?: number | string | null;
+  hs_code_id?: string | null;
   crop?: CropEdit;
 }
 
@@ -1811,11 +1811,13 @@ export const editFarmCrop = async (
     hiddenValues.harvest_days = stored;
   }
   if (body.hs_code_id !== undefined) {
-    const code =
-      body.hs_code_id === null || body.hs_code_id === '' ? null : Number(body.hs_code_id);
-    if (code !== null && !(Number.isInteger(code) && code > 0 && code <= 9999999999)) {
-      throw new CropPlanError(400, 'An HS code is a whole number of up to 10 digits');
+    const digits = String(body.hs_code_id ?? '')
+      .trim()
+      .replace(/\./g, '');
+    if (digits && !(/^\d+$/.test(digits) && BigInt(digits) <= BigInt('9223372036854775807'))) {
+      throw new CropPlanError(400, 'An HS code has only digits and periods');
     }
+    const code = digits || null;
     farmCropValues.hs_code_id = code;
     hiddenValues.hs_code_id = code;
   }

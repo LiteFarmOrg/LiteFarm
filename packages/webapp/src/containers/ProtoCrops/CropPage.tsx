@@ -39,6 +39,7 @@ import {
   StatusTag,
   tagOf,
   ForUx,
+  ForDevs,
   cropName,
   errorText,
   formatDate,
@@ -409,6 +410,10 @@ export default function CropPage() {
           </div>
         </div>
       </div>
+      <ForDevs>
+        An HS code typed as 0801.31 shows as 80131: the column is a number, so the leading zero and
+        the periods are lost. Should it be stored as text, as typed?
+      </ForDevs>
       <FigmaVsUx>
         <FigmaLink node="85825:8874" />: About this crop shows Lifecycle and Cover crop only;{' '}
         <UxLink /> adds Days to harvest and Source

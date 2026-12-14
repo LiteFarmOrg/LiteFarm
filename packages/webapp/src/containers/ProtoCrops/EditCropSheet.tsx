@@ -52,7 +52,7 @@ export default function EditCropSheet({
       body.days_to_harvest = newDays;
     }
     if (hsCode !== (farmCrop.hs_code_id ?? '')) {
-      body.hs_code_id = hsCode ? Number(hsCode) : null;
+      body.hs_code_id = hsCode.trim() || null;
     }
     if (farmCrop.custom && name.trim() !== crop) {
       body.crop = { crop_common_name: name };
@@ -122,10 +122,8 @@ export default function EditCropSheet({
         </label>
         <div className={styles.inp}>
           <input
-            type="number"
-            min="1"
-            max="9999999999"
-            step="1"
+            type="text"
+            inputMode="decimal"
             value={hsCode}
             onChange={(event) => setHsCode(event.target.value)}
             data-testid="edit-crop-hs-code"

@@ -1566,6 +1566,13 @@ const audit = (user_id: string) => ({
   updated_at: new Date().toISOString(),
 });
 
+const quantityKind = (alias: string) => `
+  CASE
+    WHEN ${alias}.quantity_unit IN ('kg', 'mt', 'lb', 't') THEN 'weight'
+    WHEN ${alias}.quantity_unit IN ('ml', 'l', 'fl-oz', 'gal') THEN 'volume'
+    ELSE ${alias}.quantity_unit
+  END`;
+
 const moveLinkRows = async (
   trx: Transaction,
   table: 'crop_variety_sale' | 'farm_expense_crop_variety',
@@ -1667,6 +1674,19 @@ export const deleteVariety = async (
     .first();
   if (!noVariety) {
     throw new CropPlanError(409, 'This crop has no "No variety" row');
+  }
+  const mixedSale = await trx('crop_variety_sale as own')
+    .join('crop_variety_sale as hidden', 'hidden.sale_id', 'own.sale_id')
+    .join('sale', 'sale.sale_id', 'own.sale_id')
+    .where('own.crop_variety_id', variety_id)
+    .where('hidden.crop_variety_id', noVariety.crop_variety_id)
+    .whereRaw(`${quantityKind('own')} <> ${quantityKind('hidden')}`)
+    .first('sale.customer_name', 'sale.sale_date');
+  if (mixedSale) {
+    throw new CropPlanError(
+      409,
+      `The sale to ${mixedSale.customer_name} on ${new Date(mixedSale.sale_date).toISOString().slice(0, 10)} has a line for ${variety.crop_variety_name} and one for no variety that measure different things, so they can't be added together`,
+    );
   }
   const plantings = await trx('management_plan')
     .where({ crop_variety_id: variety_id })

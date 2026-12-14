@@ -240,8 +240,9 @@ export default function VarietyPage() {
             &quot;No variety&quot;, past ones too.)
           </ForUx>
           <ForDevs>
-            When a sale has a line for this variety and one for &quot;No variety&quot;, the two are
-            merged: how, if their units differ (kg and lb)?
+            When a sale has a line for this variety and one for &quot;No variety&quot; that measure
+            different things (a weight and a volume or a count), how are they merged? For now the
+            delete is refused.
           </ForDevs>
           {error && <p className={styles.errmsg}>{error}</p>}
           <div className={styles.acts}>

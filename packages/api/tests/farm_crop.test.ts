@@ -336,6 +336,104 @@ describe('Farm crop tests', () => {
     });
   });
 
+  describe('GET /farm_crop/:id', () => {
+    const getOneRequest = (
+      id: number,
+      { user_id = owner.user_id, farm_id = farm.farm_id }: Partial<HeadersParams> = {},
+    ) =>
+      chai.request(server).get(`/farm_crop/${id}`).set('user_id', user_id).set('farm_id', farm_id);
+
+    test('Should return a catalogue crop with its details and varieties', async () => {
+      const [crop]: Crop[] = await mocks.cropFactory(
+        {
+          promisedFarm: Promise.resolve([{ farm_id: null }]),
+          createdUser: Promise.resolve([owner]),
+        },
+        mocks.fakeCrop({
+          crop_genus: 'Solanum',
+          crop_specie: 'lycopersicum',
+          crop_group: 'Vegetables and melons',
+        }),
+      );
+      const farmCrop = await knex.transaction((trx) =>
+        createFarmCrop(trx, owner.user_id, {
+          farm_id: farm.farm_id,
+          crop_id: crop.crop_id,
+          lifecycle: CropLifecycleType.ANNUAL,
+        }),
+      );
+      const variety = await addVariety(crop, { harvest_days: 42 });
+
+      const res = await getOneRequest(farmCrop.id);
+
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({
+        id: farmCrop.id,
+        crop_id: crop.crop_id,
+        crop_translation_key: crop.crop_translation_key,
+        crop_photo_url: crop.crop_photo_url,
+        custom: false,
+        genus: 'Solanum',
+        species: 'lycopersicum',
+        crop_group: 'Vegetables and melons',
+        varieties: [
+          { id: variety.crop_variety_id, name: variety.crop_variety_name, days_to_harvest: 42 },
+        ],
+      });
+      expect(res.body).not.toHaveProperty('counts');
+    });
+
+    test('Should mark a custom crop custom', async () => {
+      const { farmCrop } = await addFarmCrop();
+
+      const res = await getOneRequest(farmCrop.id);
+
+      expect(res.status).toBe(200);
+      expect(res.body.custom).toBe(true);
+    });
+
+    test('Should return an archived farm crop', async () => {
+      const { farmCrop } = await addFarmCrop();
+      await knex('farm_crop').where({ id: farmCrop.id }).update({ archived_at: new Date() });
+
+      const res = await getOneRequest(farmCrop.id);
+
+      expect(res.status).toBe(200);
+      expect(res.body.archived).toBe(true);
+    });
+
+    test('Should return 404 for a deleted farm crop', async () => {
+      const { farmCrop } = await addFarmCrop();
+      await knex('farm_crop').where({ id: farmCrop.id }).update({ deleted: true });
+
+      const res = await getOneRequest(farmCrop.id);
+
+      expect(res.status).toBe(404);
+      expect(res.body).toEqual({ error: 'Farm crop not found' });
+    });
+
+    test("Should return 403 for another farm's farm crop", async () => {
+      const [otherFarm] = await mocks.farmFactory();
+      const { farmCrop } = await addFarmCrop(otherFarm);
+
+      const res = await getOneRequest(farmCrop.id);
+
+      expect(res.status).toBe(403);
+    });
+
+    test('Should return 200 for a worker', async () => {
+      const { farmCrop } = await addFarmCrop();
+      const [{ user_id }] = await mocks.userFarmFactory({
+        promisedFarm: Promise.resolve([farm]),
+        roleId: 3,
+      });
+
+      const res = await getOneRequest(farmCrop.id, { user_id });
+
+      expect(res.status).toBe(200);
+    });
+  });
+
   describe('POST /farm_crop', () => {
     const HS_CODE_ID = '70200';
 
@@ -402,6 +500,10 @@ describe('Farm crop tests', () => {
           days_to_harvest: 80,
           hs_code_id: HS_CODE_ID,
           archived: false,
+          custom: false,
+          genus: crop.crop_genus,
+          species: crop.crop_specie,
+          crop_group: crop.crop_group,
           varieties: [],
         });
         expect(res.body).not.toHaveProperty('counts');
@@ -434,7 +536,14 @@ describe('Farm crop tests', () => {
           represents_crop: true,
           crop_variety_photo_url: crop_photo_url,
         });
-        expect(res.body).toMatchObject({ crop_id: crop.crop_id, varieties: [] });
+        expect(res.body).toMatchObject({
+          crop_id: crop.crop_id,
+          custom: true,
+          genus: null,
+          species: null,
+          crop_group: null,
+          varieties: [],
+        });
       });
 
       test('Should give the default photo when none is sent', async () => {

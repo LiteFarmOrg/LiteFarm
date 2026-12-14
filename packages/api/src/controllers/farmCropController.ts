@@ -17,8 +17,12 @@ import { Response } from 'express';
 import { Model, transaction } from 'objection';
 import CropModel from '../models/cropModel.js';
 import type { AddFarmCropBody } from '../middleware/validation/checkFarmCrop.js';
-import { createFarmCrop, getFarmCropsWithCounts } from '../services/cropPlan/farmCrop.js';
-import { formatFarmCrop } from '../services/cropPlan/readMapping.js';
+import {
+  createFarmCrop,
+  getFarmCropDetails,
+  getFarmCropsWithCounts,
+} from '../services/cropPlan/farmCrop.js';
+import { formatFarmCropDetails } from '../services/cropPlan/readMapping.js';
 import type { CropRecord } from '../services/cropPlan/readMapping.js';
 import { handleObjectionError } from '../util/errorCodes.js';
 import { HttpError, LiteFarmRequest } from '../types.js';
@@ -30,6 +34,20 @@ const farmCropController = {
         const { farm_id } = req.headers;
         const farmCrops = await getFarmCropsWithCounts(farm_id!);
         return res.status(200).json(farmCrops);
+      } catch (error: unknown) {
+        console.error(error);
+        const err = error as HttpError;
+        const status = err.status || err.code || 500;
+        return res.status(status).json({ error: err.message || err });
+      }
+    };
+  },
+
+  getFarmCrop() {
+    return async (req: LiteFarmRequest<unknown, { id: string }>, res: Response) => {
+      try {
+        const farmCrop = await getFarmCropDetails(Number(req.params.id));
+        return res.status(200).json(farmCrop);
       } catch (error: unknown) {
         console.error(error);
         const err = error as HttpError;
@@ -76,7 +94,7 @@ const farmCropController = {
         });
 
         await trx.commit();
-        return res.status(201).json(formatFarmCrop({ ...farmCrop, crop }));
+        return res.status(201).json(formatFarmCropDetails({ ...farmCrop, crop }));
       } catch (error) {
         return await handleObjectionError(error as Error, res, trx);
       }

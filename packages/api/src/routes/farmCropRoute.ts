@@ -15,12 +15,25 @@
 
 import express from 'express';
 import checkScope from '../middleware/acl/checkScope.js';
+import hasFarmAccess from '../middleware/acl/hasFarmAccess.js';
 import farmCropController from '../controllers/farmCropController.js';
-import { checkAddFarmCrop, checkCropNotOnFarm } from '../middleware/validation/checkFarmCrop.js';
+import {
+  checkAddFarmCrop,
+  checkCropNotOnFarm,
+  checkFarmCropExists,
+} from '../middleware/validation/checkFarmCrop.js';
 
 const router = express.Router();
 
 router.get('/', checkScope(['get:crop_variety']), farmCropController.getFarmCrops());
+
+router.get(
+  '/:id',
+  hasFarmAccess({ tableName: 'farm_crop' }),
+  checkScope(['get:crop_variety']),
+  checkFarmCropExists(),
+  farmCropController.getFarmCrop(),
+);
 
 router.post(
   '/',

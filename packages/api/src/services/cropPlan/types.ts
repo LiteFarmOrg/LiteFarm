@@ -78,6 +78,13 @@ export interface PlantingCounts {
 
 export type FarmCropWithCounts = FarmCrop & { counts: PlantingCounts };
 
+export interface FarmCropDetails extends FarmCrop {
+  custom: boolean;
+  genus: string | null;
+  species: string | null;
+  crop_group: string | null;
+}
+
 export interface Planting {
   id: number;
   farm_crop_id: number;

@@ -17,7 +17,14 @@ import { getNurseryAndFinal, PlantingManagementPlanGraph } from './locations.js'
 import { getPlantingStatus } from './status.js';
 import type { CropLifecycleType, IsTreated } from '../../models/types.js';
 import { StartingFrom } from './types.js';
-import type { DateValue, FarmCrop, Planting, SowingDatePrecision, Variety } from './types.js';
+import type {
+  DateValue,
+  FarmCrop,
+  FarmCropDetails,
+  Planting,
+  SowingDatePrecision,
+  Variety,
+} from './types.js';
 import { toDateString } from '../../util/date.js';
 
 export interface CropVarietyRecord {
@@ -47,6 +54,10 @@ export interface CropRecord {
   crop_photo_url: string;
   needs_transplant: boolean | null;
   transplant_days: number | null;
+  farm_id: string | null;
+  crop_genus: string | null;
+  crop_specie: string | null;
+  crop_group: string | null;
 }
 
 export interface FarmCropWithCrop extends FarmCropRecord {
@@ -123,6 +134,17 @@ export const formatFarmCrop = (
   varieties: cropVarieties
     .map(mapCropVarietyToVariety)
     .filter((variety): variety is Variety => variety !== null),
+});
+
+export const formatFarmCropDetails = (
+  farmCrop: FarmCropWithCrop,
+  cropVarieties: CropVarietyRecord[] = [],
+): FarmCropDetails => ({
+  ...formatFarmCrop(farmCrop, cropVarieties),
+  custom: farmCrop.crop.farm_id === farmCrop.farm_id,
+  genus: farmCrop.crop.crop_genus,
+  species: farmCrop.crop.crop_specie,
+  crop_group: farmCrop.crop.crop_group,
 });
 
 const mapManagementPlanToPlanting = (

@@ -112,3 +112,23 @@ export function checkCropNotOnFarm() {
     }
   };
 }
+
+export function checkFarmCropExists() {
+  return async (
+    req: LiteFarmRequest<unknown, { id: string }>,
+    res: Response,
+    next: NextFunction,
+  ) => {
+    try {
+      /* @ts-expect-error known issue with models */
+      const farmCrop = await FarmCropModel.query().findById(req.params.id).whereNotDeleted();
+      if (!farmCrop) {
+        return res.status(404).json({ error: 'Farm crop not found' });
+      }
+      next();
+    } catch (error) {
+      console.error(error);
+      return res.status(500).json({ error });
+    }
+  };
+}

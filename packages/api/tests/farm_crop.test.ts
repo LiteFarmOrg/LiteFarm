@@ -65,10 +65,10 @@ describe('Farm crop tests', () => {
         lifecycle: CropLifecycleType.ANNUAL,
       }),
     );
-    const noVariety = await knex('crop_variety')
+    const hiddenRow = await knex('crop_variety')
       .where({ farm_id: onFarm.farm_id, crop_id: crop.crop_id, represents_crop: true })
       .first();
-    return { crop, farmCrop, noVariety };
+    return { crop, farmCrop, hiddenRow };
   };
 
   const addVariety = async (crop: Crop, data = {}) => {
@@ -123,8 +123,8 @@ describe('Farm crop tests', () => {
   };
 
   const addActivePlanWithHarvestTask = async (taskData = {}) => {
-    const { noVariety } = await addFarmCrop();
-    const plan = await addPlan(noVariety.crop_variety_id, { start_date: PAST });
+    const { hiddenRow } = await addFarmCrop();
+    const plan = await addPlan(hiddenRow.crop_variety_id, { start_date: PAST });
     const row = await addPlantingRow(plan.management_plan_id);
     return addHarvestTask(row.planting_management_plan_id, taskData);
   };
@@ -223,7 +223,7 @@ describe('Farm crop tests', () => {
     });
 
     describe('Varieties', () => {
-      test('Should list varieties without the no-variety row or a deleted variety', async () => {
+      test('Should list varieties without the hidden row or a deleted variety', async () => {
         const { crop } = await addFarmCrop();
         const variety = await addVariety(crop, { harvest_days: 42 });
         await addVariety(crop, { deleted: true });
@@ -239,13 +239,13 @@ describe('Farm crop tests', () => {
 
     describe('Counts', () => {
       test('Should count plantings by status', async () => {
-        const { crop, noVariety } = await addFarmCrop();
+        const { crop, hiddenRow } = await addFarmCrop();
         const variety = await addVariety(crop);
-        await addPlan(noVariety.crop_variety_id, { start_date: FUTURE });
-        await addPlan(noVariety.crop_variety_id, { start_date: PAST });
+        await addPlan(hiddenRow.crop_variety_id, { start_date: FUTURE });
+        await addPlan(hiddenRow.crop_variety_id, { start_date: PAST });
         await addPlan(variety.crop_variety_id, { start_date: PAST, complete_date: PAST });
         await addPlan(variety.crop_variety_id, { start_date: PAST, abandon_date: PAST });
-        await addPlan(noVariety.crop_variety_id, { start_date: PAST, deleted: true });
+        await addPlan(hiddenRow.crop_variety_id, { start_date: PAST, deleted: true });
 
         const res = await getRequest();
 
@@ -254,9 +254,9 @@ describe('Farm crop tests', () => {
       });
 
       test('Should count a plan on its own crop only, and a crop with no plans as all 0', async () => {
-        const { crop: plannedCrop, noVariety } = await addFarmCrop();
+        const { crop: plannedCrop, hiddenRow } = await addFarmCrop();
         const { crop: emptyCrop } = await addFarmCrop();
-        await addPlan(noVariety.crop_variety_id, { start_date: PAST });
+        await addPlan(hiddenRow.crop_variety_id, { start_date: PAST });
 
         const res = await getRequest();
 
@@ -301,8 +301,8 @@ describe('Farm crop tests', () => {
       });
 
       test('Should count a plan with an open Seeding task', async () => {
-        const { noVariety } = await addFarmCrop();
-        const plan = await addPlan(noVariety.crop_variety_id, { start_date: FUTURE });
+        const { hiddenRow } = await addFarmCrop();
+        const plan = await addPlan(hiddenRow.crop_variety_id, { start_date: FUTURE });
         const row = await addPlantingRow(plan.management_plan_id);
         const task = await addTask({ due_date: daysAgo(31) });
         await mocks.plant_taskFactory(
@@ -317,8 +317,8 @@ describe('Farm crop tests', () => {
       });
 
       test('Should count a plan with an open Transplant task', async () => {
-        const { noVariety } = await addFarmCrop();
-        const plan = await addPlan(noVariety.crop_variety_id, { start_date: PAST });
+        const { hiddenRow } = await addFarmCrop();
+        const plan = await addPlan(hiddenRow.crop_variety_id, { start_date: PAST });
         const nurseryRow = await addPlantingRow(plan.management_plan_id);
         const finalRow = await addPlantingRow(plan.management_plan_id);
         const task = await addTask({ due_date: daysAgo(31) });

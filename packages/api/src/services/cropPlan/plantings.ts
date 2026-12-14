@@ -1830,10 +1830,11 @@ export const editFarmCrop = async (
       if (!name) {
         throw new CropPlanError(400, 'A crop needs a name');
       }
-      const duplicate = await trx('crop')
-        .where({ farm_id, deleted: false })
-        .whereNot({ crop_id: crop.crop_id })
-        .whereRaw('lower(crop_common_name) = lower(?)', [name])
+      const duplicate = await trx('farm_crop')
+        .join('crop', 'crop.crop_id', 'farm_crop.crop_id')
+        .where({ 'farm_crop.farm_id': farm_id, 'farm_crop.deleted': false })
+        .whereNot('farm_crop.id', farm_crop_id)
+        .whereRaw('upper(trim(crop.crop_common_name)) = upper(trim(?))', [name])
         .first();
       if (duplicate) {
         throw new CropPlanError(409, 'This farm already has a crop with this name');

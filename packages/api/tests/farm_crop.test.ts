@@ -368,7 +368,7 @@ describe('Farm crop tests', () => {
     const customCropRows = () => knex('crop').where({ farm_id: farm.farm_id });
 
     describe('Catalogue crop', () => {
-      test('Should add the farm crop and its no-variety row', async () => {
+      test('Should add the farm crop and its hidden row', async () => {
         const crop = await addCatalogueCrop();
 
         const res = await postRequest({ crop_id: crop.crop_id, ...fields });
@@ -412,7 +412,7 @@ describe('Farm crop tests', () => {
     });
 
     describe('Custom crop', () => {
-      test('Should add a crop row, the farm crop and its no-variety row', async () => {
+      test('Should add a crop row, the farm crop and its hidden row', async () => {
         const crop_photo_url = 'https://example.com/ground-cherry.webp';
 
         const res = await postRequest({ name: ' Ground cherry ', crop_photo_url, ...fields });
@@ -563,7 +563,7 @@ describe('Farm crop tests', () => {
     });
 
     describe('Rollback', () => {
-      test('Should leave no farm crop when the no-variety insert fails', async () => {
+      test('Should leave no farm crop when the hidden row insert fails', async () => {
         const crop = await addCatalogueCrop();
         await mocks.crop_varietyFactory(
           { promisedFarm: Promise.resolve([farm]), promisedCrop: Promise.resolve([crop]) },

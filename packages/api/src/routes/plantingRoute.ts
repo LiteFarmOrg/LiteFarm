@@ -57,6 +57,7 @@ router.patch(
 );
 router.patch('/:id/abandon', checkScope(['delete:management_plan']), controller.abandonPlanting());
 router.post('/:id/harvest', checkScope(['add:task']), controller.logHarvest());
+router.post('/:id/mark', checkScope(['edit:task']), controller.markPlanting());
 router.post(
   '/:id/task',
   checkScope(['add:task']),

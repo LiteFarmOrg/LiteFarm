@@ -219,6 +219,18 @@ export interface LocationDetails {
   irrigation_types: { id: number; name: string; custom: boolean }[];
 }
 
+export interface MarkPlantingBody {
+  plant_task?: { complete_date: string };
+  transplant_task?: { complete_date: string; location_id?: string };
+  harvest?: {
+    task_id: number | null;
+    date: string;
+    amount: number | null;
+    last_harvest: boolean;
+    next_harvest_date: string | null;
+  };
+}
+
 export interface PlantingEdit {
   variety_id?: string | null;
   sowing_date?: string;
@@ -452,6 +464,10 @@ export const cropPlanProtoApi = api.injectEndpoints({
       query: ({ id, ...body }) => ({ url: `/planting/${id}/harvest`, method: 'POST', body }),
       invalidatesTags: ['Plantings', 'FarmCrops'],
     }),
+    markPlanting: build.mutation<ProtoPlanting, { id: number } & MarkPlantingBody>({
+      query: ({ id, ...body }) => ({ url: `/planting/${id}/mark`, method: 'POST', body }),
+      invalidatesTags: ['Plantings', 'FarmCrops'],
+    }),
     editPlanting: build.mutation<ProtoPlanting, { id: number } & PlantingEdit>({
       query: ({ id, ...body }) => ({ url: `/planting/${id}`, method: 'PATCH', body }),
       invalidatesTags: ['Plantings', 'FarmCrops'],
@@ -510,6 +526,7 @@ export const {
   useDeleteFarmCropMutation,
   useDeleteVarietyMutation,
   useLogHarvestMutation,
+  useMarkPlantingMutation,
   useGetPlanAheadOptionsQuery,
   useAddPlanAheadTaskMutation,
   useEditPlantingMutation,

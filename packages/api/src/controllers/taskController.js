@@ -36,6 +36,7 @@ import AnimalBatchModel from '../models/animalBatchModel.js';
 import baseController from './baseController.js';
 import {
   assignToCompleterIfUnassigned,
+  CropPlanError,
   endPlantingsForTask,
   followConfirmedDate,
   makeNextPerennialHarvest,
@@ -1429,6 +1430,102 @@ function canCompleteTask(assigneeUserId, assigneeRoleId, userId, userRoleId) {
   const isAdmin = adminRoles.includes(userRoleId);
   // 4 is worker without account aka pseudo user
   return assigneeUserId === userId || (assigneeRoleId === 4 && isAdmin);
+}
+
+export async function completeCropTaskInTransaction(
+  trx,
+  { farm_id, user_id, task_id, typeOfTask, task, last_harvest, next_harvest_date },
+) {
+  checkCompleteTaskDocument(task, typeOfTask);
+  const status = await trx('task').where({ task_id, deleted: false }).first();
+  if (!status) {
+    throw new CropPlanError(400, 'Task has been deleted');
+  }
+  if (status.abandon_date) {
+    throw new CropPlanError(400, 'Task has already been abandoned');
+  }
+  const isRecompleting = !!status.complete_date;
+
+  await trx('task')
+    .where({ task_id })
+    .whereNull('assignee_user_id')
+    .update({ assignee_user_id: user_id, updated_by_user_id: user_id });
+  const { assignee_user_id, assignee_role_id, wage_at_moment, override_hourly_wage } = await trx(
+    'task',
+  )
+    .join('userFarm as uf', 'uf.user_id', 'task.assignee_user_id')
+    .where({ 'task.task_id': task_id, 'uf.farm_id': farm_id })
+    .first(
+      'task.assignee_user_id',
+      'uf.role_id as assignee_role_id',
+      'task.wage_at_moment',
+      'task.override_hourly_wage',
+    );
+  const { role_id } = await trx('userFarm').where({ user_id, farm_id }).first('role_id');
+  if (!canCompleteTask(assignee_user_id, assignee_role_id, user_id, role_id)) {
+    throw new CropPlanError(403, "Not authorized to complete other people's task");
+  }
+  const finalWage = { wage_at_moment: override_hourly_wage ? wage_at_moment : null };
+  if (!override_hourly_wage) {
+    const { wage } = await trx('userFarm')
+      .where({ user_id: assignee_user_id, farm_id })
+      .first('wage');
+    finalWage.wage_at_moment = wage?.amount;
+  }
+
+  const data = { ...task, owner_user_id: user_id };
+  if (isRecompleting) {
+    data.revision_date = new Date().toISOString();
+    data.revised_by_user_id = assignee_user_id;
+  }
+  await updateTaskWithCompletedData(
+    trx,
+    user_id,
+    task_id,
+    data,
+    finalWage,
+    getNonModifiable(typeOfTask),
+    typeOfTask === 'harvest_task' ? undefined : typeOfTask,
+    isRecompleting,
+  );
+  await patchManagementPlanStartDate(
+    trx,
+    { params: { task_id }, auth: { user_id } },
+    typeOfTask,
+    task,
+  );
+
+  if (typeOfTask === 'plant_task' || typeOfTask === 'transplant_task') {
+    await followConfirmedDate(trx, user_id, task_id, typeOfTask, task.complete_date);
+  }
+  if (typeOfTask === 'harvest_task') {
+    if (last_harvest) {
+      await endPlantingsForTask(trx, user_id, task_id, task.complete_date, false);
+    }
+    if (!isRecompleting) {
+      await makeNextPerennialHarvest(trx, user_id, task_id, next_harvest_date);
+    }
+  }
+  return { assignee_user_id, isRecompleting };
+}
+
+export async function notifyCropTaskCompleted(
+  farm_id,
+  user_id,
+  task_id,
+  { assignee_user_id, isRecompleting },
+) {
+  const { task_translation_key } = await TaskModel.getTaskType(task_id);
+  await sendTaskNotification(
+    [assignee_user_id],
+    user_id,
+    task_id,
+    isRecompleting
+      ? TaskNotificationTypes.TASK_RECOMPLETED_BY_OTHER_USER
+      : TaskNotificationTypes.TASK_COMPLETED_BY_OTHER_USER,
+    task_translation_key,
+    farm_id,
+  );
 }
 
 export default taskController;

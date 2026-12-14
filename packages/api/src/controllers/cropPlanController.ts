@@ -17,6 +17,7 @@ import { NextFunction, Response } from 'express';
 import { transaction } from 'objection';
 import knex from '../util/knex.js';
 import managementPlanController from './managementPlanController.js';
+import { completeCropTaskInTransaction, notifyCropTaskCompleted } from './taskController.js';
 import {
   addFarmCrop,
   addVariety,
@@ -61,6 +62,18 @@ const sendError = (res: Response, error: unknown) => {
     error: (error as Error).message ?? error,
     stack: (error as Error).stack?.split('\n').slice(0, 4),
   });
+};
+
+type MarkBody = {
+  plant_task?: { complete_date: string };
+  transplant_task?: { complete_date: string; location_id?: string };
+  harvest?: {
+    task_id?: number | null;
+    date: string;
+    amount?: number | null;
+    last_harvest?: boolean;
+    next_harvest_date?: string | null;
+  };
 };
 
 const cropPlanController = {
@@ -200,6 +213,117 @@ const cropPlanController = {
         );
         const [farmCrop] = await getFarmCrops(farm_id, [id]);
         return res.status(200).json(farmCrop);
+      } catch (error) {
+        return sendError(res, error);
+      }
+    };
+  },
+
+  markPlanting() {
+    return async (
+      req: LiteFarmRequest<unknown, { id: string }, unknown, MarkBody>,
+      res: Response,
+    ) => {
+      try {
+        const farm_id = req.headers.farm_id!;
+        const user_id = req.auth!.user_id!;
+        const id = Number(req.params.id);
+        const [planting] = await getPlantings(farm_id, { ids: [id] });
+        if (!planting) {
+          throw new CropPlanError(404, 'Planting not found');
+        }
+        const openTask = (type: string, task_id?: number | null) =>
+          planting.tasks.find(
+            (task) =>
+              task.type === type &&
+              !task.completed &&
+              !task.abandoned &&
+              (task_id == null || task.task_id === task_id),
+          );
+        const { plant_task, transplant_task, harvest } = req.body;
+        if (!plant_task && !transplant_task && !harvest) {
+          throw new CropPlanError(400, 'Nothing to mark');
+        }
+        const plantTask = plant_task && openTask('PLANT_TASK');
+        const transplantTask = transplant_task && openTask('TRANSPLANT_TASK');
+        const harvestTask = harvest?.task_id ? openTask('HARVEST_TASK', harvest.task_id) : null;
+        if (
+          (plant_task && !plantTask) ||
+          (transplant_task && !transplantTask) ||
+          (harvest?.task_id && !harvestTask)
+        ) {
+          throw new CropPlanError(409, 'That task is not open on this planting');
+        }
+        const completed = await transaction(knex, async (trx) => {
+          const done: { task_id: number; assignee_user_id: string; isRecompleting: boolean }[] = [];
+          const complete = async (
+            task_id: number,
+            typeOfTask: 'plant_task' | 'transplant_task' | 'harvest_task',
+            extra: {
+              task: Record<string, unknown>;
+              last_harvest?: boolean;
+              next_harvest_date?: string | null;
+            },
+          ) =>
+            done.push({
+              task_id,
+              ...(await completeCropTaskInTransaction(trx, {
+                farm_id,
+                user_id,
+                task_id,
+                typeOfTask,
+                task: extra.task,
+                last_harvest: extra.last_harvest ?? false,
+                next_harvest_date: extra.next_harvest_date ?? null,
+              })),
+            });
+          if (plant_task) {
+            await complete(plantTask!.task_id, 'plant_task', {
+              task: { complete_date: plant_task.complete_date },
+            });
+          }
+          if (transplant_task) {
+            if (
+              transplant_task.location_id &&
+              transplant_task.location_id !== planting.final.location_id
+            ) {
+              await editPlanting(trx as never, user_id, farm_id, id, {
+                final: {
+                  location_id: transplant_task.location_id,
+                  share_percent: planting.final.share_percent ?? 100,
+                },
+                location_change: 'CORRECTION',
+              });
+            }
+            await complete(transplantTask!.task_id, 'transplant_task', {
+              task: { complete_date: transplant_task.complete_date },
+            });
+          }
+          if (harvest && harvestTask) {
+            await complete(harvestTask.task_id, 'harvest_task', {
+              task: {
+                complete_date: harvest.date,
+                ...(harvest.amount && {
+                  harvest_task: {
+                    task_id: harvestTask.task_id,
+                    actual_quantity: harvest.amount,
+                    actual_quantity_unit: 'kg',
+                  },
+                }),
+              },
+              last_harvest: harvest.last_harvest,
+              next_harvest_date: harvest.next_harvest_date,
+            });
+          } else if (harvest) {
+            await logHarvest(trx as never, user_id, farm_id, id, harvest);
+          }
+          return done;
+        });
+        for (const { task_id, ...result } of completed) {
+          await notifyCropTaskCompleted(farm_id, user_id, task_id, result);
+        }
+        const [updated] = await getPlantings(farm_id, { ids: [id] });
+        return res.status(200).json(updated);
       } catch (error) {
         return sendError(res, error);
       }

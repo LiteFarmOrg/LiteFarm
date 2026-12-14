@@ -23,11 +23,10 @@ import {
   useSetSeedlingLocationMutation,
   useCompleteTaskMutation,
   useDeletePlantingMutation,
-  useEditPlantingMutation,
   useGetFarmCropsQuery,
   useGetPlantingQuery,
   useGetPlantingsQuery,
-  useLogHarvestMutation,
+  useMarkPlantingMutation,
 } from '../../store/api/cropPlanProtoApi';
 import PlanAheadSheet, { PLAN_AHEAD, PLAN_AHEAD_HARVEST } from './PlanAheadSheet';
 import EditDetailsSheet from './EditDetailsSheet';
@@ -139,7 +138,7 @@ export default function PlantingPage() {
   const [setSeedlingLocation, { isLoading: savingSeedling }] = useSetSeedlingLocationMutation();
   const [completeTask, { isLoading: completing }] = useCompleteTaskMutation();
   const [abandonPlanting, { isLoading: abandoning }] = useAbandonPlantingMutation();
-  const [logHarvest, { isLoading: logging }] = useLogHarvestMutation();
+  const [markPlanting, { isLoading: marking }] = useMarkPlantingMutation();
   const [deletePlanting, { isLoading: deleting }] = useDeletePlantingMutation();
 
   const [dialog, setDialog] = useState<
@@ -153,7 +152,6 @@ export default function PlantingPage() {
   });
   const [tickedForUpdate, setTickedForUpdate] = useState(false);
   const [markLocation, setMarkLocation] = useState('');
-  const [editPlanting, { isLoading: moving }] = useEditPlantingMutation();
   const [planAhead, setPlanAhead] = useState<
     (typeof PLAN_AHEAD)[number] | typeof PLAN_AHEAD_HARVEST | null
   >(null);
@@ -273,39 +271,6 @@ export default function PlantingPage() {
   const setMarkDate = (stage: MarkStage) => (value: string) =>
     setMarkDates((dates) => ({ ...dates, [stage]: value }));
 
-  const saveHarvestSection = async () => {
-    const date = markDates.harvest;
-    const next_harvest_date = makesNextHarvest ? nextHarvestValue : null;
-    if (!completesHarvestTask) {
-      const result = await logHarvest({
-        id,
-        date,
-        amount: amount ? Number(amount) : null,
-        last_harvest: !perennial && lastHarvest,
-        next_harvest_date,
-      });
-      if ('error' in result) {
-        setError(errorText(result.error));
-        return false;
-      }
-      return true;
-    }
-    const task: Record<string, unknown> = { complete_date: date };
-    if (amount) {
-      task.harvest_task = {
-        task_id: harvest!.task_id,
-        actual_quantity: Number(amount),
-        actual_quantity_unit: 'kg',
-      };
-    }
-    return run('harvest_task', harvest!.task_id, {
-      task,
-      harvest_uses: [],
-      last_harvest: !perennial && lastHarvest,
-      next_harvest_date,
-    });
-  };
-
   const saveSheet = async () => {
     setError('');
     if (sections.some((stage) => stage !== 'harvest' && markDates[stage] > today())) {
@@ -316,37 +281,30 @@ export default function PlantingPage() {
       setError('The next harvest comes after this one.');
       return;
     }
-    for (const [index, stage] of sections.entries()) {
-      let ok: boolean;
-      if (stage === 'harvest') {
-        ok = await saveHarvestSection();
-      } else {
-        if (
-          stage === 'transplant_task' &&
-          markLocation &&
-          markLocation !== planting.final.location_id
-        ) {
-          const result = await editPlanting({
-            id,
-            final: {
-              location_id: markLocation,
-              share_percent: planting.final.share_percent ?? 100,
-            },
-            location_change: 'CORRECTION',
-          });
-          if ('error' in result) {
-            setError(errorText(result.error));
-            setSections(sections.slice(index));
-            return;
-          }
-        }
-        const task = taskOf(stage === 'plant_task' ? 'PLANT_TASK' : 'TRANSPLANT_TASK')!;
-        ok = await run(stage, task.task_id, { complete_date: markDates[stage] });
-      }
-      if (!ok) {
-        setSections(sections.slice(index));
-        return;
-      }
+    const result = await markPlanting({
+      id,
+      ...(sections.includes('plant_task') && {
+        plant_task: { complete_date: markDates.plant_task },
+      }),
+      ...(sections.includes('transplant_task') && {
+        transplant_task: {
+          complete_date: markDates.transplant_task,
+          ...(markLocation && { location_id: markLocation }),
+        },
+      }),
+      ...(sections.includes('harvest') && {
+        harvest: {
+          task_id: completesHarvestTask ? harvest!.task_id : null,
+          date: markDates.harvest,
+          amount: amount ? Number(amount) : null,
+          last_harvest: !perennial && lastHarvest,
+          next_harvest_date: makesNextHarvest ? nextHarvestValue : null,
+        },
+      }),
+    });
+    if ('error' in result) {
+      setError(errorText(result.error));
+      return;
     }
     if (sections.includes('harvest') && perennial) {
       toast(
@@ -1101,7 +1059,7 @@ export default function PlantingPage() {
             <button
               className={clsx(styles.btn, styles.primary, styles.md)}
               onClick={saveSheet}
-              disabled={completing || moving || logging}
+              disabled={marking}
               data-testid={sections.includes('harvest') ? 'save-harvest' : 'confirm-mark'}
             >
               {sections.includes('harvest') ? 'Save harvest' : 'Confirm'}

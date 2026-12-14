@@ -87,7 +87,7 @@
     "react-icons": "^4.7.1",
     "react-jwt": "^1.1.8",
     "react-redux": "^7.2.9",
-    "react-router-dom": "^6.30.2",
+    "react-router-dom": "^6.30.6",
     "react-select": "^5.7.0",
     "react-table": "^6.11.5",
     "recharts": "^2.1.16",

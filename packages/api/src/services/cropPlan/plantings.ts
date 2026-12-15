@@ -2501,8 +2501,17 @@ export const editPlanting = async (
   const rows = plan.crop_management_plan.planting_management_plans as unknown as PlanPmpRow[];
   const pmpIds = rows.map((row) => row.planting_management_plan_id);
   const finalPmp = getFinalPmp(plan);
-  const taskOf = (type: string) => planting.tasks.find((task) => task.type === type);
+  const taskOf = (type: string) =>
+    type === 'HARVEST_TASK'
+      ? planting.tasks.find((task) => task.type === type && !task.completed && !task.abandoned)
+      : planting.tasks.find((task) => task.type === type);
   const today = await getFarmToday(farm_id);
+  const perennial = Boolean(
+    await knex
+      .from(perennialPlanIds().as('perennial'))
+      .where('management_plan_id', planting_id)
+      .first(),
+  );
 
   if (body.variety_id !== undefined) {
     const farmCrop = (await getFarmCropRows(farm_id)).find(
@@ -2562,7 +2571,10 @@ export const editPlanting = async (
   const dueDates: [string, string | null | undefined][] = [
     ['PLANT_TASK', sowing],
     ['TRANSPLANT_TASK', transplant],
-    [planting.cover_crop ? 'TERMINATION_TASK' : 'HARVEST_TASK', end],
+    [
+      planting.cover_crop ? 'TERMINATION_TASK' : 'HARVEST_TASK',
+      perennial && body.harvest_date === undefined ? undefined : end,
+    ],
   ];
   const ownTasks = (
     await ownOpenUnassignedTasks(
@@ -2573,7 +2585,8 @@ export const editPlanting = async (
   ).map((task: { task_id: number }) => task.task_id);
   for (const [type, date] of dueDates) {
     const task = taskOf(type);
-    if (date && task && ownTasks.includes(task.task_id)) {
+    const movesAssigned = perennial && type === 'HARVEST_TASK' && body.harvest_date !== undefined;
+    if (date && task && (ownTasks.includes(task.task_id) || (movesAssigned && !task.completed))) {
       await trx('task')
         .where({ task_id: task.task_id })
         .update({ due_date: date, ...audit(user_id) });

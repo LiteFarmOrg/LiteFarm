@@ -66,13 +66,22 @@ export default function EditDetailsSheet({
     (task) => task.type === 'TRANSPLANT_TASK' && task.completed,
   );
   const inFinalLocation = planting.status === 'ACTIVE' && (!transplanted || transplantDone);
+  const perennial = farmCrop?.lifecycle === 'PERENNIAL';
+  const nextHarvestTask = planting.tasks.find(
+    (task) => task.type === 'HARVEST_TASK' && !task.completed && !task.abandoned,
+  );
+  const shownEnd = day(
+    planting.cover_crop
+      ? planting.termination_date
+      : perennial
+        ? (nextHarvestTask?.due_date ?? planting.harvest_date)
+        : planting.harvest_date,
+  );
 
   const [variety, setVariety] = useState(planting.variety_id ?? NO_VARIETY);
   const [sowing, setSowing] = useState(day(startOf(planting)));
   const [transplant, setTransplant] = useState(day(planting.transplant_date));
-  const [end, setEnd] = useState(
-    day(planting.cover_crop ? planting.termination_date : planting.harvest_date),
-  );
+  const [end, setEnd] = useState(shownEnd);
   const [nursery, setNursery] = useState(planting.nursery?.location_id ?? '');
   const [location, setLocation] = useState(planting.final.location_id ?? '');
   const [share, setShare] = useState(String(planting.final.share_percent ?? 100));
@@ -110,7 +119,7 @@ export default function EditDetailsSheet({
       sowingDate,
       transplantDate,
     );
-    if (!planting.cover_crop && estimate) {
+    if (!planting.cover_crop && !perennial && estimate) {
       setEnd(estimate);
     }
   };
@@ -121,7 +130,7 @@ export default function EditDetailsSheet({
       if (transplant) {
         setTransplant(addDays(transplant, shift));
       }
-      if (end) {
+      if (end && !perennial) {
         setEnd(addDays(end, shift));
       }
     }
@@ -151,7 +160,7 @@ export default function EditDetailsSheet({
     if (planting.cover_crop && end !== day(planting.termination_date)) {
       body.termination_date = end;
     }
-    if (!planting.cover_crop && end !== day(planting.harvest_date)) {
+    if (!planting.cover_crop && end !== shownEnd) {
       body.harvest_date = end || null;
     }
     if (
@@ -346,15 +355,19 @@ export default function EditDetailsSheet({
       </div>
       <div className={styles.field}>
         <label className={styles.lab}>
-          {planting.cover_crop ? 'Termination date' : 'Estimated harvest'}
+          {planting.cover_crop
+            ? 'Termination date'
+            : perennial
+              ? 'Next harvest'
+              : 'Estimated harvest'}
         </label>
         <DateInput value={end} onChange={setEnd} testId="edit-end" />
-        {!planting.cover_crop && (
+        {!planting.cover_crop && !perennial && (
           <p className={styles.help}>
             {days != null
-              ? `${days} days to harvest · from ${
+              ? `Estimated from ${
                   varietyId ? varietyName(farmCrop, varietyId) : cropName(farmCrop)
-                }. Shown, not edited here.`
+                }'s ${days} days to harvest.`
               : 'Neither the crop nor the variety has days to harvest.'}
           </p>
         )}

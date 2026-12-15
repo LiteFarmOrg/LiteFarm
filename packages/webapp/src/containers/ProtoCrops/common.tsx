@@ -166,12 +166,12 @@ export const CropThumb = ({
   name: string;
   className?: string;
 }) => {
-  const [failed, setFailed] = useState(false);
-  if (!src || failed) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  if (!src || failedSrc === src) {
     return <span className={className ?? styles.thumb}>{name.trim().charAt(0).toUpperCase()}</span>;
   }
   return (
-    <img src={src} alt="" className={className ?? styles.thumb} onError={() => setFailed(true)} />
+    <img src={src} alt="" className={className ?? styles.thumb} onError={() => setFailedSrc(src)} />
   );
 };
 

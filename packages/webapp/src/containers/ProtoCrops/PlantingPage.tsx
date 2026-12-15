@@ -694,9 +694,9 @@ export default function PlantingPage() {
             </div>
             {perennial && planting.status === 'ACTIVE' && (
               <ForUx>
-                Most perennial plantings in LiteFarm have one Harvest task at a time. Some farmers
-                plan several pickings ahead, often a few weeks apart: about 360 perennial plantings
-                had several harvests added on the same day. Should + Harvest be here?
+                Shall we add + Harvest, to plan another picking ahead? 76 perennial plantings in
+                LiteFarm have had two Harvest tasks open at once, but more than two thirds of them
+                were SPG.
               </ForUx>
             )}
           </>

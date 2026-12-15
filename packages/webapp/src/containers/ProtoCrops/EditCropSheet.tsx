@@ -125,7 +125,7 @@ export default function EditCropSheet({
             type="text"
             inputMode="decimal"
             value={hsCode}
-            onChange={(event) => setHsCode(event.target.value)}
+            onChange={(event) => setHsCode(event.target.value.replace(/[^\d.]/g, ''))}
             data-testid="edit-crop-hs-code"
           />
         </div>

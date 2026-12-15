@@ -114,7 +114,6 @@ export const formatFarmCrop = (
   hs_code_id: farmCrop.hs_code_id,
   needs_transplant: farmCrop.crop.needs_transplant,
   transplant_days: farmCrop.crop.transplant_days,
-  archived: farmCrop.archived_at !== null,
   archived_at: farmCrop.archived_at?.toISOString() ?? null,
   varieties: cropVarieties
     .map(mapCropVarietyToVariety)

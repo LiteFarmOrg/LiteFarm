@@ -181,9 +181,16 @@ export default function PlantingPage() {
   const harvestDates = planting.tasks
     .filter((task) => task.type === 'HARVEST_TASK' && task.completed && task.complete_date)
     .map((task) => task.complete_date!.slice(0, 10));
+  const earlyFirstHarvest =
+    perennial &&
+    Boolean(open(harvest)) &&
+    !harvestDates.length &&
+    (harvest!.due_date ?? '').slice(0, 10) > markDates.harvest;
   const completesHarvestTask =
     Boolean(open(harvest)) &&
-    (!perennial || (harvest!.due_date ?? '').slice(0, 10) <= markDates.harvest);
+    (!perennial ||
+      !harvestDates.length ||
+      (harvest!.due_date ?? '').slice(0, 10) <= markDates.harvest);
   const makesNextHarvest = perennial && (!open(harvest) || completesHarvestTask);
   const nextHarvestValue = nextHarvest ?? defaultNextHarvest(harvestDates, markDates.harvest);
   const termination = taskOf('TERMINATION_TASK');
@@ -976,6 +983,12 @@ export default function PlantingPage() {
                           ? 'The same gap as between the last two harvests. Change it if you expect it sooner or later.'
                           : 'A year after this one. Change it if you expect it sooner.'}
                       </p>
+                      {earlyFirstHarvest && (
+                        <ForUx>
+                          A harvest before the expected first harvest closes the first Harvest task
+                          and asks when the next one is. Is that right?
+                        </ForUx>
+                      )}
                     </div>
                   )}
                   {perennial ? (

@@ -34,6 +34,7 @@ import {
   getPlanAheadTaskRequest,
   type PlanAheadBody,
   getPlantings,
+  firstPerennialHarvestTaskId,
   logHarvest,
   logPlantings,
   type LogBody,
@@ -246,7 +247,13 @@ const cropPlanController = {
         }
         const plantTask = plant_task && openTask('PLANT_TASK');
         const transplantTask = transplant_task && openTask('TRANSPLANT_TASK');
-        const harvestTask = harvest?.task_id ? openTask('HARVEST_TASK', harvest.task_id) : null;
+        const firstHarvestId =
+          harvest && !harvest.task_id ? await firstPerennialHarvestTaskId(planting) : null;
+        const harvestTask = harvest?.task_id
+          ? openTask('HARVEST_TASK', harvest.task_id)
+          : firstHarvestId
+            ? openTask('HARVEST_TASK', firstHarvestId)
+            : null;
         if (
           (plant_task && !plantTask) ||
           (transplant_task && !transplantTask) ||
@@ -336,16 +343,49 @@ const cropPlanController = {
         unknown,
         { id: string },
         unknown,
-        { date: string; amount?: number | null; last_harvest?: boolean }
+        {
+          date: string;
+          amount?: number | null;
+          last_harvest?: boolean;
+          next_harvest_date?: string | null;
+        }
       >,
       res: Response,
     ) => {
       try {
         const farm_id = req.headers.farm_id!;
+        const user_id = req.auth!.user_id!;
         const id = Number(req.params.id);
-        await transaction(knex, (trx) =>
-          logHarvest(trx as never, req.auth!.user_id!, farm_id, id, req.body),
-        );
+        const [current] = await getPlantings(farm_id, { ids: [id] });
+        const firstHarvestId = current ? await firstPerennialHarvestTaskId(current) : null;
+        if (firstHarvestId) {
+          const { date, amount, next_harvest_date } = req.body;
+          const result = await transaction(knex, (trx) =>
+            completeCropTaskInTransaction(trx, {
+              farm_id,
+              user_id,
+              task_id: firstHarvestId,
+              typeOfTask: 'harvest_task',
+              task: {
+                complete_date: date,
+                ...(amount && {
+                  harvest_task: {
+                    task_id: firstHarvestId,
+                    actual_quantity: amount,
+                    actual_quantity_unit: 'kg',
+                  },
+                }),
+              },
+              last_harvest: false,
+              next_harvest_date: next_harvest_date ?? null,
+            }),
+          );
+          await notifyCropTaskCompleted(farm_id, user_id, firstHarvestId, result);
+        } else {
+          await transaction(knex, (trx) =>
+            logHarvest(trx as never, user_id, farm_id, id, req.body),
+          );
+        }
         const [planting] = await getPlantings(farm_id, { ids: [id] });
         return res.status(201).json(planting);
       } catch (error) {

@@ -1030,6 +1030,26 @@ const perennialPlanIds = () =>
     .whereRaw("coalesce(fc.lifecycle, crop.lifecycle) = 'PERENNIAL'")
     .select('mp.management_plan_id');
 
+export const firstPerennialHarvestTaskId = async (
+  planting: PlantingWithTasks,
+): Promise<number | null> => {
+  const harvests = planting.tasks.filter((task) => task.type === 'HARVEST_TASK');
+  if (harvests.some((task) => task.completed)) {
+    return null;
+  }
+  const firstOpen = harvests
+    .filter((task) => !task.abandoned)
+    .sort((a, b) => (a.due_date ?? '').localeCompare(b.due_date ?? ''))[0];
+  if (!firstOpen) {
+    return null;
+  }
+  const perennial = await knex
+    .from(perennialPlanIds().as('perennial'))
+    .where('management_plan_id', planting.id)
+    .first();
+  return perennial ? firstOpen.task_id : null;
+};
+
 export const endPlantingsForTask = async (
   trx: Transaction,
   user_id: string,

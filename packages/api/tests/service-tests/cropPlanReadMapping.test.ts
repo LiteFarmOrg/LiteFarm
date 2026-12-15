@@ -124,8 +124,8 @@ describe('mapCropVarietyToVariety', () => {
     });
   });
 
-  test('keeps a variety with no name as null', () => {
-    expect(mapCropVarietyToVariety({ ...romaine, crop_variety_name: null })?.name).toBeNull();
+  test('keeps a variety with an empty name as empty', () => {
+    expect(mapCropVarietyToVariety({ ...romaine, crop_variety_name: '' })?.name).toBe('');
   });
 });
 

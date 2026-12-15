@@ -49,7 +49,7 @@ export interface PlantingLocation {
 
 export interface Variety {
   id: string;
-  name: string | null;
+  name: string;
   days_to_harvest: number | null;
 }
 

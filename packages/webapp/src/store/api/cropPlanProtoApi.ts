@@ -84,7 +84,6 @@ export interface ProtoPlanting {
   starting_from: LogStartingFrom;
   nursery: ProtoPlantingLocation | null;
   final: ProtoPlantingLocation;
-  planted_together_with: number[];
   tasks: ProtoPlantingTask[];
   needs_update: NeedsUpdateStage | null;
 }

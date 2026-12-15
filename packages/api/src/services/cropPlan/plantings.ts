@@ -20,7 +20,6 @@ import CropVarietyModel from '../../models/cropVarietyModel.js';
 import FarmCropModel from '../../models/farmCropModel.js';
 import FarmModel from '../../models/farmModel.js';
 import FieldWorkTypeModel from '../../models/fieldWorkTypeModel.js';
-import ManagementPlanGroupModel from '../../models/managementPlanGroupModel.js';
 import ManagementPlanModel from '../../models/managementPlanModel.js';
 import TaskModel from '../../models/taskModel.js';
 import TaskTypeModel from '../../models/taskTypeModel.js';
@@ -63,8 +62,8 @@ const getCropVarietyRows = async (farm_id: string): Promise<CropVarietyRow[]> =>
 
 const getPlanRows = async (
   farm_id: string,
-  filter: { crop_id?: number; management_plan_ids?: number[]; group_ids?: string[] } = {},
-): Promise<(ManagementPlanRow & { management_plan_group_id: string | null })[]> => {
+  filter: { crop_id?: number; management_plan_ids?: number[] } = {},
+): Promise<ManagementPlanRow[]> => {
   const varietyIds = knex('crop_variety')
     .select('crop_variety_id')
     .where({ farm_id, deleted: false })
@@ -76,31 +75,14 @@ const getPlanRows = async (
   /* @ts-expect-error known issue with models */
   const query = ManagementPlanModel.query()
     .withGraphFetched(
-      '[crop_variety, crop_management_plan.planting_management_plans.transplant_task.task, management_plan_group]',
+      '[crop_variety, crop_management_plan.planting_management_plans.transplant_task.task]',
     )
     .where('management_plan.deleted', false)
     .whereIn('management_plan.crop_variety_id', varietyIds);
   if (filter.management_plan_ids) {
     query.whereIn('management_plan.management_plan_id', filter.management_plan_ids);
   }
-  if (filter.group_ids) {
-    query.whereIn('management_plan.management_plan_group_id', filter.group_ids);
-  }
-  const rows = await query;
-  return rows.map(
-    (
-      row: ManagementPlanRow & {
-        management_plan_group_id: string | null;
-        management_plan_group?: { repetition_count: number | null };
-      },
-    ) => ({
-      ...row,
-      management_plan_group_id:
-        row.management_plan_group && row.management_plan_group.repetition_count === null
-          ? row.management_plan_group_id
-          : null,
-    }),
-  );
+  return query;
 };
 
 export interface PlantingTask {
@@ -349,35 +331,9 @@ export const getPlantings = async (
     crop_id = farmCrop.crop_id;
   }
   const rows = await getPlanRows(farm_id, { crop_id, management_plan_ids: filter.ids });
-  const groupIds = [
-    ...new Set(rows.map((row) => row.management_plan_group_id).filter((id): id is string => !!id)),
-  ];
-  const siblings = groupIds.length ? await getPlanRows(farm_id, { group_ids: groupIds }) : [];
-  const allRows = [
-    ...rows,
-    ...siblings.filter(
-      (sibling) => !rows.some((row) => row.management_plan_id === sibling.management_plan_id),
-    ),
-  ];
   const today = await getFarmToday(farm_id);
-  const groupOf = new Map(
-    allRows.map((row) => [row.management_plan_id, row.management_plan_group_id]),
-  );
-  const plantings = mapManagementPlansToPlantings(allRows, farmCrops, today)
-    .filter((planting) => rows.some((row) => row.management_plan_id === planting.id))
-    .map((planting) => ({
-      ...planting,
-      planted_together_with: groupOf.get(planting.id)
-        ? allRows
-            .filter(
-              (other) =>
-                other.management_plan_group_id === groupOf.get(planting.id) &&
-                other.management_plan_id !== planting.id,
-            )
-            .map((other) => other.management_plan_id)
-        : [],
-    }));
-  return withTasks(allRows, plantings, today);
+  const plantings = mapManagementPlansToPlantings(rows, farmCrops, today);
+  return withTasks(rows, plantings, today);
 };
 
 const countStatuses = (statuses: PlantingStatus[], needsUpdate: number) => ({
@@ -684,13 +640,6 @@ export const createPlantings = async (
     finals.map((final) => final.share_percent),
   );
 
-  let management_plan_group_id: string | null = null;
-  if (body.variety_ids.length > 1) {
-    /* @ts-expect-error known issue with models */
-    const group = await ManagementPlanGroupModel.query(trx).context({ user_id }).insert({});
-    management_plan_group_id = group.management_plan_group_id;
-  }
-
   const plantTaskType = await getTaskType(trx, 'PLANT_TASK');
   const transplantTaskType = await getTaskType(trx, 'TRANSPLANT_TASK');
   const harvestTaskType = await getTaskType(trx, 'HARVEST_TASK');
@@ -750,7 +699,6 @@ export const createPlantings = async (
           crop_variety_id: cropVariety.crop_variety_id,
           name: body.name || null,
           notes: body.notes ?? null,
-          management_plan_group_id,
           sowing_date_precision: body.sowing_date_precision ?? 'DAY',
           seed_supplier: body.seed_supplier ?? null,
           organic: body.organic ?? null,
@@ -926,12 +874,6 @@ export const logPlantings = async (
     body.variety_ids.map(() => null),
   );
 
-  let management_plan_group_id: string | null = null;
-  if (body.variety_ids.length * locationIds.length > 1) {
-    /* @ts-expect-error known issue with models */
-    const group = await ManagementPlanGroupModel.query(trx).context({ user_id }).insert({});
-    management_plan_group_id = group.management_plan_group_id;
-  }
   const harvestTaskType = await getTaskType(trx, 'HARVEST_TASK');
   const is_seed = body.starting_from === 'NOT_SURE' ? null : body.starting_from !== 'SEEDLING';
 
@@ -960,7 +902,6 @@ export const logPlantings = async (
           {
             crop_variety_id: cropVariety.crop_variety_id,
             name: null,
-            management_plan_group_id,
             start_date: body.sowing_date,
             complete_date: harvestedOn,
             sowing_date_precision: body.sowing_date ? (body.sowing_date_precision ?? 'DAY') : 'DAY',

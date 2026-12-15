@@ -25,7 +25,6 @@ import {
   useDeletePlantingMutation,
   useGetFarmCropsQuery,
   useGetPlantingQuery,
-  useGetPlantingsQuery,
   useMarkPlantingMutation,
 } from '../../store/api/cropPlanProtoApi';
 import PlanAheadSheet, { PLAN_AHEAD, PLAN_AHEAD_HARVEST } from './PlanAheadSheet';
@@ -131,9 +130,6 @@ export default function PlantingPage() {
   const { data: planting, isLoading, isFetching } = useGetPlantingQuery(id);
   const { data: farmCrops = [] } = useGetFarmCropsQuery();
   const farmCrop = farmCrops.find((crop) => crop.id === planting?.farm_crop_id);
-  const { data: siblings = [] } = useGetPlantingsQuery(planting?.farm_crop_id ?? 0, {
-    skip: !planting,
-  });
   const { cropland, nameOf } = useCroplandLocations();
   const [setSeedlingLocation, { isLoading: savingSeedling }] = useSetSeedlingLocationMutation();
   const [completeTask, { isLoading: completing }] = useCompleteTaskMutation();
@@ -370,7 +366,6 @@ export default function PlantingPage() {
     : undefined;
   const days = variety?.days_to_harvest ?? farmCrop?.days_to_harvest;
   const daysFrom = variety?.days_to_harvest != null ? variety.name : cropName(farmCrop);
-  const together = siblings.filter((other) => planting.planted_together_with.includes(other.id));
   const title = plantingName(farmCrop, planting.variety_id);
   const where = `${nameOf(planting.final.location_id)} · ${pct(planting.final.share_percent)}`;
   const planned = planting.status === 'PLANNED';
@@ -714,26 +709,6 @@ export default function PlantingPage() {
           nameOf={nameOf}
         />
       </div>
-
-      {together.length > 0 && (
-        <>
-          <p className={styles.togetherNote}>
-            Planned together with{' '}
-            {new Intl.ListFormat('en', { type: 'conjunction' }).format(
-              together.map((other) => varietyName(farmCrop, other.variety_id)),
-            )}
-            . Edits here change this planting only.
-          </p>
-          <FigmaVsUx>
-            <FigmaLink node="85809:88782">Figma F2.7</FigmaLink> shows which plantings were planned
-            together; the <UxLink /> doesn&apos;t
-          </FigmaVsUx>
-          <ForUx>
-            Does the planting page show which plantings were planned together, and does the task
-            list group their tasks (<FigmaLink node="85809:88837">Figma F2.8</FigmaLink>)?
-          </ForUx>
-        </>
-      )}
 
       {planAhead && (
         <PlanAheadSheet

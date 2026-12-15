@@ -30,7 +30,7 @@ export interface AddFarmCropBody {
   crop_photo_url?: string | null;
 
   // Sent for both custom and catalogue crops
-  lifecycle?: CropLifecycleType | null;
+  lifecycle?: CropLifecycleType;
   can_be_cover_crop?: boolean;
   days_to_harvest?: number | null;
 }
@@ -39,6 +39,7 @@ export interface EditFarmCropBody {
   can_be_cover_crop?: boolean;
   days_to_harvest?: number | null;
   hs_code_id?: string | number | null;
+  lifecycle?: CropLifecycleType;
   name?: string | null;
   crop_photo_url?: string | null;
   genus?: string | null;
@@ -160,7 +161,11 @@ export function checkEditFarmCrop() {
   ) => {
     try {
       const { farm_id } = req.headers;
-      const { name, genus, species, days_to_harvest, hs_code_id } = req.body;
+      const { name, genus, species, days_to_harvest, hs_code_id, lifecycle } = req.body;
+
+      if (lifecycle !== undefined && !Object.values(CropLifecycleType).includes(lifecycle)) {
+        return res.status(400).json({ error: 'lifecycle must be ANNUAL or PERENNIAL' });
+      }
 
       /* @ts-expect-error known issue with models */
       const farmCrop: FarmCropWithCrop = await FarmCropModel.query()
@@ -191,7 +196,10 @@ export function checkEditFarmCrop() {
         req.body.hs_code_id = hsCodeDigits;
       }
 
-      if (days_to_harvest !== undefined && days_to_harvest !== farmCrop.days_to_harvest) {
+      const changesDaysToHarvest =
+        days_to_harvest !== undefined && days_to_harvest !== farmCrop.days_to_harvest;
+      const changesLifecycle = lifecycle !== undefined && lifecycle !== farmCrop.lifecycle;
+      if (changesDaysToHarvest || changesLifecycle) {
         /* @ts-expect-error known issue with models */
         const plan = await ManagementPlanModel.query()
           .whereNotDeleted()
@@ -199,9 +207,11 @@ export function checkEditFarmCrop() {
           .where({ 'crop_variety.farm_id': farm_id, 'crop_variety.crop_id': farmCrop.crop_id })
           .first();
         if (plan) {
-          return res
-            .status(409)
-            .json({ error: "Days to harvest can't change while the crop has plantings" });
+          return res.status(409).json({
+            error: changesDaysToHarvest
+              ? "Days to harvest can't change while the crop has plantings"
+              : "Lifecycle can't change while the crop has plantings",
+          });
         }
       }
 

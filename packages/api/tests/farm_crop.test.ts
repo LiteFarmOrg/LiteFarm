@@ -594,6 +594,47 @@ describe('Farm crop tests', () => {
       });
     });
 
+    describe('Lifecycle', () => {
+      test('Should change the lifecycle and copy it onto the hidden row', async () => {
+        const res = await patchRequest(farmCrop.id, { lifecycle: 'PERENNIAL' });
+
+        expect(res.status).toBe(200);
+        expect(res.body.lifecycle).toBe('PERENNIAL');
+        expect(await getVariety({ crop_id: crop.crop_id, represents_crop: true })).toMatchObject({
+          lifecycle: 'PERENNIAL',
+        });
+      });
+
+      test('Should refuse a change when the crop has a plan', async () => {
+        await addPlan(hiddenRow.crop_variety_id);
+
+        const res = await patchRequest(farmCrop.id, { lifecycle: 'PERENNIAL' });
+
+        expect(res.status).toBe(409);
+        expect(res.body).toEqual({ error: "Lifecycle can't change while the crop has plantings" });
+      });
+
+      test('Should accept the stored value when the crop has a plan', async () => {
+        await addPlan(hiddenRow.crop_variety_id);
+
+        const res = await patchRequest(farmCrop.id, { lifecycle: 'ANNUAL' });
+
+        expect(res.status).toBe(200);
+      });
+
+      test.each([null, 'BIENNIAL'])(
+        'Should refuse %s with 400 even when the crop has a plan',
+        async (lifecycle) => {
+          await addPlan(hiddenRow.crop_variety_id);
+
+          const res = await patchRequest(farmCrop.id, { lifecycle });
+
+          expect(res.status).toBe(400);
+          expect(res.body).toEqual({ error: 'lifecycle must be ANNUAL or PERENNIAL' });
+        },
+      );
+    });
+
     describe('Custom crop', () => {
       test('Should edit the crop and copy its name and photo to the hidden row', async () => {
         const variety = await addVariety(crop, {

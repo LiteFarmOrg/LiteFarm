@@ -33,7 +33,7 @@ import { getFarmToday } from './farmToday.js';
 export interface FarmCropData {
   farm_id: string;
   crop_id: number;
-  lifecycle?: CropLifecycleType | null;
+  lifecycle?: CropLifecycleType;
   can_be_cover_crop?: boolean;
   days_to_harvest?: number | null;
   hs_code_id?: string | number | null;
@@ -81,12 +81,12 @@ export const updateFarmCrop = async (
   farm_crop_id: number,
   data: EditFarmCropBody,
 ): Promise<void> => {
-  const { can_be_cover_crop, days_to_harvest, hs_code_id, name, crop_photo_url } = data;
+  const { can_be_cover_crop, days_to_harvest, hs_code_id, lifecycle, name, crop_photo_url } = data;
 
   /* @ts-expect-error known issue with models */
   const farmCrop: FarmCropRecord = await FarmCropModel.query(trx)
     .context({ user_id })
-    .patchAndFetchById(farm_crop_id, { can_be_cover_crop, days_to_harvest, hs_code_id });
+    .patchAndFetchById(farm_crop_id, { can_be_cover_crop, days_to_harvest, hs_code_id, lifecycle });
 
   /* @ts-expect-error known issue with models */
   await CropVarietyModel.query(trx)
@@ -101,6 +101,7 @@ export const updateFarmCrop = async (
       can_be_cover_crop,
       harvest_days: days_to_harvest,
       hs_code_id,
+      lifecycle,
       crop_variety_name: name,
       crop_variety_photo_url: crop_photo_url === null ? raw('DEFAULT') : crop_photo_url,
     });

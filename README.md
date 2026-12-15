@@ -66,7 +66,6 @@ In a Terminal window:
 ```
 
 2. Set up the PostgreSQL role (account) and databases. Use the `psql` client program. If an installer asks you to choose a password for the `postgres` (superuser) account, use `postgres` for consistency with the contents of `.env.default`.
-
    - On a Mac, type "psql" in the terminal to start the client.
 
      If this returns the error, "/... postgresql.plist: service already loaded..." then you need to [remove a .pid file](https://stackoverflow.com/questions/13410686/postgres-could-not-connect-to-server) that is interfering with the start of the DBMS service. On a Mac, use the terminal command, `rm /usr/local/var/postgres/postmaster.pid` then `brew services restart postgresql`.
@@ -81,7 +80,6 @@ In a Terminal window:
 
    Then exit with,
    exit;
-
    - Windows. At the Start menu, type `psql` and the search results will show "SQL Shell (psql)". In the client, execute
      each of the following commands. (The last command terminates the client session.)
 
@@ -227,41 +225,6 @@ To run [ESLint](https://eslint.org/) checks execute `pnpm lint`
 Since this is a mobile web application, webapp should be viewed in a mobile view in the browser.
 
 You can also test LiteFarm on your actual mobile device using the network address returned by `pnpm dev` when you start the webapp in development mode. As long as `VITE_API_URL` is left blank in `packages/webapp/.env`, the app will automatically route API calls to the same host on port 5001. Most of LiteFarm can be tested like this, but please note that Google SSO and some other functionality will not work over the local network.
-
-# ngrok
-
-## Use cases for ngrok
-
-Please see https://ngrok.com/ for more general information about ngrok.
-
-While not required for most developers, use cases in which we currently utilize ngrok at LiteFarm include:
-
-- Testing local changes on phones or different devices
-- Testing local changes when working with other APIs and integrations
-
-## Set up
-
-- Go to https://ngrok.com/ and sign up for an account
-- Install the ngrok CLI (on the [Getting Started](https://dashboard.ngrok.com/get-started/setup) page after signing up)
-- Create a copy of `ngrok/ngrok.default.yml` and call it `ngrok.yml`. Make sure this file is in the `ngrok` folder at the root of the repo
-- Login to your ngrok account and go to https://dashboard.ngrok.com/get-started/your-authtoken
-- Add the auth token from there in `ngrok.yml` by replacing the `?`
-
-## Commands
-
-These commands can be run from the root of the repo.
-
-- `npm run ngrok` to forward both backend and frontend ports with ngrok
-- `npm run ngrok:setup` to add the ngrok urls to the file .env files (always run after forwarding a port to ngrok)
-- `npm run ngrok:api` to forward the backend port with ngrok
-- `npm run ngrok:webapp` to forward the frontend port with ngrok
-
-_Note: Please make sure to run the commands in the following order:_
-
-- `npm run ngrok` or `npm run ngrok:api` or `npm run ngrok:webapp`
-- `npm run ngrok:setup` (in a new terminal)
-- `pnpm dev` (in a new terminal from the `packages/webapp` folder)
-- `npm run dev` (in a new terminal from the `packages/api` folder)
 
 # Docker
 

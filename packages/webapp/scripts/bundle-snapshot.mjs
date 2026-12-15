@@ -42,7 +42,6 @@ const PINNED_ENV = {
 const BLANKED_ENV = {
   VITE_DEV_BUCKET_NAME: '',
   VITE_DEV_ENDPOINT: '',
-  VITE_NGROK_API: '',
 };
 
 const WEBAPP = resolve(dirname(fileURLToPath(import.meta.url)), '..');

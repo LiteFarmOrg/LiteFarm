@@ -35,6 +35,7 @@ const hiddenVariety: CropVarietyRecord = {
   crop_id: LETTUCE_CROP_ID,
   crop_variety_name: 'Lettuce',
   harvest_days: 50,
+  crop_variety_photo_url: 'https://example.com/lettuce.webp',
   represents_crop: true,
 };
 
@@ -44,6 +45,7 @@ const romaine: CropVarietyRecord = {
   crop_id: LETTUCE_CROP_ID,
   crop_variety_name: 'Romaine',
   harvest_days: 60,
+  crop_variety_photo_url: 'https://example.com/romaine.webp',
   represents_crop: false,
 };
 
@@ -127,6 +129,7 @@ describe('mapCropVarietyToVariety', () => {
       id: 'romaine',
       name: 'Romaine',
       days_to_harvest: 60,
+      photo_url: 'https://example.com/romaine.webp',
     });
   });
 
@@ -138,7 +141,12 @@ describe('mapCropVarietyToVariety', () => {
 describe('formatFarmCrop', () => {
   test('leaves the hidden row out of the varieties', () => {
     expect(formatFarmCrop(farmCrop, [hiddenVariety, romaine]).varieties).toEqual([
-      { id: 'romaine', name: 'Romaine', days_to_harvest: 60 },
+      {
+        id: 'romaine',
+        name: 'Romaine',
+        days_to_harvest: 60,
+        photo_url: 'https://example.com/romaine.webp',
+      },
     ]);
   });
 

@@ -248,7 +248,12 @@ describe('Farm crop tests', () => {
 
         expect(res.status).toBe(200);
         expect(res.body[0].varieties).toEqual([
-          { id: variety.crop_variety_id, name: variety.crop_variety_name, days_to_harvest: 42 },
+          {
+            id: variety.crop_variety_id,
+            name: variety.crop_variety_name,
+            days_to_harvest: 42,
+            photo_url: variety.crop_variety_photo_url,
+          },
         ]);
       });
     });
@@ -381,7 +386,12 @@ describe('Farm crop tests', () => {
         species: 'lycopersicum',
         crop_group: 'Vegetables and melons',
         varieties: [
-          { id: variety.crop_variety_id, name: variety.crop_variety_name, days_to_harvest: 42 },
+          {
+            id: variety.crop_variety_id,
+            name: variety.crop_variety_name,
+            days_to_harvest: 42,
+            photo_url: variety.crop_variety_photo_url,
+          },
         ],
       });
       expect(res.body).not.toHaveProperty('counts');

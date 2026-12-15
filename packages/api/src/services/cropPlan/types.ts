@@ -51,6 +51,7 @@ export interface Variety {
   id: string;
   name: string;
   days_to_harvest: number | null;
+  photo_url: string;
 }
 
 export interface FarmCrop {

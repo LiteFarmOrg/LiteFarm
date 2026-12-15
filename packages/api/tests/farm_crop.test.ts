@@ -186,7 +186,6 @@ describe('Farm crop tests', () => {
           crop_id: crop.crop_id,
           crop_translation_key: crop.crop_translation_key,
           crop_photo_url: crop.crop_photo_url,
-          archived: false,
           archived_at: null,
         });
       });
@@ -201,7 +200,7 @@ describe('Farm crop tests', () => {
         expect(res.body).toEqual([]);
       });
 
-      test('Should return an archived farm crop marked archived', async () => {
+      test('Should return an archived farm crop with its archived date', async () => {
         const { farmCrop } = await addFarmCrop();
         await knex('farm_crop').where({ id: farmCrop.id }).update({ archived_at: new Date() });
 
@@ -210,7 +209,6 @@ describe('Farm crop tests', () => {
         expect(res.status).toBe(200);
         expect(res.body).toHaveLength(1);
         expect(res.body[0].id).toBe(farmCrop.id);
-        expect(res.body[0].archived).toBe(true);
         expect(res.body[0].archived_at).not.toBeNull();
       });
 

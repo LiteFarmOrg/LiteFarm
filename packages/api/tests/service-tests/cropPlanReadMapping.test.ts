@@ -126,8 +126,8 @@ describe('mapCropVarietyToVariety', () => {
     });
   });
 
-  test('keeps a variety with no name as null', () => {
-    expect(mapCropVarietyToVariety({ ...romaine, crop_variety_name: null })?.name).toBeNull();
+  test('keeps a variety with an empty name as empty', () => {
+    expect(mapCropVarietyToVariety({ ...romaine, crop_variety_name: '' })?.name).toBe('');
   });
 });
 
@@ -150,18 +150,16 @@ describe('formatFarmCrop', () => {
       hs_code_id: '0705110000',
       needs_transplant: false,
       transplant_days: null,
-      archived: false,
       archived_at: null,
       varieties: [],
     });
   });
 
-  test('is archived when archived_at is set, and sends it as an ISO timestamp', () => {
+  test('sends archived_at as an ISO timestamp', () => {
     const result = formatFarmCrop(
       { ...farmCrop, archived_at: new Date('2026-10-20T17:30:00.000Z') },
       [],
     );
-    expect(result.archived).toBe(true);
     expect(result.archived_at).toBe('2026-10-20T17:30:00.000Z');
   });
 });

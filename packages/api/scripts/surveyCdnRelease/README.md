@@ -12,7 +12,8 @@ Surveys are stored under `tape_surveys/` in an environment bucket, in three form
 
 ### Archiving Rules
 
-- Only folders matching `fao/` and `fao_<lang>/` (e.g. `fao_es/`, `fao_pt/`) are archived.
+- Only folders matching `fao/`, `fao_<lang>/` (e.g. `fao_es/`, `fao_pt/`), `it/` and `it_<lang>/` (e.g. `it_it/`) are archived.
+- The webapp reads a survey's archives and its `versions.json` entry only when the survey's `SURVEY_INFO` entry sets `hasArchivedVersions`. Without it, the archives and the entry are written but unused.
 - Every survey JSON file must declare a calculated `survey_version` expression in its definition.
 - If an existing remote pointer has not been archived yet, the script archives that snapshot before overwriting the latest pointer.
 - If a file's version already has an archive with different contents, no archive, pointer, or manifest entry is written for that file. Bump `survey_version`, or rerun with `--refresh` to overwrite both the archive and the pointer.

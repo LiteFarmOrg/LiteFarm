@@ -105,7 +105,7 @@ export interface FarmCropBody {
 
 export interface FarmCropEdit {
   archived?: boolean;
-  lifecycle?: 'ANNUAL' | 'PERENNIAL' | null;
+  lifecycle?: 'ANNUAL' | 'PERENNIAL';
   can_be_cover_crop?: boolean;
   days_to_harvest?: number | null;
   hs_code_id?: string | null;

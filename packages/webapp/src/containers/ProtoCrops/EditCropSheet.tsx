@@ -34,6 +34,7 @@ export default function EditCropSheet({
   const [editFarmCrop, { isLoading }] = useEditFarmCropMutation();
   const crop = cropName(farmCrop);
   const [name, setName] = useState(crop);
+  const [lifecycle, setLifecycle] = useState(farmCrop.lifecycle ?? 'ANNUAL');
   const [cover, setCover] = useState<'yes' | 'no'>(farmCrop.can_be_cover_crop ? 'yes' : 'no');
   const [days, setDays] = useState(
     farmCrop.days_to_harvest != null ? String(farmCrop.days_to_harvest) : '',
@@ -44,6 +45,9 @@ export default function EditCropSheet({
   const save = async () => {
     setError('');
     const body: FarmCropEdit = {};
+    if (!hasPlantings && lifecycle !== farmCrop.lifecycle) {
+      body.lifecycle = lifecycle;
+    }
     if ((cover === 'yes') !== farmCrop.can_be_cover_crop) {
       body.can_be_cover_crop = cover === 'yes';
     }
@@ -83,6 +87,25 @@ export default function EditCropSheet({
         </div>
       )}
       <div className={styles.field}>
+        <label className={styles.lab}>Lifecycle</label>
+        <Seg
+          value={lifecycle}
+          options={[
+            { v: 'ANNUAL', t: 'Annual' },
+            { v: 'PERENNIAL', t: 'Perennial' },
+          ]}
+          onChange={setLifecycle}
+          disabled={hasPlantings}
+        />
+        {hasPlantings && (
+          <p className={styles.help}>Can&apos;t be changed while {crop} has plantings.</p>
+        )}
+        <ForUx>
+          Can a farmer switch a crop between annual and perennial? We allow it only while the crop
+          has no plantings, because it changes how plantings end.
+        </ForUx>
+      </div>
+      <div className={styles.field}>
         <label className={styles.lab}>Can this be grown as a cover crop?</label>
         <Seg
           value={cover}
@@ -95,7 +118,7 @@ export default function EditCropSheet({
       </div>
       <div className={styles.field}>
         <label className={styles.lab}>
-          {daysLabel(farmCrop.lifecycle)} <span className={styles.opt}>Optional</span>
+          {daysLabel(lifecycle)} <span className={styles.opt}>Optional</span>
         </label>
         <div className={styles.inp}>
           <input

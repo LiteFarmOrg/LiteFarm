@@ -430,9 +430,9 @@ export default function CropPage() {
         <UxLink /> adds Days to harvest and Source
       </FigmaVsUx>
       <ForUx>
-        We added Edit to About this crop: the cover crop answer, days to harvest and HS code, and a
-        custom crop&apos;s name (its photo changes on the photo). No Figma screen edits a crop after
-        it is added. Is this right?
+        We added Edit to About this crop: the lifecycle, the cover crop answer, days to harvest and
+        HS code, and a custom crop&apos;s name (its photo changes on the photo). No Figma screen
+        edits a crop after it is added. Is this right?
       </ForUx>
 
       <CropDetailsCards farmCrop={farmCrop} />

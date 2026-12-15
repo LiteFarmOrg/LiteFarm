@@ -1757,7 +1757,7 @@ export interface CropEdit {
 
 export interface FarmCropEdit {
   archived?: boolean;
-  lifecycle?: CropLifecycleType | null;
+  lifecycle?: CropLifecycleType;
   can_be_cover_crop?: boolean;
   days_to_harvest?: number | null;
   hs_code_id?: string | null;
@@ -1784,7 +1784,23 @@ export const editFarmCrop = async (
   if (body.archived !== undefined) {
     farmCropValues.archived_at = body.archived ? new Date() : null;
   }
-  if (body.lifecycle !== undefined) {
+  const hasPlantings = async () => {
+    const [{ count }] = await trx('management_plan')
+      .whereIn(
+        'crop_variety_id',
+        trx('crop_variety').select('crop_variety_id').where({ farm_id, crop_id: farmCrop.crop_id }),
+      )
+      .where({ deleted: false })
+      .count();
+    return Number(count) > 0;
+  };
+  if (body.lifecycle !== undefined && body.lifecycle !== farmCrop.lifecycle) {
+    if (body.lifecycle !== 'ANNUAL' && body.lifecycle !== 'PERENNIAL') {
+      throw new CropPlanError(400, 'Lifecycle must be ANNUAL or PERENNIAL');
+    }
+    if (await hasPlantings()) {
+      throw new CropPlanError(409, "Lifecycle can't change while the crop has plantings");
+    }
     farmCropValues.lifecycle = body.lifecycle;
     hiddenValues.lifecycle = body.lifecycle;
   }
@@ -1793,14 +1809,7 @@ export const editFarmCrop = async (
     hiddenValues.can_be_cover_crop = body.can_be_cover_crop;
   }
   if (body.days_to_harvest !== undefined) {
-    const [{ count }] = await trx('management_plan')
-      .whereIn(
-        'crop_variety_id',
-        trx('crop_variety').select('crop_variety_id').where({ farm_id, crop_id: farmCrop.crop_id }),
-      )
-      .where({ deleted: false })
-      .count();
-    if (Number(count) > 0) {
+    if (await hasPlantings()) {
       throw new CropPlanError(409, "A crop's days to harvest can't change while it has plantings");
     }
     if (body.days_to_harvest !== null && !(body.days_to_harvest > 0)) {

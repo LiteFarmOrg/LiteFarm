@@ -195,10 +195,12 @@ export const Seg = <T extends string>({
   value,
   options,
   onChange,
+  disabled,
 }: {
   value: T | null;
   options: { v: T; t: string }[];
   onChange: (value: T) => void;
+  disabled?: boolean;
 }) => (
   <div className={styles.seg} role="group">
     {options.map((option) => (
@@ -206,6 +208,7 @@ export const Seg = <T extends string>({
         key={option.v}
         type="button"
         aria-pressed={option.v === value}
+        disabled={disabled}
         onClick={() => onChange(option.v)}
       >
         {option.t}

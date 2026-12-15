@@ -128,10 +128,10 @@ describe('getNurseryAndFinal', () => {
     expect(result.final.location_id).toBe(LATER_LOCATION);
   });
 
-  test('a tie between completed transplants picks a transplant destination', () => {
+  test('a move beats the final row completed the same day', () => {
     const result = getNurseryAndFinal([
-      finalRow(),
-      taskListTransplantRow(completedOn('2026-07-01')),
+      nurseryRow(),
+      finalRow({ transplant_task: completedOn('2026-07-01') }),
       taskListTransplantRow(completedOn('2026-07-01')),
     ]);
     expect(result.final.location_id).toBe(LATER_LOCATION);

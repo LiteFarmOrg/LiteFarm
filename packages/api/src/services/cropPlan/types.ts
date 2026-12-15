@@ -49,7 +49,7 @@ export interface PlantingLocation {
 
 export interface Variety {
   id: string;
-  name: string | null;
+  name: string;
   days_to_harvest: number | null;
 }
 
@@ -64,7 +64,6 @@ export interface FarmCrop {
   hs_code_id: string | null;
   needs_transplant: boolean | null;
   transplant_days: number | null;
-  archived: boolean;
   archived_at: string | null;
   varieties: Variety[];
 }

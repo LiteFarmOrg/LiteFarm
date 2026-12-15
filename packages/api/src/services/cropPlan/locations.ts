@@ -56,13 +56,19 @@ const mapPlantingManagementPlanToLocation = (
 const getCompletedTransplantDate = (row: PlantingManagementPlanGraph): Date | null =>
   row.transplant_task?.task?.complete_date ?? null;
 
+const isMove = (row: PlantingManagementPlanGraph): boolean =>
+  row.is_final_planting_management_plan === null;
+
 const getFinalRow = (rows: PlantingManagementPlanGraph[]): PlantingManagementPlanGraph => {
   const completedTransplants = rows
     .map((row) => ({ row, date: getCompletedTransplantDate(row) }))
     .filter((transplant): transplant is { row: PlantingManagementPlanGraph; date: Date } =>
       Boolean(transplant.date),
     )
-    .sort((a, b) => b.date.getTime() - a.date.getTime());
+    .sort(
+      (a, b) =>
+        b.date.getTime() - a.date.getTime() || Number(isMove(b.row)) - Number(isMove(a.row)),
+    );
   return (
     completedTransplants[0]?.row ??
     rows.find((row) => row.is_final_planting_management_plan === true)!

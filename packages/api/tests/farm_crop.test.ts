@@ -204,7 +204,6 @@ describe('Farm crop tests', () => {
           crop_id: crop.crop_id,
           crop_translation_key: crop.crop_translation_key,
           crop_photo_url: crop.crop_photo_url,
-          archived: false,
           archived_at: null,
         });
       });
@@ -219,7 +218,7 @@ describe('Farm crop tests', () => {
         expect(res.body).toEqual([]);
       });
 
-      test('Should return an archived farm crop marked archived', async () => {
+      test('Should return an archived farm crop with its archived date', async () => {
         const { farmCrop } = await addFarmCrop();
         await knex('farm_crop').where({ id: farmCrop.id }).update({ archived_at: new Date() });
 
@@ -228,7 +227,6 @@ describe('Farm crop tests', () => {
         expect(res.status).toBe(200);
         expect(res.body).toHaveLength(1);
         expect(res.body[0].id).toBe(farmCrop.id);
-        expect(res.body[0].archived).toBe(true);
         expect(res.body[0].archived_at).not.toBeNull();
       });
 
@@ -405,7 +403,7 @@ describe('Farm crop tests', () => {
       const res = await getOneRequest(farmCrop.id);
 
       expect(res.status).toBe(200);
-      expect(res.body.archived).toBe(true);
+      expect(res.body.archived_at).not.toBeNull();
     });
 
     test('Should return 404 for a deleted farm crop', async () => {
@@ -822,7 +820,7 @@ describe('Farm crop tests', () => {
           can_be_cover_crop: false,
           days_to_harvest: 80,
           hs_code_id: HS_CODE_ID,
-          archived: false,
+          archived_at: null,
           custom: false,
           genus: crop.crop_genus,
           species: crop.crop_specie,

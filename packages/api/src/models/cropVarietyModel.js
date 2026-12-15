@@ -80,7 +80,7 @@ class CropVariety extends BaseModel {
         crop_variety_id: { type: 'string' },
         crop_id: { type: 'integer' },
         farm_id: { type: 'string' },
-        crop_variety_name: { type: ['string', 'null'] },
+        crop_variety_name: { type: 'string' },
         crop_varietal: { type: ['string', 'null'], maxLength: 255 },
         crop_cultivar: { type: ['string', 'null'], maxLength: 255 },
         supplier: { type: ['string', 'null'] },

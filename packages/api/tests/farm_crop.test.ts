@@ -627,6 +627,20 @@ describe('Farm crop tests', () => {
         });
       });
 
+      test('Should reset the photo to the default with null', async () => {
+        await patchRequest(farmCrop.id, {
+          crop_photo_url: 'https://example.com/ground-cherry.webp',
+        });
+
+        const res = await patchRequest(farmCrop.id, { crop_photo_url: null });
+
+        expect(res.status).toBe(200);
+        expect(res.body.crop_photo_url).toContain('default');
+        expect(await getVariety({ crop_id: crop.crop_id, represents_crop: true })).toMatchObject({
+          crop_variety_photo_url: res.body.crop_photo_url,
+        });
+      });
+
       test('Should store a blank genus as null', async () => {
         await patchRequest(farmCrop.id, { genus: 'Physalis' });
 
@@ -707,7 +721,6 @@ describe('Farm crop tests', () => {
         ['negative days_to_harvest', { days_to_harvest: -1 }],
         ['hs_code_id with a letter', { hs_code_id: '0801A' }],
         ['crop_group not in the list', { crop_group: 'Mushrooms' }],
-        ['null crop_photo_url', { crop_photo_url: null }],
       ])('%s', async (_, data) => {
         const res = await patchRequest(farmCrop.id, data);
 

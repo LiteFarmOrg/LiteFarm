@@ -14,7 +14,7 @@
  */
 
 import { Response } from 'express';
-import { Model, transaction } from 'objection';
+import { Model, raw, transaction } from 'objection';
 import CropModel from '../models/cropModel.js';
 import FarmCropModel from '../models/farmCropModel.js';
 import type { AddFarmCropBody, EditFarmCropBody } from '../middleware/validation/checkFarmCrop.js';
@@ -120,14 +120,17 @@ const farmCropController = {
 
         // A catalogue crop has no farm_id, so this edits only a custom crop.
         /* @ts-expect-error known issue with models */
-        await CropModel.query(trx).context({ user_id }).where({ crop_id, farm_id }).patch({
-          crop_common_name: name,
-          crop_translation_key: name,
-          crop_photo_url,
-          crop_genus: genus,
-          crop_specie: species,
-          crop_group,
-        });
+        await CropModel.query(trx)
+          .context({ user_id })
+          .where({ crop_id, farm_id })
+          .patch({
+            crop_common_name: name,
+            crop_translation_key: name,
+            crop_photo_url: crop_photo_url === null ? raw('DEFAULT') : crop_photo_url,
+            crop_genus: genus,
+            crop_specie: species,
+            crop_group,
+          });
 
         await updateFarmCrop(trx, user_id!, farm_crop_id, req.body);
         const farmCrop = await getFarmCropDetails(farm_crop_id, trx);

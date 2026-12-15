@@ -13,6 +13,7 @@
  *  GNU General Public License for more details, see <https://www.gnu.org/licenses/>.
  */
 
+import { raw } from 'objection';
 import type { Model, QueryBuilder, Transaction } from 'objection';
 import CropModel from '../../models/cropModel.js';
 import CropVarietyModel from '../../models/cropVarietyModel.js';
@@ -101,7 +102,7 @@ export const updateFarmCrop = async (
       harvest_days: days_to_harvest,
       hs_code_id,
       crop_variety_name: name,
-      crop_variety_photo_url: crop_photo_url,
+      crop_variety_photo_url: crop_photo_url === null ? raw('DEFAULT') : crop_photo_url,
     });
 };
 

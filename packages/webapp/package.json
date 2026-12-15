@@ -19,7 +19,7 @@
   },
   "packageManager": "pnpm@10.6.5",
   "scripts": {
-    "dev": "vite --host",
+    "dev": "vite",
     "build": "tsc && NODE_OPTIONS=--max_old_space_size=3000 vite build",
     "bundle-snapshot": "node scripts/bundle-snapshot.mjs",
     "bundle-compare": "node scripts/bundle-compare.mjs",

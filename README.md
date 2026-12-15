@@ -224,7 +224,10 @@ To run [ESLint](https://eslint.org/) checks execute `pnpm lint`
 
 Since this is a mobile web application, webapp should be viewed in a mobile view in the browser.
 
-You can also test LiteFarm on your actual mobile device using the network address returned by `pnpm dev` when you start the webapp in development mode. As long as `VITE_API_URL` is left blank in `packages/webapp/.env`, the app will automatically route API calls to the same host on port 5001. Most of LiteFarm can be tested like this, but please note that Google SSO and some other functionality will not work over the local network.
+You can also test LiteFarm on your actual mobile device. Start the webapp with `pnpm dev --host` and open the network address it prints. As long as `VITE_API_URL` is left blank in `packages/webapp/.env`, the app will automatically route API calls to the same host on port 5001. Most of LiteFarm can be tested like this, but please note that Google SSO and some other functionality will not work over the local network.
+
+> [!WARNING]
+> `--host` makes the dev server reachable from your whole network, and exposed Vite dev servers have had remote code execution bugs ([GHSA-p4f5-76q4-ffq7](https://github.com/vitejs/vite/security/advisories/GHSA-p4f5-76q4-ffq7)). Only use it on a network you trust.
 
 # Docker
 

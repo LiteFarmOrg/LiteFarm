@@ -1774,10 +1774,17 @@
   color: var(--p-n400);
 }
 
-.pagePhotoChange {
+.pagePhotoActions {
   position: absolute;
   right: 8px;
   bottom: 8px;
+  display: flex;
+  gap: 8px;
+}
+
+.pagePhotoChange {
+  border: none;
+  font-family: inherit;
   padding: 6px 10px;
   border-radius: 6px;
   background: var(--p-white);

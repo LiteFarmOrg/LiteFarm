@@ -221,8 +221,19 @@ export default function CropPage() {
             ? (url) => editFarmCrop({ id: farm_crop_id, crop: { crop_photo_url: url } })
             : undefined
         }
+        onRemove={
+          custom
+            ? () => editFarmCrop({ id: farm_crop_id, crop: { crop_photo_url: null } })
+            : undefined
+        }
         testId="crop-photo"
       />
+      {custom && (
+        <ForUx>
+          Can a farmer remove a custom crop&apos;s photo, so the crop goes back to the default
+          image?
+        </ForUx>
+      )}
       <ForUx>
         Photos show on the crop page (UX, Dec 3), but neither design draws one. Where does it go,
         and how does a custom crop&apos;s photo get changed? We put it at the top, as on

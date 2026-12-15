@@ -1827,6 +1827,9 @@ export const editFarmCrop = async (
     }
     const { crop_common_name, ...rest } = body.crop;
     const cropValues: Record<string, unknown> = { ...rest };
+    if (rest.crop_photo_url === null) {
+      cropValues.crop_photo_url = trx.raw('DEFAULT');
+    }
     if (crop_common_name !== undefined) {
       const name = crop_common_name.trim();
       if (!name) {
@@ -1846,7 +1849,8 @@ export const editFarmCrop = async (
       hiddenValues.crop_variety_name = name;
     }
     if (rest.crop_photo_url !== undefined) {
-      hiddenValues.crop_variety_photo_url = rest.crop_photo_url;
+      hiddenValues.crop_variety_photo_url =
+        rest.crop_photo_url === null ? trx.raw('DEFAULT') : rest.crop_photo_url;
     }
     await trx('crop')
       .where({ crop_id: crop.crop_id })

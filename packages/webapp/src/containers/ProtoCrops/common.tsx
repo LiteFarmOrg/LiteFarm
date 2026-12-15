@@ -533,28 +533,43 @@ export const PagePhoto = ({
   src,
   name,
   onChange,
+  onRemove,
   testId,
 }: {
   src?: string | null;
   name: string;
   onChange?: (url: string) => void;
+  onRemove?: () => void;
   testId: string;
 }) => {
   const { upload, uploading } = usePhotoUpload();
+  const isDefault = !src || /\/default_crop\/v\d+\/default\.webp$/.test(src);
   return (
     <div className={styles.pagePhoto} data-testid={testId}>
       <CropThumb src={src} name={name} className={styles.pagePhotoImg} />
       {onChange && (
-        <label className={styles.pagePhotoChange}>
-          {uploading ? 'Uploading…' : 'Change photo'}
-          <input
-            type="file"
-            accept="image/*"
-            hidden
-            onChange={(event) => upload(event.target.files?.[0], onChange)}
-            data-testid={`${testId}-input`}
-          />
-        </label>
+        <div className={styles.pagePhotoActions}>
+          {onRemove && !isDefault && !uploading && (
+            <button
+              type="button"
+              className={styles.pagePhotoChange}
+              onClick={onRemove}
+              data-testid={`${testId}-remove`}
+            >
+              Remove photo
+            </button>
+          )}
+          <label className={styles.pagePhotoChange}>
+            {uploading ? 'Uploading…' : 'Change photo'}
+            <input
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={(event) => upload(event.target.files?.[0], onChange)}
+              data-testid={`${testId}-input`}
+            />
+          </label>
+        </div>
       )}
     </div>
   );

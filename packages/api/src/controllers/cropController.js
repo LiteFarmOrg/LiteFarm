@@ -20,6 +20,7 @@ import CropModel from '../models/cropModel.js';
 import CropVarietyModel from '../models/cropVarietyModel.js';
 import objection from 'objection';
 import { uploadPublicImage } from '../util/imageUpload.js';
+import { findOrCreateFarmCrop } from '../services/cropPlan/farmCrop.js';
 
 const { transaction, Model, UniqueViolationError } = objection;
 
@@ -79,9 +80,18 @@ const cropController = {
         crop.user_added = true;
         crop.crop_translation_key = crop.crop_common_name;
         const newCrop = await baseController.postWithResponse(CropModel, crop, req, { trx });
+        const cropVariety = { ...newCrop, ...variety };
+        await findOrCreateFarmCrop(trx, req.auth.user_id, {
+          farm_id,
+          crop_id: newCrop.crop_id,
+          lifecycle: cropVariety.lifecycle,
+          can_be_cover_crop: cropVariety.can_be_cover_crop,
+          days_to_harvest: cropVariety.harvest_days,
+          hs_code_id: cropVariety.hs_code_id,
+        });
         const newVariety = await baseController.postWithResponse(
           CropVarietyModel,
-          { ...newCrop, ...variety },
+          cropVariety,
           req,
           { trx },
         );

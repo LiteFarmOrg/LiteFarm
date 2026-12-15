@@ -48,3 +48,6 @@ export function getEndOfDate(date: Date): Date {
   newDate.setHours(23, 59, 59, 999);
   return newDate;
 }
+
+export const toDateString = (date: Date | null | undefined): string | null =>
+  date ? date.toISOString().split('T')[0] : null;

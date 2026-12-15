@@ -51,11 +51,11 @@ class ManagementPlan extends baseModel {
   static get jsonSchema() {
     return {
       type: 'object',
-      required: ['crop_variety_id', 'name'],
+      required: ['crop_variety_id'],
       properties: {
         management_plan_id: { type: 'integer' },
         crop_variety_id: { type: 'string' },
-        name: { type: 'string' },
+        name: { type: ['string', 'null'] },
         notes: { type: ['string', 'null'] },
         abandon_date: { type: ['string', 'null'], format: 'date' },
         start_date: { type: ['string', 'null'], format: 'date' },

@@ -555,6 +555,34 @@ describe('Crop Tests', () => {
       });
     });
 
+    describe('Post crop and variety', () => {
+      afterEach(async () => {
+        await knex('crop_variety').del();
+        await knex('farm_crop').del();
+      });
+
+      test("creates the farm crop with the form's lifecycle and cover crop answer", async () => {
+        const crop = { ...fakeCrop(), can_be_cover_crop: true };
+        delete crop.harvest_days;
+        const variety = { crop_variety_name: 'Variety', lifecycle: 'PERENNIAL' };
+        const res = await chai
+          .request(server)
+          .post('/crop/crop_variety')
+          .set('Content-Type', 'application/json')
+          .set('user_id', newOwner.user_id)
+          .set('farm_id', farm.farm_id)
+          .send({ crop, variety, farm_id: farm.farm_id });
+
+        expect(res.status).toBe(201);
+        const farmCrop = await knex('farm_crop').where({ farm_id: farm.farm_id }).first();
+        expect(farmCrop).toMatchObject({
+          lifecycle: 'PERENNIAL',
+          can_be_cover_crop: true,
+          days_to_harvest: null,
+        });
+      });
+    });
+
     describe('Post crop authorization', () => {
       let worker;
       let manager;

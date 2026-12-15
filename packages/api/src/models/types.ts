@@ -383,12 +383,12 @@ enum SeedingType {
   SEEDLING_OR_PLANTING_STOCK = 'SEEDLING_OR_PLANTING_STOCK',
 }
 
-enum CropLifecycleType {
+export enum CropLifecycleType {
   ANNUAL = 'ANNUAL',
   PERENNIAL = 'PERENNIAL',
 }
 
-enum IsTreated {
+export enum IsTreated {
   YES = 'YES',
   NO = 'NO',
   NOT_SURE = 'NOT_SURE',

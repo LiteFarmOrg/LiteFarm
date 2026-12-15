@@ -399,7 +399,7 @@ describe('Farm crop tests', () => {
           can_be_cover_crop: false,
           days_to_harvest: 80,
           hs_code_id: HS_CODE_ID,
-          archived: false,
+          archived_at: null,
           varieties: [],
         });
         expect(res.body).not.toHaveProperty('counts');

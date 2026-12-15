@@ -102,7 +102,7 @@ export default function EditCropSheet({
         )}
         <ForUx>
           Can a farmer switch a crop between annual and perennial? We allow it only while the crop
-          has no plantings, because it changes how plantings end.
+          has no plantings, because a perennial&apos;s plantings work differently.
         </ForUx>
       </div>
       <div className={styles.field}>

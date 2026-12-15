@@ -26,9 +26,9 @@ export interface ManagementPlanStatusGraph {
   };
 }
 
-const isOnOrBefore = (value: DateValue, today: string): boolean => {
+const isOnOrBefore = (value: DateValue, cutoff: string): boolean => {
   const date = toDateString(value);
-  return date !== null && date <= today;
+  return date !== null && date <= cutoff;
 };
 
 export const getPlantingStatus = (

@@ -125,6 +125,12 @@ class TaskModel extends BaseModel {
           .distinct('task.task_id')
           .select('task.*');
       },
+      open(builder) {
+        builder
+          .where('task.deleted', false)
+          .whereNull('task.complete_date')
+          .whereNull('task.abandon_date');
+      },
     };
   }
 

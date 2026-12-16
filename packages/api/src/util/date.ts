@@ -51,3 +51,13 @@ export function getEndOfDate(date: Date): Date {
 
 export const toDateString = (date: Date | null | undefined): string | null =>
   date ? date.toISOString().split('T')[0] : null;
+
+/**
+ * Returns today's date at a given UTC offset. The server runs in UTC, so this is how a farm's
+ * local date is worked out.
+ *
+ * @param utcOffsetSeconds - The offset from UTC in seconds, as stored in farm.utc_offset. ex. -28800 for UTC-8
+ * @returns - The local date as a YYYY-MM-DD string.
+ */
+export const getLocalDateString = (utcOffsetSeconds: number): string =>
+  new Date(Date.now() + utcOffsetSeconds * 1000).toISOString().split('T')[0];

@@ -795,7 +795,6 @@ export interface LogBody {
   harvested_on?: string | null;
   amount?: number | null;
   next_harvest_date?: string | null;
-  other_location_ids?: string[];
 }
 
 export const logPlantings = async (
@@ -820,18 +819,11 @@ export const logPlantings = async (
   if (!body.location_id) {
     throw new CropPlanError(400, 'location_id is required');
   }
-  const locationIds = [body.location_id, ...(body.other_location_ids ?? [])];
-  if (new Set(locationIds).size !== locationIds.length || locationIds.some((id) => !id)) {
-    throw new CropPlanError(400, 'Each location is listed once');
-  }
   if (!body.variety_ids?.length) {
     throw new CropPlanError(400, 'variety_ids needs at least one entry (null = no variety)');
   }
   const perennial = (farmCrop.lifecycle ?? farmCrop.crop.lifecycle) === 'PERENNIAL';
   body = withStartDate(body);
-  if (body.other_location_ids?.length && !perennial) {
-    throw new CropPlanError(400, 'other_location_ids is for a perennial');
-  }
   if (!body.sowing_date && !perennial) {
     throw new CropPlanError(400, 'An annual needs a sowing date, to the day or the month');
   }
@@ -878,7 +870,7 @@ export const logPlantings = async (
   const is_seed = body.starting_from === 'NOT_SURE' ? null : body.starting_from !== 'SEEDLING';
 
   const ids: number[] = [];
-  for (const location_id of locationIds) {
+  for (const location_id of [body.location_id]) {
     for (const [index, cropVariety] of resolvedVarieties.entries()) {
       const daysToHarvest = cropVariety.represents_crop
         ? farmCrop.days_to_harvest

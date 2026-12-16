@@ -80,7 +80,6 @@ export default function LogEssentials() {
   const [harvestedOn, setHarvestedOn] = useState('');
   const [amount, setAmount] = useState('');
   const [nextHarvest, setNextHarvest] = useState('');
-  const [otherLocations, setOtherLocations] = useState<string[]>([]);
   const [startingFrom, setStartingFrom] = useState<LogStartingFrom>('DIRECT_SEED');
   const [error, setError] = useState('');
   const [tried, setTried] = useState(false);
@@ -117,14 +116,9 @@ export default function LogEssentials() {
     });
 
   const validate = () => {
-    const found: Partial<Record<'date' | 'loc' | 'others' | 'harvested' | 'next', string>> = {};
+    const found: Partial<Record<'date' | 'loc' | 'harvested' | 'next', string>> = {};
     if (!locationId) {
       found.loc = "Pick a location. A planting can't exist without one.";
-    }
-    if (otherLocations.some((id) => !id)) {
-      found.others = 'Pick a location, or remove the row.';
-    } else if (new Set([locationId, ...otherLocations]).size !== otherLocations.length + 1) {
-      found.others = 'Each location once.';
     }
     if (dateMode !== 'unknown') {
       if (!sowingDate) {
@@ -151,7 +145,7 @@ export default function LogEssentials() {
     ? plantingIds.filter((id) => daysOf(farmCrop, id) != null).length
     : 0;
   const single = plantingIds.length === 1;
-  const plantingCount = plantingIds.length * (perennial ? otherLocations.length + 1 : 1);
+  const plantingCount = plantingIds.length;
   const tasksLine = perennial
     ? `Saves as Active. Creates ${plantingCount === 1 ? 'a Harvest task' : `${plantingCount} Harvest tasks`}.`
     : harvestedOn
@@ -178,7 +172,6 @@ export default function LogEssentials() {
       location_id: locationId,
       harvested_on: perennial ? null : harvestedOn || null,
       amount: !perennial && harvestedOn && single && amount ? Number(amount) : null,
-      ...(perennial && otherLocations.length && { other_location_ids: otherLocations }),
       next_harvest_date: askNextHarvest ? nextHarvest : null,
     });
     if ('error' in result) {
@@ -338,49 +331,11 @@ export default function LogEssentials() {
           error={Boolean(errors.loc)}
         />
         {errors.loc && <p className={styles.errmsg}>{errors.loc}</p>}
-        {perennial &&
-          otherLocations.map((other, index) => (
-            <div key={index} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <div style={{ flex: 1 }}>
-                <SelectInput
-                  value={other}
-                  onChange={(value) =>
-                    setOtherLocations(otherLocations.map((id, at) => (at === index ? value : id)))
-                  }
-                  options={cropland.map((location) => ({
-                    v: location.location_id,
-                    t: location.name,
-                  }))}
-                  placeholder="Pick a field or garden"
-                  testId={`log-location-${index + 1}`}
-                  error={Boolean(errors.others) && !other}
-                />
-              </div>
-              <button
-                className={styles.link}
-                onClick={() => setOtherLocations(otherLocations.filter((_, at) => at !== index))}
-                aria-label="Remove this location"
-                data-testid={`log-location-remove-${index + 1}`}
-              >
-                Remove
-              </button>
-            </div>
-          ))}
         {perennial && (
-          <button
-            className={styles.link}
-            style={{ alignSelf: 'flex-start' }}
-            onClick={() => setOtherLocations([...otherLocations, ''])}
-            data-testid="log-location-add"
-          >
-            + Also growing in another location
-          </button>
-        )}
-        {errors.others && <p className={styles.errmsg}>{errors.others}</p>}
-        {perennial && otherLocations.length > 0 && (
-          <p className={styles.help}>
-            Each location becomes its own planting, with the same variety and date.
-          </p>
+          <ForUx>
+            Dropped on Dec 16, as agreed. <FigmaLink node="90626:9107">Figma F6.2</FigmaLink> still
+            shows &quot;+ Also growing in another location&quot;: can it come out there too?
+          </ForUx>
         )}
       </div>
       <ForUx>

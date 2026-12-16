@@ -18,7 +18,7 @@ import CropVarietyModel from '../../models/cropVarietyModel.js';
 import FarmCropModel from '../../models/farmCropModel.js';
 import ManagementPlanModel from '../../models/managementPlanModel.js';
 import type { CropVarietyRecord, FarmCropRecord } from '../../services/cropPlan/readMapping.js';
-import { HttpError, LiteFarmRequest } from '../../types.js';
+import { LiteFarmRequest } from '../../types.js';
 import { checkAndTrimString } from '../../util/util.js';
 
 export interface AddVarietyBody {
@@ -91,7 +91,8 @@ export function checkVarietyNotOnFarmCrop() {
       next();
     } catch (error) {
       console.error(error);
-      return res.status(500).json({ error });
+      const err = error as Error;
+      return res.status(500).json({ error: err.message });
     }
   };
 }
@@ -116,9 +117,8 @@ export function checkVarietyExists() {
     } catch (error: unknown) {
       console.error(error);
 
-      const err = error as HttpError;
-      const status = err.status || err.code || 500;
-      return res.status(status).json({ error: err.message || err });
+      const err = error as Error;
+      return res.status(500).json({ error: err.message });
     }
   };
 }
@@ -180,9 +180,8 @@ export function checkEditVariety() {
     } catch (error: unknown) {
       console.error(error);
 
-      const err = error as HttpError;
-      const status = err.status || err.code || 500;
-      return res.status(status).json({ error: err.message || err });
+      const err = error as Error;
+      return res.status(500).json({ error: err.message });
     }
   };
 }

@@ -69,7 +69,12 @@ export function checkVarietyNotOnFarmCrop() {
       const { farm_crop_id, name } = req.body;
 
       /* @ts-expect-error known issue with models */
-      const farmCrop: FarmCropRecord = await FarmCropModel.query().findById(farm_crop_id);
+      const farmCrop: FarmCropRecord | undefined = await FarmCropModel.query()
+        .findById(farm_crop_id)
+        .whereNotDeleted();
+      if (!farmCrop) {
+        return res.status(404).json({ error: 'Farm crop not found' });
+      }
 
       const isNameTaken = await CropVarietyModel.isNameTakenOnCrop({
         farmId: farmCrop.farm_id,
@@ -122,7 +127,7 @@ export function checkEditVariety() {
     next: NextFunction,
   ) => {
     try {
-      const { name, days_to_harvest, photo_url } = req.body;
+      const { name, days_to_harvest } = req.body;
 
       const trimmedName = checkAndTrimString(name);
       if (name !== undefined && !trimmedName) {
@@ -131,12 +136,11 @@ export function checkEditVariety() {
       if (typeof days_to_harvest === 'number' && days_to_harvest < 0) {
         return res.status(400).json({ error: 'days_to_harvest must not be negative' });
       }
-      if (photo_url === null) {
-        return res.status(400).json({ error: 'photo_url must be a string' });
-      }
 
       /* @ts-expect-error known issue with models */
-      const variety: CropVarietyRecord = await CropVarietyModel.query().findById(req.params.id);
+      const variety: CropVarietyRecord = await CropVarietyModel.query()
+        .context({ showHidden: true })
+        .findById(req.params.id);
 
       if (days_to_harvest !== undefined && days_to_harvest !== variety.harvest_days) {
         /* @ts-expect-error known issue with models */

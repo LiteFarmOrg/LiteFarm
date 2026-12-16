@@ -131,6 +131,7 @@ import animalUseRoute from './routes/animalUseRoute.js';
 import cropRoutes from './routes/cropRoute.js';
 import cropVarietyRoutes from './routes/cropVarietyRoute.js';
 import farmCropRoute from './routes/farmCropRoute.js';
+import varietyRoute from './routes/varietyRoute.js';
 import fieldRoutes from './routes/fieldRoute.js';
 import saleRoutes from './routes/saleRoute.js';
 import taskTypeRoutes from './routes/taskTypeRoute.js';
@@ -335,6 +336,7 @@ app
   .use('/crop', cropRoutes)
   .use('/crop_variety', cropVarietyRoutes)
   .use('/farm_crop', farmCropRoute)
+  .use('/variety', varietyRoute)
   .use('/field', fieldRoutes)
   .use('/sale', saleRoutes)
   .use('/revenue_type', revenueTypeRoute)

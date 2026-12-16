@@ -51,7 +51,7 @@ describe('Farm crop tests', () => {
     user_id = owner.user_id,
     farm_id = farm.farm_id,
   }: Partial<HeadersParams> = {}) =>
-    chai.request(server).get('/farm_crop').set('user_id', user_id).set('farm_id', farm_id);
+    chai.request(server).get('/farm_crops').set('user_id', user_id).set('farm_id', farm_id);
 
   const addFarmCrop = async (onFarm: Farm = farm) => {
     const [crop]: Crop[] = await mocks.cropFactory({
@@ -140,7 +140,7 @@ describe('Farm crop tests', () => {
     await knex.destroy();
   });
 
-  describe('GET /farm_crop', () => {
+  describe('GET /farm_crops', () => {
     describe('Access', () => {
       test('All roles should be able to get the farm crops', async () => {
         const { farmCrop } = await addFarmCrop();

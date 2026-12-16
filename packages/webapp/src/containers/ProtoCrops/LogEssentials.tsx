@@ -222,7 +222,7 @@ export default function LogEssentials() {
 
   return (
     <div className={styles.page}>
-      <Back to={`${BASE}/${farm_crop_id}/start`}>Plan or log</Back>
+      <Back to={`${BASE}/${farm_crop_id}/start?pick=log`}>Plan or log</Back>
       <div className={styles.head}>
         <h1>Log essentials</h1>
         <p className={styles.sub}>Already in the ground, or already harvested.</p>

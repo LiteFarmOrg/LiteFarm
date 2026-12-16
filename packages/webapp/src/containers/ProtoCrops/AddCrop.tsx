@@ -425,7 +425,9 @@ export function PlanOrLog() {
   const { withLocation } = useCarriedLocation();
   const { data: farmCrops = [] } = useGetFarmCropsQuery();
   const farmCrop = farmCrops.find((crop) => crop.id === Number(farmCropId));
-  const [choice, setChoice] = useState<'plan' | 'log'>('plan');
+  const [choice, setChoice] = useState<'plan' | 'log'>(
+    params.get('pick') === 'log' ? 'log' : 'plan',
+  );
   const perennial = farmCrop?.lifecycle === 'PERENNIAL';
   const name = cropName(farmCrop);
 
@@ -490,13 +492,16 @@ export function PlanOrLog() {
         </button>
         <button
           className={clsx(styles.btn, styles.primary, styles.sm)}
-          onClick={() =>
+          onClick={() => {
+            const here = new URLSearchParams(params);
+            here.set('pick', choice);
+            navigate({ search: here.toString() }, { replace: true });
             navigate(
               withLocation(
                 `${BASE}/${farmCropId}/${choice}${variety ? `?variety=${variety}` : ''}`,
               ),
-            )
-          }
+            );
+          }}
         >
           Continue <ChevronRight />
         </button>

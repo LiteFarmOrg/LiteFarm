@@ -25,16 +25,18 @@ import { CropThumb, Sheet, cropName, daysLabel, errorText, styles, usePhotoUploa
 export default function NewVarietySheet({
   farmCrop,
   fromPlan,
+  initialName = '',
   onClose,
   onAdded,
 }: {
   farmCrop: ProtoFarmCrop;
   fromPlan: boolean;
+  initialName?: string;
   onClose: () => void;
   onAdded: (variety: ProtoVariety) => void;
 }) {
   const [addVariety, { isLoading }] = useAddVarietyMutation();
-  const [name, setName] = useState('');
+  const [name, setName] = useState(initialName);
   const [days, setDays] = useState('');
   const [error, setError] = useState('');
   const [photo, setPhoto] = useState<string | null>(null);

@@ -32,7 +32,11 @@ import { cropsSelector } from '../cropSlice';
 import styles from './proto.module.scss';
 import i18n from '../../locales/i18n';
 import { useGetLocationsQuery } from '../../store/api/locationApi';
-import type { ProtoFarmCrop, PlantingStatus } from '../../store/api/cropPlanProtoApi';
+import type {
+  ProtoFarmCrop,
+  ProtoPlantingTask,
+  PlantingStatus,
+} from '../../store/api/cropPlanProtoApi';
 
 export const BASE = '/proto/crops';
 
@@ -385,6 +389,11 @@ export const plantingName = (
   [cropName(farmCrop), variety_id === null ? null : varietyName(farmCrop, variety_id), name]
     .filter(Boolean)
     .join(' · ');
+
+const KG_PER: Record<string, number> = { kg: 1, lb: 0.45359237, mt: 1000, t: 1000 };
+export const kgOf = (task: ProtoPlantingTask) =>
+  task.harvested ? task.harvested.quantity * (KG_PER[task.harvested.unit] ?? 1) : 0;
+export const kgText = (kg: number) => `${Math.round(kg).toLocaleString('en')} kg`;
 
 export const today = () => new Date().toLocaleDateString('en-CA');
 

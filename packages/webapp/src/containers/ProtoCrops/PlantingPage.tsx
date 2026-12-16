@@ -60,6 +60,8 @@ import {
   defaultNextHarvest,
   useToast,
   addDays,
+  kgOf,
+  kgText,
 } from './common';
 
 const TASK_WORDS: Record<string, string> = {
@@ -110,11 +112,6 @@ const sowingText = (planting: ProtoPlanting) => {
   }
   return formatDate(start);
 };
-
-const KG_PER: Record<string, number> = { kg: 1, lb: 0.45359237, mt: 1000, t: 1000 };
-const kgOf = (task: ProtoPlantingTask) =>
-  task.harvested ? task.harvested.quantity * (KG_PER[task.harvested.unit] ?? 1) : 0;
-const kgText = (kg: number) => `${Math.round(kg).toLocaleString('en')} kg`;
 
 const KV = ({ k, children, dim }: { k: string; children: ReactNode; dim?: boolean }) => (
   <div>

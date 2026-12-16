@@ -22,6 +22,7 @@ import {
   useGetFarmCropsQuery,
   useGetPlantingsQuery,
 } from '../../store/api/cropPlanProtoApi';
+import NewVarietySheet from './NewVarietySheet';
 import {
   BASE,
   Back,
@@ -42,6 +43,9 @@ import {
   useCroplandLocations,
   useNotInPrototype,
   startOf,
+  kgOf,
+  kgText,
+  useToast,
 } from './common';
 
 export default function VarietyPage() {
@@ -59,6 +63,9 @@ export default function VarietyPage() {
   const [newName, setNewName] = useState('');
   const [editVariety, { isLoading: saving }] = useEditVarietyMutation();
   const [error, setError] = useState('');
+  const [renameTo, setRenameTo] = useState<string | null>(null);
+  const [addingAs, setAddingAs] = useState<string | null>(null);
+  const toast = useToast();
 
   const variety = farmCrop?.varieties.find((other) => other.id === varietyId);
   if (!farmCrop || !variety) {
@@ -79,14 +86,58 @@ export default function VarietyPage() {
     navigate(`${BASE}/${farm_crop_id}`);
   };
 
-  const onRename = async () => {
-    setError('');
-    const result = await editVariety({ farm_crop_id, variety_id: variety.id, name: newName });
+  const usedInPast = own.some(
+    (planting) =>
+      planting.status === 'HARVESTED' ||
+      planting.status === 'ABANDONED' ||
+      planting.tasks.some((task) => task.type === 'HARVEST_TASK' && task.completed),
+  );
+  const harvestedKg = own.reduce(
+    (sum, planting) =>
+      sum +
+      planting.tasks
+        .filter((task) => task.type === 'HARVEST_TASK' && task.completed)
+        .reduce((total, task) => total + kgOf(task), 0),
+    0,
+  );
+  const plantingCount = `${own.length} planting${own.length > 1 ? 's' : ''}`;
+
+  const rename = async (name: string) => {
+    const result = await editVariety({ farm_crop_id, variety_id: variety.id, name });
     if ('error' in result) {
+      setRenameTo(null);
       setError(errorText(result.error));
       return;
     }
+    setRenameTo(null);
     setRenaming(false);
+    toast('Renamed');
+  };
+
+  const onRename = () => {
+    setError('');
+    const name = newName.trim();
+    if (!name) {
+      setError('Give the variety a name.');
+      return;
+    }
+    if (name === variety.name) {
+      setRenaming(false);
+      return;
+    }
+    if (
+      farmCrop.varieties.some(
+        (other) => other.id !== variety.id && other.name?.toLowerCase() === name.toLowerCase(),
+      )
+    ) {
+      setError(`${name} is already a ${crop} variety.`);
+      return;
+    }
+    if (own.length) {
+      setRenameTo(name);
+      return;
+    }
+    rename(name);
   };
 
   return (
@@ -204,15 +255,14 @@ export default function VarietyPage() {
             {error && <p className={styles.errmsg}>{error}</p>}
             <p className={styles.help}>
               {own.length
-                ? `Shows the new name on its ${own.length} planting${own.length > 1 ? 's' : ''}, their tasks and the task list. `
-                : ''}
-              Same variety, same numbers, same history.
+                ? `Used by ${plantingCount}. They'll show the new name${usedInPast ? ', past ones included' : ''}.`
+                : 'Nothing uses it yet. Only the name changes.'}
             </p>
           </div>
           <button
             className={clsx(styles.btn, styles.primary, styles.block)}
             onClick={onRename}
-            disabled={saving || !newName.trim()}
+            disabled={saving}
             data-testid="rename-variety-save"
           >
             Rename
@@ -224,6 +274,62 @@ export default function VarietyPage() {
             Cancel
           </button>
         </Sheet>
+      )}
+
+      {renameTo !== null && (
+        <Sheet onClose={() => setRenameTo(null)}>
+          <h2>
+            Rename {variety.name} to {renameTo}?
+          </h2>
+          <p className={styles.sub} style={{ margin: 0 }}>
+            {plantingCount}
+            {harvestedKg > 0 && ` and ${kgText(harvestedKg)} of harvests`} will show as {renameTo}
+            {usedInPast ? ', past seasons included.' : '.'}
+          </p>
+          <p className={styles.sub} style={{ margin: 0 }}>
+            Trying something different? Add {renameTo} as a new variety and {variety.name} keeps its
+            history.
+          </p>
+          <button
+            className={clsx(styles.btn, styles.primary, styles.block)}
+            onClick={() => {
+              setAddingAs(renameTo);
+              setRenameTo(null);
+              setRenaming(false);
+            }}
+            data-testid="rename-add-new"
+          >
+            Add {renameTo} as a new variety
+          </button>
+          <button
+            className={clsx(styles.btn, styles.secondary, styles.block)}
+            onClick={() => rename(renameTo)}
+            disabled={saving}
+            data-testid="rename-anyway"
+          >
+            Rename anyway
+          </button>
+          <button
+            className={clsx(styles.btn, styles.ghost, styles.block)}
+            onClick={() => setRenameTo(null)}
+          >
+            Cancel
+          </button>
+        </Sheet>
+      )}
+
+      {addingAs !== null && (
+        <NewVarietySheet
+          farmCrop={farmCrop}
+          fromPlan={false}
+          initialName={addingAs}
+          onClose={() => setAddingAs(null)}
+          onAdded={(added) => {
+            setAddingAs(null);
+            navigate(`${BASE}/${farm_crop_id}/variety/${added.id}`);
+            toast(`${added.name} added. ${variety.name} keeps its plantings.`);
+          }}
+        />
       )}
 
       {confirming && (

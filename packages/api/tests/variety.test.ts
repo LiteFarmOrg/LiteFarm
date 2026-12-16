@@ -370,7 +370,8 @@ describe('Variety tests', () => {
 
     test("Should return 403 for another farm's variety", async () => {
       const [otherFarm] = await mocks.farmFactory();
-      const otherVariety = await addVariety(crop, {}, otherFarm);
+      const { crop: otherCrop } = await addFarmCrop(otherFarm);
+      const otherVariety = await addVariety(otherCrop, {}, otherFarm);
 
       const res = await patchRequest(otherVariety.crop_variety_id, { name: 'Golden Acre' });
 

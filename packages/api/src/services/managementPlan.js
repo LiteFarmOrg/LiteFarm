@@ -25,8 +25,9 @@ import TaskTypeModel from '../models/taskTypeModel.js';
  *
  * @param {import('objection').Transaction} trx
  * @param {object} auth - req.auth; tasks are inserted with it as their context.
- * @param {object} managementPlan - the management_plan to insert (crop_variety_id, name, notes), with its
- *   crop_management_plan nested, and the crop_management_plan's planting_management_plans nested in that.
+ * @param {object} managementPlan - the management_plan to insert, with its crop_management_plan
+ *   nested, and the crop_management_plan's planting_management_plans nested in that. Inserted as
+ *   given, so the caller picks its columns.
  * @param {string | undefined} assigneeUserId - assigned to every task when set.
  * @returns {Promise<{ management_plan: object, tasks: object[] }>}
  */
@@ -35,19 +36,11 @@ export const createManagementPlanWithTasks = async (trx, auth, managementPlan, a
 
   const management_plan = await ManagementPlanModel.query(trx)
     .context({ user_id: auth.user_id })
-    .upsertGraph(
-      {
-        crop_management_plan,
-        crop_variety_id: managementPlan.crop_variety_id,
-        name: managementPlan.name,
-        notes: managementPlan.notes,
-      },
-      {
-        noUpdate: true,
-        noDelete: true,
-        noInsert: ['location', 'crop_variety'],
-      },
-    );
+    .upsertGraph(managementPlan, {
+      noUpdate: true,
+      noDelete: true,
+      noInsert: ['location', 'crop_variety'],
+    });
 
   const tasks = [];
   const getTask = (due_date, task_type_id, task = {}) => {

@@ -29,6 +29,7 @@ import {
   CtaBar,
   DateInput,
   addDays,
+  formatDate,
   FigmaLink,
   ForUx,
   Seg,
@@ -102,6 +103,11 @@ export default function LogEssentials() {
       current.includes(id) ? current.filter((other) => other !== id) : [...current, id],
     );
   const pickerName = (id: VarietyId) => (id === null ? 'No variety' : varietyName(farmCrop, id));
+
+  const daysSource = (id: VarietyId) =>
+    id && farmCrop.varieties.find((variety) => variety.id === id)?.days_to_harvest != null
+      ? varietyName(farmCrop, id)
+      : crop;
 
   const askNextHarvest =
     perennial &&
@@ -438,6 +444,28 @@ export default function LogEssentials() {
               data-testid="log-age"
             />
           </div>
+        </div>
+      )}
+
+      {perennial && !askNextHarvest && sowingDate && (
+        <div className={styles.field}>
+          <span className={styles.lab}>First harvest</span>
+          {plantingIds.map((id) => (
+            <div
+              key={id ?? 'none'}
+              className={clsx(styles.inp, styles.inpRo)}
+              data-testid="log-first-harvest"
+            >
+              {plantingIds.length > 1 && `${pickerName(id)}: `}
+              {formatDate(addDays(sowingDate, daysOf(farmCrop, id)!))}
+            </div>
+          ))}
+          <p className={styles.help}>
+            {plantingIds.length > 1
+              ? "From the planting date and each variety's days to first harvest."
+              : `From the planting date and ${daysSource(plantingIds[0])}'s ${daysOf(farmCrop, plantingIds[0])} days to first harvest.`}{' '}
+            It stays Active for as long as it grows.
+          </p>
         </div>
       )}
 

@@ -212,12 +212,39 @@ describe('Variety tests', () => {
       expect(res.status).toBe(403);
     });
 
+    test('Should let admin users add a variety', async () => {
+      for (const roleId of [1, 2, 5]) {
+        const [{ user_id }] = await mocks.userFarmFactory({
+          promisedFarm: Promise.resolve([farm]),
+          roleId,
+        });
+
+        const res = await postRequest(
+          { farm_crop_id: farmCrop.id, name: `Early Jersey ${roleId}` },
+          { user_id },
+        );
+
+        expect(res.status).toBe(201);
+      }
+    });
+
     test('Should return 403 for a worker', async () => {
       const user_id = await addWorker();
 
       const res = await postRequest(
         { farm_crop_id: farmCrop.id, name: 'Early Jersey' },
         { user_id },
+      );
+
+      expect(res.status).toBe(403);
+    });
+
+    test('Should return 403 for a member of another farm', async () => {
+      const { user: otherOwner } = await returnUserFarms(1);
+
+      const res = await postRequest(
+        { farm_crop_id: farmCrop.id, name: 'Early Jersey' },
+        { user_id: otherOwner.user_id },
       );
 
       expect(res.status).toBe(403);
@@ -253,21 +280,35 @@ describe('Variety tests', () => {
 
     describe('Should return 400 for invalid data', () => {
       test.each([
-        ['no name', { name: undefined }],
-        ['blank name', { name: '  ' }],
-        ['negative days_to_harvest', { days_to_harvest: -1 }],
-        ['non-integer days_to_harvest', { days_to_harvest: 1.5 }],
-        ['empty-string photo_url', { photo_url: '' }],
-      ])('%s', async (_, data) => {
+        ['no name', { name: undefined }, { error: 'name must be a non-empty string' }],
+        ['blank name', { name: '  ' }, { error: 'name must be a non-empty string' }],
+        [
+          'negative days_to_harvest',
+          { days_to_harvest: -1 },
+          { error: 'days_to_harvest must not be negative' },
+        ],
+        [
+          'non-integer days_to_harvest',
+          { days_to_harvest: 1.5 },
+          expect.objectContaining({ type: 'ModelValidation' }),
+        ],
+        [
+          'empty-string photo_url',
+          { photo_url: '' },
+          { error: 'photo_url must be a non-empty string' },
+        ],
+      ])('%s', async (_, data, body) => {
         const res = await postRequest({ farm_crop_id: farmCrop.id, name: 'Early Jersey', ...data });
 
         expect(res.status).toBe(400);
+        expect(res.body).toEqual(body);
       });
 
       test('no farm_crop_id', async () => {
         const res = await postRequest({ name: 'Early Jersey' });
 
         expect(res.status).toBe(400);
+        expect(res.body).toEqual({ error: 'farm_crop_id must be an integer' });
       });
     });
   });
@@ -378,10 +419,40 @@ describe('Variety tests', () => {
       expect(res.status).toBe(403);
     });
 
+    test('Should let admin users edit a variety', async () => {
+      for (const roleId of [1, 2, 5]) {
+        const [{ user_id }] = await mocks.userFarmFactory({
+          promisedFarm: Promise.resolve([farm]),
+          roleId,
+        });
+
+        const res = await patchRequest(
+          variety.crop_variety_id,
+          { name: `Golden Acre ${roleId}` },
+          { user_id },
+        );
+
+        expect(res.status).toBe(200);
+        expect(res.body.name).toBe(`Golden Acre ${roleId}`);
+      }
+    });
+
     test('Should return 403 for a worker', async () => {
       const user_id = await addWorker();
 
       const res = await patchRequest(variety.crop_variety_id, { name: 'Golden Acre' }, { user_id });
+
+      expect(res.status).toBe(403);
+    });
+
+    test('Should return 403 for a member of another farm', async () => {
+      const { user: otherOwner } = await returnUserFarms(1);
+
+      const res = await patchRequest(
+        variety.crop_variety_id,
+        { name: 'Golden Acre' },
+        { user_id: otherOwner.user_id },
+      );
 
       expect(res.status).toBe(403);
     });
@@ -424,14 +495,27 @@ describe('Variety tests', () => {
 
     describe('Should return 400 for invalid data', () => {
       test.each([
-        ['blank name', { name: '  ' }],
-        ['negative days_to_harvest', { days_to_harvest: -1 }],
-        ['non-integer days_to_harvest', { days_to_harvest: 1.5 }],
-        ['empty-string photo_url', { photo_url: '' }],
-      ])('%s', async (_, data) => {
+        ['blank name', { name: '  ' }, { error: 'name must be a non-empty string' }],
+        [
+          'negative days_to_harvest',
+          { days_to_harvest: -1 },
+          { error: 'days_to_harvest must not be negative' },
+        ],
+        [
+          'non-integer days_to_harvest',
+          { days_to_harvest: 1.5 },
+          expect.objectContaining({ type: 'ModelValidation' }),
+        ],
+        [
+          'empty-string photo_url',
+          { photo_url: '' },
+          { error: 'photo_url must be a non-empty string' },
+        ],
+      ])('%s', async (_, data, body) => {
         const res = await patchRequest(variety.crop_variety_id, data);
 
         expect(res.status).toBe(400);
+        expect(res.body).toEqual(body);
       });
     });
   });

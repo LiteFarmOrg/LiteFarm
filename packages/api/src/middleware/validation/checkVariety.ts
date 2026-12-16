@@ -16,15 +16,22 @@
 import { NextFunction, Response } from 'express';
 import CropVarietyModel from '../../models/cropVarietyModel.js';
 import FarmCropModel from '../../models/farmCropModel.js';
+import ManagementPlanModel from '../../models/managementPlanModel.js';
 import type { CropVarietyRecord, FarmCropRecord } from '../../services/cropPlan/readMapping.js';
-import { LiteFarmRequest } from '../../types.js';
-import { checkAndTrimString, compareUpperCaseTrim } from '../../util/util.js';
+import { HttpError, LiteFarmRequest } from '../../types.js';
+import { checkAndTrimString } from '../../util/util.js';
 
 export interface AddVarietyBody {
   farm_crop_id?: number;
-  name?: string | null;
+  name?: string;
   days_to_harvest?: number | null;
   photo_url?: string;
+}
+
+export interface EditVarietyBody {
+  name?: string;
+  days_to_harvest?: number | null;
+  photo_url?: string | null;
 }
 
 export function checkAddVariety() {
@@ -64,12 +71,12 @@ export function checkVarietyNotOnFarmCrop() {
       /* @ts-expect-error known issue with models */
       const farmCrop: FarmCropRecord = await FarmCropModel.query().findById(farm_crop_id);
 
-      /* @ts-expect-error known issue with models */
-      const varieties: CropVarietyRecord[] = await CropVarietyModel.query()
-        .whereNotDeleted()
-        .where({ farm_id: farmCrop.farm_id, crop_id: farmCrop.crop_id, represents_crop: false });
-
-      if (varieties.some((variety) => compareUpperCaseTrim(variety.crop_variety_name, name!))) {
+      const isNameTaken = await CropVarietyModel.isNameTakenOnCrop({
+        farmId: farmCrop.farm_id,
+        cropId: farmCrop.crop_id,
+        name,
+      });
+      if (isNameTaken) {
         return res.status(409).json({ error: 'Variety already on crop' });
       }
 
@@ -77,6 +84,95 @@ export function checkVarietyNotOnFarmCrop() {
     } catch (error) {
       console.error(error);
       return res.status(500).json({ error });
+    }
+  };
+}
+
+export function checkVarietyExists() {
+  return async (
+    req: LiteFarmRequest<unknown, { id: string }>,
+    res: Response,
+    next: NextFunction,
+  ) => {
+    try {
+      /* @ts-expect-error known issue with models */
+      const variety: CropVarietyRecord | undefined = await CropVarietyModel.query()
+        .findById(req.params.id)
+        .whereNotDeleted()
+        .where({ represents_crop: false });
+      if (!variety) {
+        return res.status(404).json({ error: 'Variety not found' });
+      }
+
+      next();
+    } catch (error: unknown) {
+      console.error(error);
+
+      const err = error as HttpError;
+      const status = err.status || err.code || 500;
+      return res.status(status).json({ error: err.message || err });
+    }
+  };
+}
+
+export function checkEditVariety() {
+  return async (
+    req: LiteFarmRequest<unknown, { id: string }, unknown, EditVarietyBody>,
+    res: Response,
+    next: NextFunction,
+  ) => {
+    try {
+      const { name, days_to_harvest, photo_url } = req.body;
+
+      const trimmedName = checkAndTrimString(name);
+      if (name !== undefined && !trimmedName) {
+        return res.status(400).json({ error: 'name must be a non-empty string' });
+      }
+      if (typeof days_to_harvest === 'number' && days_to_harvest < 0) {
+        return res.status(400).json({ error: 'days_to_harvest must not be negative' });
+      }
+      if (photo_url === null) {
+        return res.status(400).json({ error: 'photo_url must be a string' });
+      }
+
+      /* @ts-expect-error known issue with models */
+      const variety: CropVarietyRecord = await CropVarietyModel.query().findById(req.params.id);
+
+      if (days_to_harvest !== undefined && days_to_harvest !== variety.harvest_days) {
+        /* @ts-expect-error known issue with models */
+        const plan = await ManagementPlanModel.query()
+          .whereNotDeleted()
+          .where({ crop_variety_id: variety.crop_variety_id })
+          .first();
+        if (plan) {
+          return res
+            .status(409)
+            .json({ error: "Days to harvest can't change while the variety has plantings" });
+        }
+      }
+
+      if (trimmedName) {
+        const isNameTaken = await CropVarietyModel.isNameTakenOnCrop(
+          {
+            farmId: variety.farm_id,
+            cropId: variety.crop_id,
+            name: trimmedName,
+          },
+          variety.crop_variety_id,
+        );
+        if (isNameTaken) {
+          return res.status(409).json({ error: 'Variety already on crop' });
+        }
+        req.body.name = trimmedName;
+      }
+
+      next();
+    } catch (error: unknown) {
+      console.error(error);
+
+      const err = error as HttpError;
+      const status = err.status || err.code || 500;
+      return res.status(status).json({ error: err.message || err });
     }
   };
 }

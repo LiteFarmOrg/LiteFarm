@@ -26,6 +26,7 @@ export interface CropVarietyRecord {
   crop_id: number;
   crop_variety_name: string;
   harvest_days: number | null;
+  crop_variety_photo_url: string;
   represents_crop: boolean;
 }
 
@@ -105,6 +106,7 @@ export const mapCropVarietyToVariety = (cropVariety: CropVarietyRecord): Variety
     id: cropVariety.crop_variety_id,
     name: cropVariety.crop_variety_name,
     days_to_harvest: cropVariety.harvest_days,
+    photo_url: cropVariety.crop_variety_photo_url,
   };
 };
 

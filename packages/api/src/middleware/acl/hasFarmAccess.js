@@ -30,6 +30,8 @@ const entitiesGetters = {
   transplant_task: fromTransPlantTask,
   product_id: fromProductFarm,
   submission_id: fromSurveyResponse,
+  farm_crop_id: fromFarmCrop,
+  variety: fromVariety,
 };
 import userFarmModel from '../../models/userFarmModel.js';
 
@@ -249,6 +251,14 @@ function fromManagementPlan(managementPlanId) {
 
 function fromCropVariety(crop_variety_id) {
   return knex('crop_variety').where({ crop_variety_id }).first();
+}
+
+function fromFarmCrop(farmCropId) {
+  return knex('farm_crop').where({ id: farmCropId }).first();
+}
+
+function fromVariety(req) {
+  return fromCropVariety(req.params.id);
 }
 
 function fromYield(yieldId) {

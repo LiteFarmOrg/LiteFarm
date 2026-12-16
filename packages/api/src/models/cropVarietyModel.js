@@ -15,6 +15,7 @@
 
 import BaseModel from './baseModel.js';
 import cropModel from './cropModel.js';
+import { compareUpperCaseTrim } from '../util/util.js';
 
 class CropVariety extends BaseModel {
   static get tableName() {
@@ -155,6 +156,17 @@ class CropVariety extends BaseModel {
       .whereIn('crop_variety_id', cropVarietyIds)
       .where('farm_id', farmId);
     return rows.length === cropVarietyIds.length;
+  }
+
+  static async isNameTakenOnCrop({ farmId, cropId, name }, excludedVarietyId, trx) {
+    const varieties = await CropVariety.query(trx)
+      .whereNotDeleted()
+      .where({ farm_id: farmId, crop_id: cropId, represents_crop: false });
+    return varieties.some(
+      (variety) =>
+        variety.crop_variety_id !== excludedVarietyId &&
+        compareUpperCaseTrim(variety.crop_variety_name, name),
+    );
   }
 }
 

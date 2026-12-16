@@ -371,6 +371,14 @@ export default function EditDetailsSheet({
               : 'Neither the crop nor the variety has days to harvest.'}
           </p>
         )}
+        {!planting.cover_crop && perennial && (
+          <ForUx>
+            In the UX prototype, Edit details has no harvest date: a new planting date moves the
+            first Harvest task, if no one is assigned, until the first harvest. Here, Edit details
+            shows Next harvest for you to change, and a new planting date leaves it. Which should it
+            be?
+          </ForUx>
+        )}
       </div>
       <p className={styles.help}>
         Unassigned tasks move with the dates. Assigned tasks keep theirs.

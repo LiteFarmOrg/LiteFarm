@@ -92,9 +92,9 @@ describe('Farm crop tests', () => {
     return plan;
   };
 
-  const addPlantingRow = async (management_plan_id: number) => {
+  const addPlantingRow = async (management_plan_id: number, data = {}) => {
     const [row] = await knex('planting_management_plan')
-      .insert({ management_plan_id, is_final_planting_management_plan: true })
+      .insert({ management_plan_id, is_final_planting_management_plan: true, ...data })
       .returning('*');
     return row;
   };
@@ -312,7 +312,9 @@ describe('Farm crop tests', () => {
       test('Should count a plan with an open Transplant task', async () => {
         const { hiddenRow } = await addFarmCrop();
         const plan = await addPlan(hiddenRow.crop_variety_id, { start_date: PAST });
-        const nurseryRow = await addPlantingRow(plan.management_plan_id);
+        const nurseryRow = await addPlantingRow(plan.management_plan_id, {
+          is_final_planting_management_plan: false,
+        });
         const finalRow = await addPlantingRow(plan.management_plan_id);
         const task = await addTask({ due_date: daysAgo(31) });
         await mocks.transplant_taskFactory({

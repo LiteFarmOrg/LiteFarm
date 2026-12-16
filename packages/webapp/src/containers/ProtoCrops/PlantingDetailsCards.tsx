@@ -24,6 +24,7 @@ import {
   useSetPlantingDetailsMutation,
 } from '../../store/api/cropPlanProtoApi';
 import { usePlanting } from './farmReads';
+import { useIsOffline } from '../hooks/useOfflineDetector/useIsOffline';
 import {
   FigmaLink,
   FigmaVsUx,
@@ -677,6 +678,8 @@ export default function PlantingDetailsCards({ planting }: { planting: ProtoPlan
     pending.current = { ...pending.current, [card]: { ...pending.current[card], ...body } };
     setVersion((version) => version + 1);
   };
+  const offline = useIsOffline();
+  const shown: Card[] = offline ? ['method', 'end'] : open;
   const viewOf = (card: Card): PlantingDetails | undefined => {
     const staged = pending.current[card];
     if (!details || !staged) {
@@ -730,83 +733,85 @@ export default function PlantingDetailsCards({ planting }: { planting: ProtoPlan
     : ['Harvest', 'Expected yield, harvest notes'];
 
   return (
-    <div className={styles.section}>
-      <h2>Add details when they matter</h2>
-      {details && open.includes('method') ? (
-        <MethodCard
-          details={viewOf('method')!}
-          send={stage('method')}
-          onClose={() => toggle('method')}
-          saveRow={saveRow('method')}
-          transplanted={planting.starting_from === 'SEED_TRANSPLANT'}
-          seedingPlace={
-            details.seeding_task?.location_id
-              ? nameOf(details.seeding_task.location_id)
-              : 'the seedling location'
-          }
-          showRequired={showRequired}
-        />
-      ) : (
-        <button
-          className={styles.addrowTwo}
-          onClick={() => toggle('method')}
-          data-testid="open-method"
-        >
-          <span>+ Planting method &amp; seeding</span>
-          <span className={styles.d}>
-            {details?.method.type
-              ? METHODS.find((method) => method.v === details.method.type)?.t
-              : 'Spacing, seed amount, seeding guidance'}
-          </span>
-        </button>
-      )}
-      {details && open.includes('end') && !planting.cover_crop && (
-        <HarvestCard
-          details={viewOf('end')!}
-          perennial={perennial}
-          send={stage('end')}
-          onClose={() => toggle('end')}
-          saveRow={saveRow('end')}
-        />
-      )}
-      {details && open.includes('end') && planting.cover_crop && (
-        <TerminationCard
-          details={viewOf('end')!}
-          send={stage('end')}
-          onClose={() => toggle('end')}
-          saveRow={saveRow('end')}
-        />
-      )}
-      {!(details && open.includes('end')) && (
-        <button className={styles.addrowTwo} onClick={() => toggle('end')} data-testid="open-end">
-          <span>+ {endCard[0]}</span>
-          <span className={styles.d}>
-            {!planting.cover_crop && details?.estimated_yield != null
-              ? `About ${round(
-                  details.estimated_yield_unit === 'lb'
-                    ? details.estimated_yield / LB
-                    : details.estimated_yield,
-                )} ${details.estimated_yield_unit === 'lb' ? 'lb' : 'kg'}`
-              : endCard[1]}
-          </span>
-        </button>
-      )}
-      {planting.cover_crop && (
-        <>
-          <FigmaVsUx>
-            <FigmaLink node="85809:86963" /> draws no Termination card on a planting page; the{' '}
-            <UxLink /> has &quot;+ Termination · Method and notes&quot; as a stub
-          </FigmaVsUx>
-        </>
-      )}
-      {open.length > 0 && (
-        <ForUx>
-          Each card saves only when Save is tapped, and close drops unsaved changes. Is this
-          correct? Does it need a Cancel button too?
-        </ForUx>
-      )}
-      {error && <p className={styles.errmsg}>{error}</p>}
-      <p className={styles.help}>All optional. Fill in what helps.</p>
-    </div>
+    <fieldset className={styles.cardsFieldset} disabled={offline}>
+      <div className={styles.section}>
+        <h2>Add details when they matter</h2>
+        {details && shown.includes('method') ? (
+          <MethodCard
+            details={viewOf('method')!}
+            send={stage('method')}
+            onClose={() => toggle('method')}
+            saveRow={saveRow('method')}
+            transplanted={planting.starting_from === 'SEED_TRANSPLANT'}
+            seedingPlace={
+              details.seeding_task?.location_id
+                ? nameOf(details.seeding_task.location_id)
+                : 'the seedling location'
+            }
+            showRequired={showRequired}
+          />
+        ) : (
+          <button
+            className={styles.addrowTwo}
+            onClick={() => toggle('method')}
+            data-testid="open-method"
+          >
+            <span>+ Planting method &amp; seeding</span>
+            <span className={styles.d}>
+              {details?.method.type
+                ? METHODS.find((method) => method.v === details.method.type)?.t
+                : 'Spacing, seed amount, seeding guidance'}
+            </span>
+          </button>
+        )}
+        {details && shown.includes('end') && !planting.cover_crop && (
+          <HarvestCard
+            details={viewOf('end')!}
+            perennial={perennial}
+            send={stage('end')}
+            onClose={() => toggle('end')}
+            saveRow={saveRow('end')}
+          />
+        )}
+        {details && shown.includes('end') && planting.cover_crop && (
+          <TerminationCard
+            details={viewOf('end')!}
+            send={stage('end')}
+            onClose={() => toggle('end')}
+            saveRow={saveRow('end')}
+          />
+        )}
+        {!(details && shown.includes('end')) && (
+          <button className={styles.addrowTwo} onClick={() => toggle('end')} data-testid="open-end">
+            <span>+ {endCard[0]}</span>
+            <span className={styles.d}>
+              {!planting.cover_crop && details?.estimated_yield != null
+                ? `About ${round(
+                    details.estimated_yield_unit === 'lb'
+                      ? details.estimated_yield / LB
+                      : details.estimated_yield,
+                  )} ${details.estimated_yield_unit === 'lb' ? 'lb' : 'kg'}`
+                : endCard[1]}
+            </span>
+          </button>
+        )}
+        {planting.cover_crop && (
+          <>
+            <FigmaVsUx>
+              <FigmaLink node="85809:86963" /> draws no Termination card on a planting page; the{' '}
+              <UxLink /> has &quot;+ Termination · Method and notes&quot; as a stub
+            </FigmaVsUx>
+          </>
+        )}
+        {!offline && open.length > 0 && (
+          <ForUx>
+            Each card saves only when Save is tapped, and close drops unsaved changes. Is this
+            correct? Does it need a Cancel button too?
+          </ForUx>
+        )}
+        {error && <p className={styles.errmsg}>{error}</p>}
+        {!offline && <p className={styles.help}>All optional. Fill in what helps.</p>}
+      </div>
+    </fieldset>
   );
 }

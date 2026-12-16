@@ -1846,3 +1846,15 @@
   align-items: center;
   gap: 12px;
 }
+
+.cardsFieldset {
+  border: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+
+  &:disabled .dcardHead button,
+  &:disabled button[data-testid^='save-'] {
+    display: none;
+  }
+}

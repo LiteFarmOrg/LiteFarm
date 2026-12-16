@@ -17,17 +17,7 @@ import { useRef, useState } from 'react';
 import { useSetLocationDetailsMutation } from '../../store/api/cropPlanProtoApi';
 import { useLocationDetails } from './farmReads';
 import { useIsOffline } from '../hooks/useOfflineDetector/useIsOffline';
-import {
-  DateInput,
-  ForDevs,
-  ForUx,
-  OnlineOnly,
-  Seg,
-  SelectInput,
-  errorText,
-  formatShort,
-  styles,
-} from './common';
+import { DateInput, ForUx, Seg, SelectInput, errorText, formatShort, styles } from './common';
 import { SaveRow } from './PlantingDetailsCards';
 
 const IRRIGATION_TEXT: Record<string, string> = {
@@ -60,6 +50,7 @@ export default function LocationDetailsCards({ locationId }: { locationId: strin
   const offline = useIsOffline();
   const [save, { isLoading: saving }] = useSetLocationDetailsMutation();
   const [open, setOpen] = useState<Card[]>([]);
+  const shown: Card[] = offline ? ['soil', 'notes'] : open;
   const [error, setError] = useState('');
   const pending = useRef<Partial<Record<Card, Body>>>({});
   const [, setVersion] = useState(0);
@@ -145,10 +136,10 @@ export default function LocationDetailsCards({ locationId }: { locationId: strin
           )}
         </div>
       )}
-      <OnlineOnly>
+      <fieldset className={styles.cardsFieldset} disabled={offline}>
         <div className={styles.section}>
           <h2>Add details when they matter</h2>
-          {open.includes('soil') ? (
+          {shown.includes('soil') ? (
             <div className={styles.dcard} data-testid="card-soil">
               {head('soil', 'Soil and irrigation')}
               <div className={styles.field}>
@@ -175,7 +166,7 @@ export default function LocationDetailsCards({ locationId }: { locationId: strin
               + Soil and irrigation
             </button>
           )}
-          {open.includes('notes') ? (
+          {shown.includes('notes') ? (
             <div className={styles.dcard} data-testid="card-notes">
               {head('notes', 'Notes')}
               <div className={styles.field}>
@@ -198,7 +189,7 @@ export default function LocationDetailsCards({ locationId }: { locationId: strin
               + Notes
             </button>
           )}
-          {open.length > 0 && (
+          {!offline && open.length > 0 && (
             <ForUx>
               Each card saves only when Save is tapped, and close drops unsaved changes. Is this
               correct? Does it need a Cancel button too?
@@ -206,13 +197,7 @@ export default function LocationDetailsCards({ locationId }: { locationId: strin
           )}
           {error && <p className={styles.errmsg}>{error}</p>}
         </div>
-      </OnlineOnly>
-      {offline && (
-        <ForDevs>
-          Offline, the details cards are hidden with the other edit controls, so the soil,
-          irrigation and notes saved here can&apos;t be read. Should they show read-only offline?
-        </ForDevs>
-      )}
+      </fieldset>
     </>
   );
 }

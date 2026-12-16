@@ -42,7 +42,10 @@ beforeEach(async () => {
 });
 
 const addFarmCrop = (
-  data: Omit<FarmCropData, 'farm_id' | 'crop_id'> = { lifecycle: CropLifecycleType.ANNUAL },
+  data: Omit<FarmCropData, 'farm_id' | 'crop_id'> = {
+    lifecycle: CropLifecycleType.ANNUAL,
+    can_be_cover_crop: false,
+  },
 ) =>
   knex.transaction((trx) =>
     createFarmCrop(trx, user_id, { ...data, farm_id, crop_id: crop.crop_id }),

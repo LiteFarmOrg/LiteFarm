@@ -62,6 +62,7 @@ describe('Farm crop tests', () => {
         farm_id: onFarm.farm_id,
         crop_id: crop.crop_id,
         lifecycle: CropLifecycleType.ANNUAL,
+        can_be_cover_crop: false,
       }),
     );
     const hiddenRow = await knex('crop_variety')

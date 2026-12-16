@@ -136,12 +136,12 @@ describe('Variety tests', () => {
       ({ crop, farmCrop, hiddenRow } = await addFarmCrop());
     });
 
-    test('Should add the variety with the crop-level values old apps read', async () => {
+    test('Should add a variety', async () => {
       const res = await postRequest({
         farm_crop_id: farmCrop.id,
         name: ' Early Jersey ',
         days_to_harvest: 70,
-        photo_url: 'https://example.com/early-jersey.webp',
+        photo_url: ' https://example.com/early-jersey.webp ',
       });
 
       expect(res.status).toBe(201);
@@ -154,16 +154,21 @@ describe('Variety tests', () => {
       expect(await getVarietyRow(res.body.id)).toMatchObject({
         farm_id: farm.farm_id,
         crop_id: crop.crop_id,
-        crop_variety_name: 'Early Jersey',
-        harvest_days: 70,
         represents_crop: false,
+        supplier: null,
+        organic: null,
+      });
+    });
+
+    test('Should copy crop-level values onto the variety for legacy readers', async () => {
+      const res = await postRequest({ farm_crop_id: farmCrop.id, name: 'Early Jersey' });
+
+      expect(await getVarietyRow(res.body.id)).toMatchObject({
         lifecycle: CropLifecycleType.PERENNIAL,
         can_be_cover_crop: true,
         hs_code_id: HS_CODE_ID,
         needs_transplant: true,
         transplant_days: 30,
-        supplier: null,
-        organic: null,
       });
     });
 
@@ -186,12 +191,13 @@ describe('Variety tests', () => {
       expect(listRes.body[0].varieties).toEqual([res.body]);
     });
 
-    test('Should add a variety to an archived farm crop', async () => {
+    test('Should return 409 for an archived farm crop', async () => {
       await knex('farm_crop').where({ id: farmCrop.id }).update({ archived_at: new Date() });
 
       const res = await postRequest({ farm_crop_id: farmCrop.id, name: 'Early Jersey' });
 
-      expect(res.status).toBe(201);
+      expect(res.status).toBe(409);
+      expect(res.body).toEqual({ error: 'Farm crop is archived' });
     });
 
     test('Should return 404 for a deleted farm crop', async () => {
@@ -285,12 +291,12 @@ describe('Variety tests', () => {
         [
           'negative days_to_harvest',
           { days_to_harvest: -1 },
-          { error: 'days_to_harvest must not be negative' },
+          { error: 'days_to_harvest must be a non-negative integer' },
         ],
         [
           'non-integer days_to_harvest',
           { days_to_harvest: 1.5 },
-          expect.objectContaining({ type: 'ModelValidation' }),
+          { error: 'days_to_harvest must be a non-negative integer' },
         ],
         [
           'empty-string photo_url',
@@ -338,7 +344,7 @@ describe('Variety tests', () => {
     test('Should change the name and photo', async () => {
       const res = await patchRequest(variety.crop_variety_id, {
         name: ' Golden Acre ',
-        photo_url: 'https://example.com/golden-acre.webp',
+        photo_url: ' https://example.com/golden-acre.webp ',
       });
 
       expect(res.status).toBe(200);
@@ -484,6 +490,15 @@ describe('Variety tests', () => {
         expect(res.status).toBe(200);
       });
 
+      test('Should return 400 for a non-integer when the variety has a planting', async () => {
+        await addPlan(variety.crop_variety_id);
+
+        const res = await patchRequest(variety.crop_variety_id, { days_to_harvest: '70' });
+
+        expect(res.status).toBe(400);
+        expect(res.body).toEqual({ error: 'days_to_harvest must be a non-negative integer' });
+      });
+
       test('Should change it when the only planting is deleted', async () => {
         await addPlan(variety.crop_variety_id, { deleted: true });
 
@@ -499,12 +514,12 @@ describe('Variety tests', () => {
         [
           'negative days_to_harvest',
           { days_to_harvest: -1 },
-          { error: 'days_to_harvest must not be negative' },
+          { error: 'days_to_harvest must be a non-negative integer' },
         ],
         [
           'non-integer days_to_harvest',
           { days_to_harvest: 1.5 },
-          expect.objectContaining({ type: 'ModelValidation' }),
+          { error: 'days_to_harvest must be a non-negative integer' },
         ],
         [
           'empty-string photo_url',

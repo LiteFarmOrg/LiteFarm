@@ -49,14 +49,18 @@ export function checkAddVariety() {
     if (!trimmedName) {
       return res.status(400).json({ error: 'name must be a non-empty string' });
     }
-    if (photo_url != null && !checkAndTrimString(photo_url)) {
+    const trimmedPhotoUrl = checkAndTrimString(photo_url);
+    if (photo_url != null && !trimmedPhotoUrl) {
       return res.status(400).json({ error: 'photo_url must be a non-empty string' });
     }
-    if (typeof days_to_harvest === 'number' && days_to_harvest < 0) {
-      return res.status(400).json({ error: 'days_to_harvest must not be negative' });
+    if (days_to_harvest != null && (!Number.isInteger(days_to_harvest) || days_to_harvest < 0)) {
+      return res.status(400).json({ error: 'days_to_harvest must be a non-negative integer' });
     }
 
     req.body.name = trimmedName;
+    if (trimmedPhotoUrl) {
+      req.body.photo_url = trimmedPhotoUrl;
+    }
 
     next();
   };
@@ -77,6 +81,9 @@ export function checkVarietyNotOnFarmCrop() {
         .whereNotDeleted();
       if (!farmCrop) {
         return res.status(404).json({ error: 'Farm crop not found' });
+      }
+      if (farmCrop.archived_at) {
+        return res.status(409).json({ error: 'Farm crop is archived' });
       }
 
       const isNameTaken = await CropVarietyModel.isNameTakenOnCrop({
@@ -136,11 +143,15 @@ export function checkEditVariety() {
       if (name !== undefined && !trimmedName) {
         return res.status(400).json({ error: 'name must be a non-empty string' });
       }
-      if (photo_url != null && !checkAndTrimString(photo_url)) {
+      const trimmedPhotoUrl = checkAndTrimString(photo_url);
+      if (photo_url != null && !trimmedPhotoUrl) {
         return res.status(400).json({ error: 'photo_url must be a non-empty string' });
       }
-      if (typeof days_to_harvest === 'number' && days_to_harvest < 0) {
-        return res.status(400).json({ error: 'days_to_harvest must not be negative' });
+      if (days_to_harvest != null && (!Number.isInteger(days_to_harvest) || days_to_harvest < 0)) {
+        return res.status(400).json({ error: 'days_to_harvest must be a non-negative integer' });
+      }
+      if (trimmedPhotoUrl) {
+        req.body.photo_url = trimmedPhotoUrl;
       }
 
       /* @ts-expect-error known issue with models */

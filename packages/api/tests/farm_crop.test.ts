@@ -770,6 +770,7 @@ describe('Farm crop tests', () => {
         ['negative days_to_harvest', { days_to_harvest: -1 }],
         ['hs_code_id with a letter', { hs_code_id: '0801A' }],
         ['crop_group not in the list', { crop_group: 'Mushrooms' }],
+        ['empty-string crop_photo_url', { crop_photo_url: '' }],
       ])('%s', async (_, data) => {
         const res = await patchRequest(farmCrop.id, data);
 
@@ -967,6 +968,10 @@ describe('Farm crop tests', () => {
         ['a null lifecycle', { name: 'Ground cherry', ...fields, lifecycle: null }],
         ['no can_be_cover_crop', { name: 'Ground cherry', lifecycle: 'ANNUAL' }],
         ['a negative days_to_harvest', { name: 'Ground cherry', ...fields, days_to_harvest: -1 }],
+        [
+          'an empty-string crop_photo_url',
+          { name: 'Ground cherry', ...fields, crop_photo_url: '' },
+        ],
       ])('Should refuse %s', async (_, data) => {
         const res = await postRequest(data);
 

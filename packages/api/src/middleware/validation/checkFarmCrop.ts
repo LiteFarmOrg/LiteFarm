@@ -77,6 +77,9 @@ export function checkAddFarmCrop() {
     if (crop_photo_url != null && name == null) {
       return res.status(400).json({ error: 'crop_photo_url can only be sent with name' });
     }
+    if (crop_photo_url != null && !checkAndTrimString(crop_photo_url)) {
+      return res.status(400).json({ error: 'crop_photo_url must be a non-empty string' });
+    }
     if (typeof days_to_harvest === 'number' && days_to_harvest < 0) {
       return res.status(400).json({ error: 'days_to_harvest must not be negative' });
     }
@@ -161,7 +164,8 @@ export function checkEditFarmCrop() {
   ) => {
     try {
       const { farm_id } = req.headers;
-      const { name, genus, species, days_to_harvest, hs_code_id, lifecycle } = req.body;
+      const { name, crop_photo_url, genus, species, days_to_harvest, hs_code_id, lifecycle } =
+        req.body;
 
       if (lifecycle !== undefined && !Object.values(CropLifecycleType).includes(lifecycle)) {
         return res.status(400).json({ error: 'lifecycle must be ANNUAL or PERENNIAL' });
@@ -182,6 +186,9 @@ export function checkEditFarmCrop() {
       const trimmedName = checkAndTrimString(name);
       if (name !== undefined && !trimmedName) {
         return res.status(400).json({ error: 'name must be a non-empty string' });
+      }
+      if (crop_photo_url != null && !checkAndTrimString(crop_photo_url)) {
+        return res.status(400).json({ error: 'crop_photo_url must be a non-empty string' });
       }
       if (typeof days_to_harvest === 'number' && days_to_harvest < 0) {
         return res.status(400).json({ error: 'days_to_harvest must not be negative' });

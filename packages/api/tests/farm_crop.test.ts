@@ -229,6 +229,34 @@ describe('Farm crop tests', () => {
         expect(res.body[0].archived_at).not.toBeNull();
       });
 
+      test("Should return a catalogue crop's genus, species and crop group", async () => {
+        const crop = await addCatalogueCrop({
+          crop_genus: 'Solanum',
+          crop_specie: 'lycopersicum',
+          crop_group: 'Vegetables and melons',
+        });
+        await addFarmCrop(farm, crop);
+
+        const res = await getRequest();
+
+        expect(res.status).toBe(200);
+        expect(res.body[0]).toMatchObject({
+          custom: false,
+          genus: 'Solanum',
+          species: 'lycopersicum',
+          crop_group: 'Vegetables and melons',
+        });
+      });
+
+      test('Should mark a custom crop custom', async () => {
+        await addFarmCrop();
+
+        const res = await getRequest();
+
+        expect(res.status).toBe(200);
+        expect(res.body[0].custom).toBe(true);
+      });
+
       test('Should return an empty list for a farm with no farm crops', async () => {
         const res = await getRequest();
 
@@ -355,97 +383,6 @@ describe('Farm crop tests', () => {
         expect(res.status).toBe(200);
         expect(res.body[0].counts).toEqual({ active: 1, planned: 0, past: 0, needs_update: 1 });
       });
-    });
-  });
-
-  describe('GET /farm_crops/:id', () => {
-    const getOneRequest = (
-      id: number,
-      { user_id = owner.user_id, farm_id = farm.farm_id }: Partial<HeadersParams> = {},
-    ) =>
-      chai.request(server).get(`/farm_crops/${id}`).set('user_id', user_id).set('farm_id', farm_id);
-
-    test('Should return a catalogue crop with its details and varieties', async () => {
-      const crop = await addCatalogueCrop({
-        crop_genus: 'Solanum',
-        crop_specie: 'lycopersicum',
-        crop_group: 'Vegetables and melons',
-      });
-      const { farmCrop } = await addFarmCrop(farm, crop);
-      const variety = await addVariety(crop, { harvest_days: 42 });
-
-      const res = await getOneRequest(farmCrop.id);
-
-      expect(res.status).toBe(200);
-      expect(res.body).toMatchObject({
-        id: farmCrop.id,
-        crop_id: crop.crop_id,
-        crop_translation_key: crop.crop_translation_key,
-        crop_photo_url: crop.crop_photo_url,
-        custom: false,
-        genus: 'Solanum',
-        species: 'lycopersicum',
-        crop_group: 'Vegetables and melons',
-        varieties: [
-          {
-            id: variety.crop_variety_id,
-            name: variety.crop_variety_name,
-            days_to_harvest: 42,
-            photo_url: variety.crop_variety_photo_url,
-          },
-        ],
-      });
-      expect(res.body).not.toHaveProperty('counts');
-    });
-
-    test('Should mark a custom crop custom', async () => {
-      const { farmCrop } = await addFarmCrop();
-
-      const res = await getOneRequest(farmCrop.id);
-
-      expect(res.status).toBe(200);
-      expect(res.body.custom).toBe(true);
-    });
-
-    test('Should return an archived farm crop', async () => {
-      const { farmCrop } = await addFarmCrop();
-      await knex('farm_crop').where({ id: farmCrop.id }).update({ archived_at: new Date() });
-
-      const res = await getOneRequest(farmCrop.id);
-
-      expect(res.status).toBe(200);
-      expect(res.body.archived_at).not.toBeNull();
-    });
-
-    test('Should return 404 for a deleted farm crop', async () => {
-      const { farmCrop } = await addFarmCrop();
-      await knex('farm_crop').where({ id: farmCrop.id }).update({ deleted: true });
-
-      const res = await getOneRequest(farmCrop.id);
-
-      expect(res.status).toBe(404);
-      expect(res.body).toEqual({ error: 'Farm crop not found' });
-    });
-
-    test("Should return 403 for another farm's farm crop", async () => {
-      const [otherFarm] = await mocks.farmFactory();
-      const { farmCrop } = await addFarmCrop(otherFarm);
-
-      const res = await getOneRequest(farmCrop.id);
-
-      expect(res.status).toBe(403);
-    });
-
-    test('Should return 200 for a worker', async () => {
-      const { farmCrop } = await addFarmCrop();
-      const [{ user_id }] = await mocks.userFarmFactory({
-        promisedFarm: Promise.resolve([farm]),
-        roleId: 3,
-      });
-
-      const res = await getOneRequest(farmCrop.id, { user_id });
-
-      expect(res.status).toBe(200);
     });
   });
 

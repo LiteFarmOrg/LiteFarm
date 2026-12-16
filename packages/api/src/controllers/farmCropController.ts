@@ -20,11 +20,11 @@ import FarmCropModel from '../models/farmCropModel.js';
 import type { AddFarmCropBody, EditFarmCropBody } from '../middleware/validation/checkFarmCrop.js';
 import {
   createFarmCrop,
-  getFarmCropDetails,
+  getFarmCrop,
   getFarmCropsWithCounts,
   updateFarmCrop,
 } from '../services/cropPlan/farmCrop.js';
-import { formatFarmCropDetails } from '../services/cropPlan/readMapping.js';
+import { formatFarmCrop } from '../services/cropPlan/readMapping.js';
 import type { CropRecord } from '../services/cropPlan/readMapping.js';
 import { handleObjectionError } from '../util/errorCodes.js';
 import { LiteFarmRequest } from '../types.js';
@@ -36,19 +36,6 @@ const farmCropController = {
         const { farm_id } = req.headers;
         const farmCrops = await getFarmCropsWithCounts(farm_id!);
         return res.status(200).json(farmCrops);
-      } catch (error: unknown) {
-        console.error(error);
-        const err = error as Error;
-        return res.status(500).json({ error: err.message });
-      }
-    };
-  },
-
-  getFarmCrop() {
-    return async (req: LiteFarmRequest<unknown, { id: string }>, res: Response) => {
-      try {
-        const farmCrop = await getFarmCropDetails(Number(req.params.id));
-        return res.status(200).json(farmCrop);
       } catch (error: unknown) {
         console.error(error);
         const err = error as Error;
@@ -94,7 +81,7 @@ const farmCropController = {
         });
 
         await trx.commit();
-        return res.status(201).json(formatFarmCropDetails({ ...farmCrop, crop }));
+        return res.status(201).json(formatFarmCrop({ ...farmCrop, crop }));
       } catch (error) {
         return await handleObjectionError(error as Error, res, trx);
       }
@@ -131,7 +118,7 @@ const farmCropController = {
           });
 
         await updateFarmCrop(trx, user_id!, farm_crop_id, req.body);
-        const farmCrop = await getFarmCropDetails(farm_crop_id, trx);
+        const farmCrop = await getFarmCrop(farm_crop_id, trx);
 
         await trx.commit();
         return res.status(200).json(farmCrop);

@@ -66,6 +66,10 @@ export interface FarmCrop {
   needs_transplant: boolean | null;
   transplant_days: number | null;
   archived_at: string | null;
+  custom: boolean;
+  genus: string | null;
+  species: string | null;
+  crop_group: string | null;
   varieties: Variety[];
 }
 
@@ -77,13 +81,6 @@ export interface PlantingCounts {
 }
 
 export type FarmCropWithCounts = FarmCrop & { counts: PlantingCounts };
-
-export interface FarmCropDetails extends FarmCrop {
-  custom: boolean;
-  genus: string | null;
-  species: string | null;
-  crop_group: string | null;
-}
 
 export interface Planting {
   id: number;

@@ -528,6 +528,10 @@ describe('Farm crop tests', () => {
         ['a null lifecycle', { name: 'Ground cherry', ...fields, lifecycle: null }],
         ['no can_be_cover_crop', { name: 'Ground cherry', lifecycle: 'ANNUAL' }],
         ['a negative days_to_harvest', { name: 'Ground cherry', ...fields, days_to_harvest: -1 }],
+        [
+          'an empty-string crop_photo_url',
+          { name: 'Ground cherry', ...fields, crop_photo_url: '' },
+        ],
       ])('Should refuse %s', async (_, data) => {
         const res = await postRequest(data);
 

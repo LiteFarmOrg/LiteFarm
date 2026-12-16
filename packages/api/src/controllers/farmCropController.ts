@@ -60,7 +60,7 @@ const farmCropController = {
                 crop_common_name: name,
                 crop_translation_key: name,
                 user_added: true,
-                ...(crop_photo_url && { crop_photo_url }),
+                ...(crop_photo_url != null && { crop_photo_url }),
               })
               .returning('*')
           : /* @ts-expect-error known issue with models */

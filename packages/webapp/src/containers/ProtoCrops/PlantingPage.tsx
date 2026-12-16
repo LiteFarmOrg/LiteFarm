@@ -701,6 +701,7 @@ export default function PlantingPage() {
           cropVarietyName={
             planting.variety_id ? varietyName(farmCrop, planting.variety_id) : cropName(farmCrop)
           }
+          plantingName={planting.name}
           nameOf={nameOf}
         />
       </div>

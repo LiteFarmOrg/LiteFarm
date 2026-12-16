@@ -29,10 +29,12 @@ const TaskCard = JsTaskCard as unknown as ComponentType<Record<string, unknown>>
 export default function PlantingTaskCards({
   tasks,
   cropVarietyName,
+  plantingName,
   nameOf,
 }: {
   tasks: ProtoPlantingTask[];
   cropVarietyName: string;
+  plantingName: string | null;
   nameOf: (id: string | null | undefined) => string;
 }) {
   const navigate = useNavigate();
@@ -67,7 +69,11 @@ export default function PlantingTaskCards({
             taskType={task.task_type}
             status={getTaskStatus(task)}
             locationName={nameOf(task.location_id)}
-            cropVarietyName={cropVarietyName}
+            cropVarietyName={
+              plantingName && !task.shared_with?.length
+                ? `${cropVarietyName} · ${plantingName}`
+                : cropVarietyName
+            }
             completeOrDueDate={getTaskCardDate(task.complete_date || task.due_date)}
             abandon_date={task.abandon_date}
             assignee={users.find((user) => user.user_id === task.assignee?.user_id) ?? null}

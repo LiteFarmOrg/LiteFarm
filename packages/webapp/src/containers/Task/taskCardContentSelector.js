@@ -108,7 +108,10 @@ const getCropVarietyName = (managementPlans) => {
     if (cropVarietyNameSet.size > 1) return i18n.t('TASK.CARD.MULTIPLE_CROPS');
   }
   // get first element of set
-  return cropVarietyNameSet.values()?.next()?.value;
+  const cropVarietyName = cropVarietyNameSet.values()?.next()?.value;
+  const plantingIds = new Set(managementPlans.map(({ management_plan_id }) => management_plan_id));
+  const plantingName = plantingIds.size === 1 && managementPlans[0].name;
+  return plantingName ? `${cropVarietyName} · ${plantingName}` : cropVarietyName;
 };
 
 const getLocationNameOfTask = (managementPlans, locations, taskType) => {

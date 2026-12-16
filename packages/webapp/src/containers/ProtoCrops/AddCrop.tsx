@@ -472,11 +472,6 @@ export function PlanOrLog() {
             : "It's already in the ground, or already happened.",
         )}
       </div>
-      <FigmaVsUx>
-        Should the fork open with Plan ahead already picked (<FigmaLink node="85809:88223" />
-        ), or with nothing picked (<UxLink />
-        )?
-      </FigmaVsUx>
       {fromNew && (
         <div className={styles.section}>
           <button

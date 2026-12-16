@@ -238,11 +238,6 @@ export default function CropPage() {
           image?
         </ForUx>
       )}
-      <ForUx>
-        Photos show on the crop page (UX, Dec 3), but neither design draws one. Where does it go,
-        and how does a custom crop&apos;s photo get changed? We put it at the top, as on
-        today&apos;s crop page. A catalogue crop&apos;s photo can&apos;t be changed.
-      </ForUx>
       <OnlineOnly>
         <button
           className={clsx(styles.btn, hasAny ? styles.teal : styles.primary, styles.block)}
@@ -445,11 +440,6 @@ export default function CropPage() {
         <FigmaLink node="85825:8874" />: About this crop shows Lifecycle and Cover crop only;{' '}
         <UxLink /> adds Days to harvest and Source
       </FigmaVsUx>
-      <ForUx>
-        We added Edit to About this crop: the lifecycle, the cover crop answer, days to harvest and
-        HS code, and a custom crop&apos;s name (its photo changes on the photo). No Figma screen
-        edits a crop after it is added. Is this right?
-      </ForUx>
 
       <OnlineOnly>
         <CropDetailsCards farmCrop={farmCrop} />

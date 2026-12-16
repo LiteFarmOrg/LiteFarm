@@ -726,18 +726,6 @@ function PlanForm({ source, sourceMode }: { source?: ProtoPlanting; sourceMode: 
         </div>
         <p className={styles.tealHelp}>{lifeText(farmCrop)} · set on the crop</p>
       </div>
-      <FigmaVsUx>
-        Can the farmer change the crop on this form, with a &quot;change&quot; link beside it (
-        <FigmaLink node="85809:86772" />
-        ), or not (<UxLink />
-        )?
-      </FigmaVsUx>
-      <FigmaVsUx>
-        Which input order: Location, sowing date, then Starting from (
-        <FigmaLink node="85809:86772" />
-        ), or Starting from first and Location last (<UxLink />
-        )?
-      </FigmaVsUx>
 
       <div className={styles.field}>
         <span className={styles.lab}>
@@ -971,17 +959,6 @@ function PlanForm({ source, sourceMode }: { source?: ProtoPlanting; sourceMode: 
           <p className={styles.help}>Fills in once the date is set.</p>
         )}
       </div>
-      <FigmaVsUx>
-        With one planting, does the timeline show a bar in labelled phases (Seed, Harvest:{' '}
-        <FigmaLink node="85809:87651">Figma S2.3</FigmaLink>) or a plain bar, as for several
-        plantings (<FigmaLink node="85809:88640">Figma F2.5</FigmaLink>, <UxLink />
-        )?
-      </FigmaVsUx>
-      <ForUx>
-        Where does the farmer give a planting its optional name, and where is the name shown? No
-        screen asks for it: not this form, not Edit details. Only the task list shows one
-        (&quot;Carrot · second sowing&quot;, <FigmaLink node="85809:87350">Figma S4.1</FigmaLink>)
-      </ForUx>
       {error && <p className={styles.errmsg}>{error}</p>}
 
       <CtaBar

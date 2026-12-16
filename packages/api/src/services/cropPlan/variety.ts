@@ -16,9 +16,9 @@
 import type { Transaction } from 'objection';
 import CropVarietyModel from '../../models/cropVarietyModel.js';
 import FarmCropModel from '../../models/farmCropModel.js';
-import type { AddVarietyBody } from '../../middleware/validation/checkVariety.js';
+import type { AddVarietyBody, EditVarietyBody } from '../../middleware/validation/checkVariety.js';
 import { mapCropVarietyToVariety } from './readMapping.js';
-import type { CropVarietyRecord, FarmCropWithCrop } from './readMapping.js';
+import type { CropRecord, CropVarietyRecord, FarmCropWithCrop } from './readMapping.js';
 import type { Variety } from './types.js';
 
 export const createVariety = async (
@@ -50,6 +50,34 @@ export const createVariety = async (
       ...(photoUrl && { crop_variety_photo_url: photoUrl }),
     })
     .returning('*');
+
+  return mapCropVarietyToVariety(cropVariety)!;
+};
+
+const getCropPhotoUrl = async (trx: Transaction, crop_variety_id: string): Promise<string> => {
+  /* @ts-expect-error known issue with models */
+  const cropVariety: { crop: CropRecord } = await CropVarietyModel.query(trx)
+    .findById(crop_variety_id)
+    .withGraphFetched('crop');
+  return cropVariety.crop.crop_photo_url;
+};
+
+export const updateVariety = async (
+  trx: Transaction,
+  user_id: string,
+  crop_variety_id: string,
+  { name, days_to_harvest, photo_url }: EditVarietyBody,
+): Promise<Variety> => {
+  const photoUrl = photo_url === null ? await getCropPhotoUrl(trx, crop_variety_id) : photo_url;
+
+  /* @ts-expect-error known issue with models */
+  const cropVariety: CropVarietyRecord = await CropVarietyModel.query(trx)
+    .context({ user_id, showHidden: true })
+    .patchAndFetchById(crop_variety_id, {
+      crop_variety_name: name,
+      harvest_days: days_to_harvest,
+      crop_variety_photo_url: photoUrl,
+    });
 
   return mapCropVarietyToVariety(cropVariety)!;
 };

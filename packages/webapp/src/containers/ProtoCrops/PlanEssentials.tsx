@@ -621,12 +621,14 @@ function PlanForm({ source, sourceMode }: { source?: ProtoPlanting; sourceMode: 
                 ? 'No variety'
                 : crop
               : varietyName(farmCrop, id);
-          if (!end) {
+          if (!end || askNextHarvest) {
             return (
               <div key={keyOf(id)} className={styles.r}>
                 <span className={styles.n}>{name}</span>
                 <span className={styles.help}>
-                  No {cover ? 'termination date' : 'harvest estimate'}
+                  {askNextHarvest && harvestDate
+                    ? `Next harvest ${formatShort(harvestDate)}`
+                    : `No ${cover ? 'termination date' : 'harvest estimate'}`}
                 </span>
               </div>
             );
@@ -657,11 +659,12 @@ function PlanForm({ source, sourceMode }: { source?: ProtoPlanting; sourceMode: 
     : null;
   const known = ends.filter(Boolean).sort() as string[];
   const endWord = cover ? 'Termination' : 'Harvest';
-  const timelineFoot = known.length
-    ? known.length > 1 && known[0] !== known[known.length - 1]
-      ? `${endWord} ${formatShort(known[0])} to ${formatShort(known[known.length - 1])}`
-      : `${endWord} around ${formatShort(known[0])}`
-    : '';
+  const timelineFoot =
+    !askNextHarvest && known.length
+      ? known.length > 1 && known[0] !== known[known.length - 1]
+        ? `${endWord} ${formatShort(known[0])} to ${formatShort(known[known.length - 1])}`
+        : `${endWord} around ${formatShort(known[0])}`
+      : '';
 
   const taskWords = [
     startingFrom === 'SEEDLING' ? 'Planting' : 'Seeding',

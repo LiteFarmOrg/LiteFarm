@@ -42,6 +42,7 @@ import {
   styles,
   today,
   useCroplandLocations,
+  OnlineOnly,
 } from './common';
 
 const NEG = '0000-01-01';
@@ -224,22 +225,26 @@ export function LocationRecord() {
           {location?.type ?? '—'} · {formatHa(ha)}
         </p>
       </div>
-      <button
-        className={clsx(styles.btn, styles.primary, styles.block)}
-        onClick={() => navigate(`${BASE}/add?location=${locationId}`)}
-        data-testid="add-planting-here"
-      >
-        <PlusCircle />
-        Add a planting here
-      </button>
+      <OnlineOnly>
+        <button
+          className={clsx(styles.btn, styles.primary, styles.block)}
+          onClick={() => navigate(`${BASE}/add?location=${locationId}`)}
+          data-testid="add-planting-here"
+        >
+          <PlusCircle />
+          Add a planting here
+        </button>
+      </OnlineOnly>
 
       <div className={styles.section}>
         <div className={styles.sectionHead}>
           <h2>Growing and planned here</h2>
           {live.length > 0 && !editing && (
-            <button className={styles.link} onClick={openEditor} data-testid="edit-shares">
-              Edit shares ›
-            </button>
+            <OnlineOnly>
+              <button className={styles.link} onClick={openEditor} data-testid="edit-shares">
+                Edit shares ›
+              </button>
+            </OnlineOnly>
           )}
         </div>
         {isLoading && <div className={styles.sk} />}

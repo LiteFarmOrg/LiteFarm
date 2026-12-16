@@ -51,6 +51,7 @@ import {
   styles,
   useCroplandLocations,
   startOf,
+  OnlineOnly,
 } from './common';
 
 const LIVE = ['PLANNED', 'ACTIVE'];
@@ -112,14 +113,16 @@ export default function CropPage() {
           Archived {formatShort(new Date(farmCrop.archived_at!).toLocaleDateString('en-CA'))}.
           Hidden from your crop lists and pickers. Every planting and past season is kept.
         </div>
-        <button
-          className={clsx(styles.btn, styles.primary, styles.block)}
-          onClick={() => setArchived(false)}
-          disabled={archiving}
-          data-testid="restore-crop"
-        >
-          Restore {crop}
-        </button>
+        <OnlineOnly>
+          <button
+            className={clsx(styles.btn, styles.primary, styles.block)}
+            onClick={() => setArchived(false)}
+            disabled={archiving}
+            data-testid="restore-crop"
+          >
+            Restore {crop}
+          </button>
+        </OnlineOnly>
         {deleteError && <p className={styles.errmsg}>{deleteError}</p>}
         <ForUx>
           When a crop with Planned or Active plantings is archived, do those plantings keep running?
@@ -240,13 +243,15 @@ export default function CropPage() {
         and how does a custom crop&apos;s photo get changed? We put it at the top, as on
         today&apos;s crop page. A catalogue crop&apos;s photo can&apos;t be changed.
       </ForUx>
-      <button
-        className={clsx(styles.btn, hasAny ? styles.teal : styles.primary, styles.block)}
-        onClick={() => navigate(`${BASE}/${farm_crop_id}/start`)}
-      >
-        {!hasAny && <PlusCircle />}
-        Add a planting
-      </button>
+      <OnlineOnly>
+        <button
+          className={clsx(styles.btn, hasAny ? styles.teal : styles.primary, styles.block)}
+          onClick={() => navigate(`${BASE}/${farm_crop_id}/start`)}
+        >
+          {!hasAny && <PlusCircle />}
+          Add a planting
+        </button>
+      </OnlineOnly>
 
       <div className={styles.section}>
         <div className={styles.sectionHead}>
@@ -343,13 +348,15 @@ export default function CropPage() {
       <div className={styles.section}>
         <div className={styles.sectionHead}>
           <h2>Varieties</h2>
-          <button
-            className={clsx(styles.btn, styles.teal, styles.sm)}
-            onClick={() => setNewVarietyOpen(true)}
-            data-testid="crop-new-variety"
-          >
-            + New variety
-          </button>
+          <OnlineOnly>
+            <button
+              className={clsx(styles.btn, styles.teal, styles.sm)}
+              onClick={() => setNewVarietyOpen(true)}
+              data-testid="crop-new-variety"
+            >
+              + New variety
+            </button>
+          </OnlineOnly>
         </div>
         {varieties.length ? (
           <div className={styles.rows}>
@@ -390,9 +397,15 @@ export default function CropPage() {
       <div className={styles.section}>
         <div className={styles.sectionHead}>
           <h2>About this crop</h2>
-          <button className={styles.link} onClick={() => setEditOpen(true)} data-testid="edit-crop">
-            Edit
-          </button>
+          <OnlineOnly>
+            <button
+              className={styles.link}
+              onClick={() => setEditOpen(true)}
+              data-testid="edit-crop"
+            >
+              Edit
+            </button>
+          </OnlineOnly>
         </div>
         <div className={styles.kv}>
           <div>
@@ -438,20 +451,22 @@ export default function CropPage() {
         edits a crop after it is added. Is this right?
       </ForUx>
 
-      <CropDetailsCards farmCrop={farmCrop} />
+      <OnlineOnly>
+        <CropDetailsCards farmCrop={farmCrop} />
 
-      <div className={styles.section} style={{ gap: 6 }}>
-        <button
-          className={styles.redLink}
-          onClick={() => {
-            setDeleteError('');
-            setDeleteDialog(plantings.length ? 'archive' : 'delete');
-          }}
-          data-testid="delete-crop"
-        >
-          Delete this crop
-        </button>
-      </div>
+        <div className={styles.section} style={{ gap: 6 }}>
+          <button
+            className={styles.redLink}
+            onClick={() => {
+              setDeleteError('');
+              setDeleteDialog(plantings.length ? 'archive' : 'delete');
+            }}
+            data-testid="delete-crop"
+          >
+            Delete this crop
+          </button>
+        </div>
+      </OnlineOnly>
 
       {deleteDialog === 'delete' && (
         <Sheet onClose={() => setDeleteDialog(null)}>

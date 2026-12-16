@@ -46,6 +46,7 @@ import {
   kgOf,
   kgText,
   useToast,
+  OnlineOnly,
 } from './common';
 
 export default function VarietyPage() {
@@ -146,17 +147,19 @@ export default function VarietyPage() {
       <div className={styles.head}>
         <div className={styles.titleRow}>
           <h1>{variety.name}</h1>
-          <button
-            className={styles.link}
-            onClick={() => {
-              setError('');
-              setNewName(variety.name ?? '');
-              setRenaming(true);
-            }}
-            data-testid="rename-variety"
-          >
-            Rename
-          </button>
+          <OnlineOnly>
+            <button
+              className={styles.link}
+              onClick={() => {
+                setError('');
+                setNewName(variety.name ?? '');
+                setRenaming(true);
+              }}
+              data-testid="rename-variety"
+            >
+              Rename
+            </button>
+          </OnlineOnly>
         </div>
         <p className={styles.sub}>
           A variety of {crop} · {lifecycleText(farmCrop.lifecycle)}
@@ -175,12 +178,14 @@ export default function VarietyPage() {
         and how does the farmer set or change it? We put it at the top, as on today&apos;s crop
         page. A variety with no photo shows {crop}&apos;s, as today.
       </ForUx>
-      <button
-        className={clsx(styles.btn, styles.primary, styles.block)}
-        onClick={() => navigate(`${BASE}/${farm_crop_id}/plan?variety=${variety.id}`)}
-      >
-        Plan a planting of this variety
-      </button>
+      <OnlineOnly>
+        <button
+          className={clsx(styles.btn, styles.primary, styles.block)}
+          onClick={() => navigate(`${BASE}/${farm_crop_id}/plan?variety=${variety.id}`)}
+        >
+          Plan a planting of this variety
+        </button>
+      </OnlineOnly>
 
       <div className={styles.section}>
         <h2>Plantings</h2>
@@ -226,15 +231,17 @@ export default function VarietyPage() {
         </div>
       </div>
 
-      <div className={styles.section} style={{ gap: 6 }}>
-        <button
-          className={styles.redLink}
-          onClick={() => setConfirming(true)}
-          data-testid="delete-variety"
-        >
-          Delete this variety
-        </button>
-      </div>
+      <OnlineOnly>
+        <div className={styles.section} style={{ gap: 6 }}>
+          <button
+            className={styles.redLink}
+            onClick={() => setConfirming(true)}
+            data-testid="delete-variety"
+          >
+            Delete this variety
+          </button>
+        </div>
+      </OnlineOnly>
 
       {renaming && (
         <Sheet onClose={() => setRenaming(false)}>

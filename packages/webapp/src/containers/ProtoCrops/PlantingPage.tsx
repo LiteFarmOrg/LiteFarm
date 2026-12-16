@@ -27,6 +27,7 @@ import {
   useMarkPlantingMutation,
 } from '../../store/api/cropPlanProtoApi';
 import { usePlanting } from './farmReads';
+import { useIsOffline } from '../hooks/useOfflineDetector/useIsOffline';
 import PlanAheadSheet, { PLAN_AHEAD, PLAN_AHEAD_HARVEST } from './PlanAheadSheet';
 import EditDetailsSheet from './EditDetailsSheet';
 import VarietyPickSheet from './VarietyPickSheet';
@@ -62,6 +63,7 @@ import {
   addDays,
   kgOf,
   kgText,
+  OnlineOnly,
 } from './common';
 
 const TASK_WORDS: Record<string, string> = {
@@ -125,6 +127,7 @@ export default function PlantingPage() {
   const { plantingId } = useParams();
   const id = Number(plantingId);
   const { data: planting, isLoading, isFetching } = usePlanting(id);
+  const offline = useIsOffline();
   const { data: farmCrops = [] } = useGetFarmCropsQuery();
   const farmCrop = farmCrops.find((crop) => crop.id === planting?.farm_crop_id);
   const { cropland, nameOf } = useCroplandLocations();
@@ -393,14 +396,16 @@ export default function PlantingPage() {
       <div className={styles.head}>
         <div className={styles.titleRow}>
           <h1>{title}</h1>
-          <button
-            className={styles.kebab}
-            aria-label="More actions"
-            onClick={() => setDialog('menu')}
-            data-testid="planting-menu"
-          >
-            •••
-          </button>
+          <OnlineOnly>
+            <button
+              className={styles.kebab}
+              aria-label="More actions"
+              onClick={() => setDialog('menu')}
+              data-testid="planting-menu"
+            >
+              •••
+            </button>
+          </OnlineOnly>
         </div>
         <p className={styles.sub} style={{ margin: 0 }}>
           {where}
@@ -513,7 +518,7 @@ export default function PlantingPage() {
       <div className={styles.section}>
         <div className={styles.sectionHead}>
           <h2>Details</h2>
-          {!ended && (
+          {!ended && !offline && (
             <button
               className={styles.link}
               onClick={() => setDialog('edit')}
@@ -532,7 +537,7 @@ export default function PlantingPage() {
         <div className={styles.kv}>
           <KV k="Variety">
             {variety ? variety.name : 'None'}
-            {!ended && (
+            {!ended && !offline && (
               <button
                 className={clsx(styles.link, styles.inlineLink)}
                 onClick={() => setDialog('variety')}
@@ -572,7 +577,7 @@ export default function PlantingPage() {
                 ) : (
                   'Not set'
                 )}
-                {!ended && (!transplantTask || open(transplantTask)) && (
+                {!ended && !offline && (!transplantTask || open(transplantTask)) && (
                   <button
                     className={clsx(styles.link, styles.inlineLink)}
                     onClick={() => {
@@ -628,7 +633,9 @@ export default function PlantingPage() {
         </div>
         <span className={styles.help}>planting #{planting.id}</span>
       </div>
-      <PlantingDetailsCards planting={planting} />
+      <OnlineOnly>
+        <PlantingDetailsCards planting={planting} />
+      </OnlineOnly>
 
       {perennial && harvestsDone.length > 0 && (
         <div className={styles.section} data-testid="harvests">
@@ -662,7 +669,7 @@ export default function PlantingPage() {
 
       <div className={styles.section}>
         <h2>Tasks</h2>
-        {!ended && (
+        {!ended && !offline && (
           <>
             <p className={styles.qaLab}>Plan ahead</p>
             <div className={styles.quickadd} aria-label="Plan ahead">

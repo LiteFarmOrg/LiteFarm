@@ -32,6 +32,7 @@ import { cropsSelector } from '../cropSlice';
 import styles from './proto.module.scss';
 import i18n from '../../locales/i18n';
 import { useGetLocationsQuery } from '../../store/api/locationApi';
+import { useIsOffline } from '../hooks/useOfflineDetector/useIsOffline';
 import type {
   ProtoFarmCrop,
   ProtoPlantingTask,
@@ -545,6 +546,9 @@ export const usePhotoUpload = () => {
   return { upload, uploading };
 };
 
+export const OnlineOnly = ({ children }: { children: ReactNode }) =>
+  useIsOffline() ? null : <>{children}</>;
+
 export const PagePhoto = ({
   src,
   name,
@@ -561,11 +565,12 @@ export const PagePhoto = ({
   testId: string;
 }) => {
   const { upload, uploading } = usePhotoUpload();
+  const offline = useIsOffline();
   const isDefault = !src || /\/default_crop\/v\d+\/default\.webp$/.test(src);
   return (
     <div className={styles.pagePhoto} data-testid={testId}>
       <CropThumb src={src} name={name} className={styles.pagePhotoImg} />
-      {onChange && (
+      {onChange && !offline && (
         <div className={styles.pagePhotoActions}>
           {onRemove && (removable ?? !isDefault) && !uploading && (
             <button

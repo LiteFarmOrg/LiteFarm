@@ -16,7 +16,17 @@
 import { useRef, useState } from 'react';
 import { useSetLocationDetailsMutation } from '../../store/api/cropPlanProtoApi';
 import { useLocationDetails } from './farmReads';
-import { DateInput, ForUx, Seg, SelectInput, errorText, styles } from './common';
+import { useIsOffline } from '../hooks/useOfflineDetector/useIsOffline';
+import {
+  DateInput,
+  ForUx,
+  OnlineOnly,
+  Seg,
+  SelectInput,
+  errorText,
+  formatShort,
+  styles,
+} from './common';
 import { SaveRow } from './PlantingDetailsCards';
 
 const IRRIGATION_TEXT: Record<string, string> = {
@@ -46,6 +56,7 @@ type Body = {
 
 export default function LocationDetailsCards({ locationId }: { locationId: string }) {
   const { data: details } = useLocationDetails(locationId);
+  const offline = useIsOffline();
   const [save, { isLoading: saving }] = useSetLocationDetailsMutation();
   const [open, setOpen] = useState<Card[]>([]);
   const [error, setError] = useState('');
@@ -103,6 +114,7 @@ export default function LocationDetailsCards({ locationId }: { locationId: strin
           <Seg
             value={details.organic_status}
             options={[...ORGANIC]}
+            disabled={offline}
             onChange={(value) =>
               send(
                 value === 'Transitional'
@@ -119,71 +131,81 @@ export default function LocationDetailsCards({ locationId }: { locationId: strin
           {details.organic_status === 'Transitional' && (
             <div className={styles.field}>
               <label className={styles.lab}>Eligible transition date</label>
-              <DateInput
-                value={details.transition_date?.slice(0, 10) ?? ''}
-                onChange={(value) => value && send({ transition_date: value })}
-                testId="transition-date"
-              />
+              {offline ? (
+                <div className={styles.v}>{formatShort(details.transition_date)}</div>
+              ) : (
+                <DateInput
+                  value={details.transition_date?.slice(0, 10) ?? ''}
+                  onChange={(value) => value && send({ transition_date: value })}
+                  testId="transition-date"
+                />
+              )}
             </div>
           )}
         </div>
       )}
-      <div className={styles.section}>
-        <h2>Add details when they matter</h2>
-        {open.includes('soil') ? (
-          <div className={styles.dcard} data-testid="card-soil">
-            {head('soil', 'Soil and irrigation')}
-            <div className={styles.field}>
-              <label className={styles.lab}>Default irrigation</label>
-              <SelectInput
-                value={irrigationId ? String(irrigationId) : ''}
-                onChange={(value) => stage('soil', { irrigation_type_id: Number(value) })}
-                options={(details?.irrigation_types ?? []).map((type) => ({
-                  v: String(type.id),
-                  t: type.custom ? type.name : (IRRIGATION_TEXT[type.name] ?? type.name),
-                }))}
-                placeholder="Pick an irrigation type"
-                testId="default-irrigation"
-              />
+      <OnlineOnly>
+        <div className={styles.section}>
+          <h2>Add details when they matter</h2>
+          {open.includes('soil') ? (
+            <div className={styles.dcard} data-testid="card-soil">
+              {head('soil', 'Soil and irrigation')}
+              <div className={styles.field}>
+                <label className={styles.lab}>Default irrigation</label>
+                <SelectInput
+                  value={irrigationId ? String(irrigationId) : ''}
+                  onChange={(value) => stage('soil', { irrigation_type_id: Number(value) })}
+                  options={(details?.irrigation_types ?? []).map((type) => ({
+                    v: String(type.id),
+                    t: type.custom ? type.name : (IRRIGATION_TEXT[type.name] ?? type.name),
+                  }))}
+                  placeholder="Pick an irrigation type"
+                  testId="default-irrigation"
+                />
+              </div>
+              <SaveRow onSave={() => saveCard('soil')} disabled={saving} testId="save-soil" />
             </div>
-            <SaveRow onSave={() => saveCard('soil')} disabled={saving} testId="save-soil" />
-          </div>
-        ) : (
-          <button className={styles.addrow} onClick={() => toggle('soil')} data-testid="open-soil">
-            + Soil and irrigation
-          </button>
-        )}
-        {open.includes('notes') ? (
-          <div className={styles.dcard} data-testid="card-notes">
-            {head('notes', 'Notes')}
-            <div className={styles.field}>
-              <label className={styles.lab}>Notes</label>
-              <textarea
-                className={styles.textarea}
-                value={notes ?? ''}
-                onChange={(event) => stage('notes', { notes: event.target.value || null })}
-                data-testid="location-notes"
-              />
+          ) : (
+            <button
+              className={styles.addrow}
+              onClick={() => toggle('soil')}
+              data-testid="open-soil"
+            >
+              + Soil and irrigation
+            </button>
+          )}
+          {open.includes('notes') ? (
+            <div className={styles.dcard} data-testid="card-notes">
+              {head('notes', 'Notes')}
+              <div className={styles.field}>
+                <label className={styles.lab}>Notes</label>
+                <textarea
+                  className={styles.textarea}
+                  value={notes ?? ''}
+                  onChange={(event) => stage('notes', { notes: event.target.value || null })}
+                  data-testid="location-notes"
+                />
+              </div>
+              <SaveRow onSave={() => saveCard('notes')} disabled={saving} testId="save-notes" />
             </div>
-            <SaveRow onSave={() => saveCard('notes')} disabled={saving} testId="save-notes" />
-          </div>
-        ) : (
-          <button
-            className={styles.addrow}
-            onClick={() => toggle('notes')}
-            data-testid="open-notes"
-          >
-            + Notes
-          </button>
-        )}
-        {open.length > 0 && (
-          <ForUx>
-            Each card saves only when Save is tapped, and close drops unsaved changes. Is this
-            correct? Does it need a Cancel button too?
-          </ForUx>
-        )}
-        {error && <p className={styles.errmsg}>{error}</p>}
-      </div>
+          ) : (
+            <button
+              className={styles.addrow}
+              onClick={() => toggle('notes')}
+              data-testid="open-notes"
+            >
+              + Notes
+            </button>
+          )}
+          {open.length > 0 && (
+            <ForUx>
+              Each card saves only when Save is tapped, and close drops unsaved changes. Is this
+              correct? Does it need a Cancel button too?
+            </ForUx>
+          )}
+          {error && <p className={styles.errmsg}>{error}</p>}
+        </div>
+      </OnlineOnly>
     </>
   );
 }

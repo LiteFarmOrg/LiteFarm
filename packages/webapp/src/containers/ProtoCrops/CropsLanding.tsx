@@ -27,6 +27,7 @@ import {
   photoOf,
   styles,
   useCatalogue,
+  OnlineOnly,
 } from './common';
 
 const topStatus = (farmCrop: ProtoFarmCrop): ChipStatus =>
@@ -122,13 +123,15 @@ export default function CropsLanding() {
           autoComplete="off"
         />
       </div>
-      <button
-        className={clsx(styles.btn, styles.primary, styles.block)}
-        onClick={() => navigate(`${BASE}/add`)}
-      >
-        <PlusCircle />
-        Add a crop
-      </button>
+      <OnlineOnly>
+        <button
+          className={clsx(styles.btn, styles.primary, styles.block)}
+          onClick={() => navigate(`${BASE}/add`)}
+        >
+          <PlusCircle />
+          Add a crop
+        </button>
+      </OnlineOnly>
       <div className={styles.filters}>
         {tiles.map(([key, colour, label, count]) => (
           <button

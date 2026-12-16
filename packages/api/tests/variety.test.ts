@@ -257,6 +257,7 @@ describe('Variety tests', () => {
         ['blank name', { name: '  ' }],
         ['negative days_to_harvest', { days_to_harvest: -1 }],
         ['non-integer days_to_harvest', { days_to_harvest: 1.5 }],
+        ['empty-string photo_url', { photo_url: '' }],
       ])('%s', async (_, data) => {
         const res = await postRequest({ farm_crop_id: farmCrop.id, name: 'Early Jersey', ...data });
 
@@ -425,6 +426,7 @@ describe('Variety tests', () => {
         ['blank name', { name: '  ' }],
         ['negative days_to_harvest', { days_to_harvest: -1 }],
         ['non-integer days_to_harvest', { days_to_harvest: 1.5 }],
+        ['empty-string photo_url', { photo_url: '' }],
       ])('%s', async (_, data) => {
         const res = await patchRequest(variety.crop_variety_id, data);
 

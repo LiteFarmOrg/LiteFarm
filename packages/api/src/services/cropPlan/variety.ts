@@ -31,8 +31,6 @@ export const createVariety = async (
     .findById(farm_crop_id)
     .withGraphFetched('crop');
 
-  const photoUrl = photo_url ?? farmCrop.crop.crop_photo_url;
-
   /* @ts-expect-error known issue with models */
   const cropVariety: CropVarietyRecord = await CropVarietyModel.query(trx)
     .context({ user_id })
@@ -47,7 +45,7 @@ export const createVariety = async (
       transplant_days: farmCrop.crop.transplant_days,
       harvest_days: days_to_harvest,
       hs_code_id: farmCrop.hs_code_id,
-      ...(photoUrl && { crop_variety_photo_url: photoUrl }),
+      crop_variety_photo_url: photo_url ?? farmCrop.crop.crop_photo_url,
     })
     .returning('*');
 

@@ -40,7 +40,7 @@ export function checkAddVariety() {
     res: Response,
     next: NextFunction,
   ) => {
-    const { farm_crop_id, name, days_to_harvest } = req.body;
+    const { farm_crop_id, name, days_to_harvest, photo_url } = req.body;
 
     if (!Number.isInteger(farm_crop_id)) {
       return res.status(400).json({ error: 'farm_crop_id must be an integer' });
@@ -48,6 +48,9 @@ export function checkAddVariety() {
     const trimmedName = checkAndTrimString(name);
     if (!trimmedName) {
       return res.status(400).json({ error: 'name must be a non-empty string' });
+    }
+    if (photo_url != null && !checkAndTrimString(photo_url)) {
+      return res.status(400).json({ error: 'photo_url must be a non-empty string' });
     }
     if (typeof days_to_harvest === 'number' && days_to_harvest < 0) {
       return res.status(400).json({ error: 'days_to_harvest must not be negative' });
@@ -127,11 +130,14 @@ export function checkEditVariety() {
     next: NextFunction,
   ) => {
     try {
-      const { name, days_to_harvest } = req.body;
+      const { name, days_to_harvest, photo_url } = req.body;
 
       const trimmedName = checkAndTrimString(name);
       if (name !== undefined && !trimmedName) {
         return res.status(400).json({ error: 'name must be a non-empty string' });
+      }
+      if (photo_url != null && !checkAndTrimString(photo_url)) {
+        return res.status(400).json({ error: 'photo_url must be a non-empty string' });
       }
       if (typeof days_to_harvest === 'number' && days_to_harvest < 0) {
         return res.status(400).json({ error: 'days_to_harvest must not be negative' });

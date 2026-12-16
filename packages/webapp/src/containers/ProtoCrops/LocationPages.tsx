@@ -22,10 +22,9 @@ import {
   LocationRecordPlanting,
   ProtoFarmCrop,
   useGetFarmCropsQuery,
-  useGetLocationRecordQuery,
-  useGetOccupancyQuery,
   useSetLocationSharesMutation,
 } from '../../store/api/cropPlanProtoApi';
+import { useLocationRecord, useOccupancy } from './farmReads';
 import {
   BASE,
   Back,
@@ -108,7 +107,7 @@ const endedText = (past: LocationRecordPast) => {
 
 export function LocationsList() {
   const { cropland } = useCroplandLocations();
-  const { data: occupancy = [] } = useGetOccupancyQuery({ from: today(), to: null });
+  const { data: occupancy = [] } = useOccupancy({ from: today(), to: null });
   return (
     <div className={styles.page}>
       <Back to={BASE}>Crops</Back>
@@ -158,7 +157,7 @@ export function LocationRecord() {
   const { cropland } = useCroplandLocations();
   const location = cropland.find((item) => item.location_id === locationId);
   const { data: farmCrops = [] } = useGetFarmCropsQuery();
-  const { data: record, isLoading } = useGetLocationRecordQuery(locationId);
+  const { data: record, isLoading } = useLocationRecord(locationId);
   const [setShares, { isLoading: saving }] = useSetLocationSharesMutation();
   const [editing, setEditing] = useState<Record<string, string> | null>(null);
   const [error, setError] = useState('');

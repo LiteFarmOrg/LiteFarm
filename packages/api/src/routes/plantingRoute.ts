@@ -24,6 +24,11 @@ router.get('/', checkScope(['get:management_plan']), controller.getPlantings());
 router.get('/task_options', checkScope(['get:task']), controller.getPlanAheadOptions());
 router.get('/occupancy', checkScope(['get:management_plan']), controller.getOccupancy());
 router.get(
+  '/location_details',
+  checkScope(['get:management_plan']),
+  controller.getFarmLocationDetails(),
+);
+router.get(
   '/location/:location_id',
   checkScope(['get:management_plan']),
   controller.getLocationRecord(),

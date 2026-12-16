@@ -20,8 +20,8 @@ import {
   useDeleteVarietyMutation,
   useEditVarietyMutation,
   useGetFarmCropsQuery,
-  useGetPlantingsQuery,
 } from '../../store/api/cropPlanProtoApi';
+import { usePlantings } from './farmReads';
 import NewVarietySheet from './NewVarietySheet';
 import {
   BASE,
@@ -55,7 +55,7 @@ export default function VarietyPage() {
   const farm_crop_id = Number(farmCropId);
   const { data: farmCrops = [] } = useGetFarmCropsQuery();
   const farmCrop = farmCrops.find((crop) => crop.id === farm_crop_id);
-  const { data: plantings = [] } = useGetPlantingsQuery(farm_crop_id);
+  const { data: plantings = [] } = usePlantings(farm_crop_id);
   const { nameOf } = useCroplandLocations();
   const [deleteVariety, { isLoading: deleting }] = useDeleteVarietyMutation();
   const [confirming, setConfirming] = useState(false);

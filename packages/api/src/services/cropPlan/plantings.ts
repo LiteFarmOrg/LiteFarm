@@ -2771,14 +2771,22 @@ const getDetailRows = async (farm_id: string, planting_id: number) => {
   if (!plan || !planting) {
     throw new CropPlanError(404, 'Planting not found');
   }
-  const finalPmp = getFinalPmp(plan);
-  const endType = planting.cover_crop ? 'TERMINATION_TASK' : 'HARVEST_TASK';
   const perennial = Boolean(
     await knex
       .from(perennialPlanIds().as('perennial'))
       .where('management_plan_id', planting_id)
       .first(),
   );
+  return detailRowsFrom(plan, planting, perennial);
+};
+
+const detailRowsFrom = async (
+  plan: ManagementPlanRow,
+  planting: PlantingWithTasks,
+  perennial: boolean,
+) => {
+  const finalPmp = getFinalPmp(plan);
+  const endType = planting.cover_crop ? 'TERMINATION_TASK' : 'HARVEST_TASK';
   const openEndTask = planting.tasks.find(
     (task) => task.type === endType && !task.completed && !task.abandoned,
   );
@@ -2797,11 +2805,15 @@ const getDetailRows = async (farm_id: string, planting_id: number) => {
 export const getPlantingDetails = async (
   farm_id: string,
   planting_id: number,
-): Promise<PlantingDetails> => {
-  const { planting, endTask, seedingTask, seedingPmpId } = await getDetailRows(
-    farm_id,
-    planting_id,
-  );
+): Promise<PlantingDetails> => detailsFrom(await getDetailRows(farm_id, planting_id));
+
+const detailsFrom = async ({
+  planting,
+  endTask,
+  seedingTask,
+  seedingPmpId,
+}: Awaited<ReturnType<typeof detailRowsFrom>>): Promise<PlantingDetails> => {
+  const planting_id = planting.id;
   const pmp = await knex('planting_management_plan')
     .where({ planting_management_plan_id: seedingPmpId })
     .first();
@@ -2990,4 +3002,117 @@ export const setPlantingDetails = async (
       .where({ task_id: endTask.task_id })
       .update({ notes: body.harvest_notes, ...audit(user_id) });
   }
+};
+
+export type FarmPlanting = PlantingWithTasks & {
+  details: PlantingDetails;
+  ended: string | null;
+};
+
+export const getFarmPlantingList = async (farm_id: string): Promise<FarmPlanting[]> => {
+  const [plans, plantings, perennialRows] = await Promise.all([
+    getPlanRows(farm_id),
+    getPlantings(farm_id, {}),
+    perennialPlanIds(),
+  ]);
+  const perennial = new Set(
+    perennialRows.map((row: { management_plan_id: number }) => row.management_plan_id),
+  );
+  const ends = plantings.length
+    ? await knex('management_plan')
+        .whereIn(
+          'management_plan_id',
+          plantings.map((planting) => planting.id),
+        )
+        .select('management_plan_id', 'complete_date', 'abandon_date')
+    : [];
+  return Promise.all(
+    plantings.map(async (planting) => {
+      const plan = plans.find((row) => row.management_plan_id === planting.id)!;
+      const details = await detailsFrom(
+        await detailRowsFrom(plan, planting, perennial.has(planting.id)),
+      );
+      const end = ends.find(
+        (row: { management_plan_id: number }) => row.management_plan_id === planting.id,
+      );
+      const lastHarvest = planting.tasks
+        .filter(
+          (task) =>
+            (task.type === 'HARVEST_TASK' || task.type === 'TERMINATION_TASK') && task.completed,
+        )
+        .map((task) => task.complete_date!)
+        .sort()
+        .pop();
+      const ended =
+        planting.status === 'ABANDONED'
+          ? toDay(end?.abandon_date)
+          : planting.status === 'HARVESTED'
+            ? (lastHarvest ?? toDay(end?.complete_date))
+            : null;
+      return { ...planting, details, ended };
+    }),
+  );
+};
+
+export interface FarmLocationDetails {
+  irrigation_types: LocationDetails['irrigation_types'];
+  locations: Record<string, Omit<LocationDetails, 'irrigation_types'>>;
+}
+
+export const getFarmLocationDetails = async (farm_id: string): Promise<FarmLocationDetails> => {
+  const locations = await knex('location').where({ farm_id, deleted: false });
+  const ids = locations.map((location: { location_id: string }) => location.location_id);
+  const organicRows: {
+    location_id: string;
+    organic_status: string | null;
+    transition_date: Date | null;
+  }[] = (
+    await Promise.all(
+      ORGANIC_TABLES.map((table) =>
+        knex(table)
+          .whereIn('location_id', ids)
+          .select('location_id', 'organic_status', 'transition_date'),
+      ),
+    )
+  ).flat();
+  const defaults = await knex('location_defaults')
+    .whereIn('location_id', ids)
+    .where({ deleted: false });
+  const types = await knex('irrigation_type')
+    .where((builder: Knex.QueryBuilder) => builder.whereNull('farm_id').orWhere({ farm_id }))
+    .where({ deleted: false })
+    .orderBy('irrigation_type_name');
+  return {
+    irrigation_types: types.map(
+      (type: {
+        irrigation_type_id: number;
+        irrigation_type_name: string;
+        farm_id: string | null;
+      }) => ({
+        id: type.irrigation_type_id,
+        name: type.irrigation_type_name,
+        custom: type.farm_id !== null,
+      }),
+    ),
+    locations: Object.fromEntries(
+      locations.map((location: { location_id: string; notes: string | null }) => {
+        const organic = organicRows.find((row) => row.location_id === location.location_id);
+        const defaultsRow = defaults.find(
+          (row: { location_id: string }) => row.location_id === location.location_id,
+        );
+        return [
+          location.location_id,
+          {
+            organic_status: organic?.organic_status ?? null,
+            transition_date: organic?.transition_date
+              ? organic.transition_date.toISOString().split('T')[0]
+              : null,
+            has_organic_status: Boolean(organic),
+            notes: location.notes ?? null,
+            irrigation_type_id: defaultsRow?.irrigation_type_id ?? null,
+          },
+        ];
+      }),
+    ),
+  };
 };

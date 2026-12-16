@@ -14,10 +14,8 @@
  */
 
 import { useRef, useState } from 'react';
-import {
-  useGetLocationDetailsQuery,
-  useSetLocationDetailsMutation,
-} from '../../store/api/cropPlanProtoApi';
+import { useSetLocationDetailsMutation } from '../../store/api/cropPlanProtoApi';
+import { useLocationDetails } from './farmReads';
 import { DateInput, ForUx, Seg, SelectInput, errorText, styles } from './common';
 import { SaveRow } from './PlantingDetailsCards';
 
@@ -47,7 +45,7 @@ type Body = {
 };
 
 export default function LocationDetailsCards({ locationId }: { locationId: string }) {
-  const { data: details } = useGetLocationDetailsQuery(locationId);
+  const { data: details } = useLocationDetails(locationId);
   const [save, { isLoading: saving }] = useSetLocationDetailsMutation();
   const [open, setOpen] = useState<Card[]>([]);
   const [error, setError] = useState('');

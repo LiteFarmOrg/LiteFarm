@@ -27,6 +27,8 @@ import {
   deleteVariety,
   editVariety,
   getFarmCrops,
+  getFarmLocationDetails,
+  getFarmPlantingList,
   getLocationDetails,
   getLocationRecord,
   getOccupancy,
@@ -425,7 +427,10 @@ const cropPlanController = {
   getPlantings() {
     return async (req: LiteFarmRequest<{ farm_crop_id?: string }>, res: Response) => {
       try {
-        const farm_crop_id = req.query.farm_crop_id ? Number(req.query.farm_crop_id) : undefined;
+        if (!req.query.farm_crop_id) {
+          return res.status(200).json(await getFarmPlantingList(req.headers.farm_id!));
+        }
+        const farm_crop_id = Number(req.query.farm_crop_id);
         return res.status(200).json(await getPlantings(req.headers.farm_id!, { farm_crop_id }));
       } catch (error) {
         return sendError(res, error);
@@ -460,6 +465,16 @@ const cropPlanController = {
         return res
           .status(200)
           .json(await getLocationRecord(req.headers.farm_id!, req.params.location_id));
+      } catch (error) {
+        return sendError(res, error);
+      }
+    };
+  },
+
+  getFarmLocationDetails() {
+    return async (req: LiteFarmRequest, res: Response) => {
+      try {
+        return res.status(200).json(await getFarmLocationDetails(req.headers.farm_id!));
       } catch (error) {
         return sendError(res, error);
       }

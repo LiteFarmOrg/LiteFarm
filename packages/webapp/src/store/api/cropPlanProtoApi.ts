@@ -312,6 +312,16 @@ export interface PlanAheadBody {
   quantity_unit?: string;
 }
 
+export type FarmPlanting = ProtoPlanting & {
+  details: PlantingDetails;
+  ended: string | null;
+};
+
+export interface FarmLocationDetails {
+  irrigation_types: LocationDetails['irrigation_types'];
+  locations: Record<string, Omit<LocationDetails, 'irrigation_types'>>;
+}
+
 export type CompleteTaskPath =
   | 'plant_task'
   | 'transplant_task'
@@ -323,6 +333,14 @@ export const cropPlanProtoApi = api.injectEndpoints({
     getFarmCrops: build.query<ProtoFarmCrop[], void>({
       query: () => '/farm_crop',
       providesTags: ['FarmCrops'],
+    }),
+    getFarmPlantings: build.query<FarmPlanting[], void>({
+      query: () => '/planting',
+      providesTags: ['Plantings'],
+    }),
+    getFarmLocationDetails: build.query<FarmLocationDetails, void>({
+      query: () => '/planting/location_details',
+      providesTags: ['Plantings'],
     }),
     addFarmCrop: build.mutation<ProtoFarmCrop, FarmCropBody>({
       query: (body) => ({ url: '/farm_crop', method: 'POST', body }),
@@ -343,26 +361,6 @@ export const cropPlanProtoApi = api.injectEndpoints({
         body,
       }),
       invalidatesTags: ['FarmCrops'],
-    }),
-    getPlantings: build.query<ProtoPlanting[], number>({
-      query: (farm_crop_id) => `/planting?farm_crop_id=${farm_crop_id}`,
-      providesTags: ['Plantings'],
-    }),
-    getPlanting: build.query<ProtoPlanting, number>({
-      query: (id) => `/planting/${id}`,
-      providesTags: ['Plantings'],
-    }),
-    getOccupancy: build.query<LocationOccupancy[], { from: string; to: string | null }>({
-      query: ({ from, to }) => `/planting/occupancy?from=${from}${to ? `&to=${to}` : ''}`,
-      providesTags: ['Plantings'],
-    }),
-    getLocationRecord: build.query<LocationRecord, string>({
-      query: (location_id) => `/planting/location/${location_id}`,
-      providesTags: ['Plantings'],
-    }),
-    getLocationDetails: build.query<LocationDetails, string>({
-      query: (location_id) => `/planting/location/${location_id}/details`,
-      providesTags: ['Plantings'],
     }),
     setLocationDetails: build.mutation<
       LocationDetails,
@@ -476,10 +474,6 @@ export const cropPlanProtoApi = api.injectEndpoints({
       query: (id) => ({ url: `/planting/${id}`, method: 'DELETE' }),
       invalidatesTags: ['Plantings', 'FarmCrops'],
     }),
-    getPlantingDetails: build.query<PlantingDetails, number>({
-      query: (id) => `/planting/${id}/details`,
-      providesTags: ['Plantings'],
-    }),
     setPlantingDetails: build.mutation<PlantingDetails, { id: number } & PlantingDetailsEdit>({
       query: ({ id, ...body }) => ({ url: `/planting/${id}/details`, method: 'PATCH', body }),
       invalidatesTags: ['Plantings'],
@@ -507,14 +501,11 @@ export const cropPlanProtoApi = api.injectEndpoints({
 
 export const {
   useGetFarmCropsQuery,
+  useGetFarmPlantingsQuery,
+  useGetFarmLocationDetailsQuery,
   useAddFarmCropMutation,
   useAddVarietyMutation,
-  useGetPlantingsQuery,
-  useGetPlantingQuery,
-  useGetOccupancyQuery,
-  useGetLocationRecordQuery,
   useSetLocationSharesMutation,
-  useGetLocationDetailsQuery,
   useSetLocationDetailsMutation,
   useAddPlantingsMutation,
   useLogPlantingsMutation,
@@ -531,6 +522,5 @@ export const {
   useAddPlanAheadTaskMutation,
   useEditPlantingMutation,
   useDeletePlantingMutation,
-  useGetPlantingDetailsQuery,
   useSetPlantingDetailsMutation,
 } = cropPlanProtoApi;

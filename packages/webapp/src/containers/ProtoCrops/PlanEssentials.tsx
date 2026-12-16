@@ -23,9 +23,8 @@ import {
   StartingFrom,
   useAddPlantingsMutation,
   useGetFarmCropsQuery,
-  useGetOccupancyQuery,
-  useGetPlantingQuery,
 } from '../../store/api/cropPlanProtoApi';
+import { useOccupancy, usePlanting } from './farmReads';
 import NewVarietySheet from './NewVarietySheet';
 import {
   BASE,
@@ -107,7 +106,7 @@ export default function PlanEssentials() {
   const [params] = useSearchParams();
   const fromId = Number(params.get('from'));
   const mode = params.get('mode') === 'copy' ? 'copy' : 'duplicate';
-  const { data: source } = useGetPlantingQuery(fromId, { skip: !fromId });
+  const { data: source } = usePlanting(fromId);
   const { data: farmCrops = [] } = useGetFarmCropsQuery();
   if (fromId && (!source || !farmCrops.length)) {
     return <div className={styles.page}>Loading…</div>;
@@ -209,7 +208,7 @@ function PlanForm({ source, sourceMode }: { source?: ProtoPlanting; sourceMode: 
     ? (ends as string[]).reduce((max, end) => (end > max ? end : max))
     : null;
 
-  const { data: occupancy = [] } = useGetOccupancyQuery(
+  const { data: occupancy = [] } = useOccupancy(
     { from: spanStart, to: windowEnd },
     { skip: !spanStart },
   );
@@ -218,7 +217,7 @@ function PlanForm({ source, sourceMode }: { source?: ProtoPlanting; sourceMode: 
     changing === null
       ? null
       : (ends[plantingIds.findIndex((id) => keyOf(id) === changing)] ?? null);
-  const { data: changingOccupancy = [] } = useGetOccupancyQuery(
+  const { data: changingOccupancy = [] } = useOccupancy(
     { from: spanStart, to: changingEnd },
     { skip: !spanStart || changing === null },
   );

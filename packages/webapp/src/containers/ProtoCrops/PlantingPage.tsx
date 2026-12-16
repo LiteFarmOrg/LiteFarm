@@ -24,9 +24,9 @@ import {
   useCompleteTaskMutation,
   useDeletePlantingMutation,
   useGetFarmCropsQuery,
-  useGetPlantingQuery,
   useMarkPlantingMutation,
 } from '../../store/api/cropPlanProtoApi';
+import { usePlanting } from './farmReads';
 import PlanAheadSheet, { PLAN_AHEAD, PLAN_AHEAD_HARVEST } from './PlanAheadSheet';
 import EditDetailsSheet from './EditDetailsSheet';
 import VarietyPickSheet from './VarietyPickSheet';
@@ -124,7 +124,7 @@ export default function PlantingPage() {
   const navigate = useNavigate();
   const { plantingId } = useParams();
   const id = Number(plantingId);
-  const { data: planting, isLoading, isFetching } = useGetPlantingQuery(id);
+  const { data: planting, isLoading, isFetching } = usePlanting(id);
   const { data: farmCrops = [] } = useGetFarmCropsQuery();
   const farmCrop = farmCrops.find((crop) => crop.id === planting?.farm_crop_id);
   const { cropland, nameOf } = useCroplandLocations();

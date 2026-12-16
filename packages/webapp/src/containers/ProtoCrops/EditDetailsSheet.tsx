@@ -20,8 +20,8 @@ import {
   ProtoPlanting,
   useEditPlantingMutation,
   useGetFarmCropsQuery,
-  useGetOccupancyQuery,
 } from '../../store/api/cropPlanProtoApi';
+import { useOccupancy } from './farmReads';
 import { daysOf, estimateHarvest } from './harvestEstimate';
 import {
   DateInput,
@@ -103,7 +103,7 @@ export default function EditDetailsSheet({
     (other) => other.location_id === planting.final.location_id,
   );
 
-  const { data: occupancy = [] } = useGetOccupancyQuery(
+  const { data: occupancy = [] } = useOccupancy(
     { from: transplanted ? transplant || sowing : sowing, to: end || null },
     { skip: !sowing || !location },
   );

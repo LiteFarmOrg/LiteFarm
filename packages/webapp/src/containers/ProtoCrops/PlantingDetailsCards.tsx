@@ -21,9 +21,9 @@ import {
   PlantingMethodType,
   ProtoPlanting,
   useGetFarmCropsQuery,
-  useGetPlantingDetailsQuery,
   useSetPlantingDetailsMutation,
 } from '../../store/api/cropPlanProtoApi';
+import { usePlanting } from './farmReads';
 import {
   FigmaLink,
   FigmaVsUx,
@@ -659,9 +659,8 @@ export const SaveRow = ({
 );
 
 export default function PlantingDetailsCards({ planting }: { planting: ProtoPlanting }) {
-  const { data: details, refetch } = useGetPlantingDetailsQuery(planting.id, {
-    refetchOnMountOrArgChange: true,
-  });
+  const { data: listed, refetch } = usePlanting(planting.id);
+  const details = listed?.details;
   const [save, { isLoading: saving }] = useSetPlantingDetailsMutation();
   const dispatch = useDispatch();
   const [open, setOpen] = useState<Card[]>([]);

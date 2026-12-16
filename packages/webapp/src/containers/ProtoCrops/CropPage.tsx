@@ -21,8 +21,8 @@ import {
   useEditFarmCropMutation,
   useDeleteFarmCropMutation,
   useGetFarmCropsQuery,
-  useGetPlantingsQuery,
 } from '../../store/api/cropPlanProtoApi';
+import { usePlantings } from './farmReads';
 import CropDetailsCards from './CropDetailsCards';
 import EditCropSheet from './EditCropSheet';
 import NewVarietySheet from './NewVarietySheet';
@@ -61,7 +61,7 @@ export default function CropPage() {
   const farm_crop_id = Number(farmCropId);
   const { data: farmCrops = [] } = useGetFarmCropsQuery();
   const farmCrop = farmCrops.find((crop) => crop.id === farm_crop_id);
-  const { data: plantings = [], isLoading } = useGetPlantingsQuery(farm_crop_id);
+  const { data: plantings = [], isLoading } = usePlantings(farm_crop_id);
   const { nameOf } = useCroplandLocations();
   const [showPast, setShowPast] = useState(false);
   const [newVarietyOpen, setNewVarietyOpen] = useState(false);

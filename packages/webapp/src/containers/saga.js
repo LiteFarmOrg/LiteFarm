@@ -105,6 +105,7 @@ import { logUserInfoSuccess, userLogReducerSelector } from './userLogSlice';
 import { resetFarmStateReducer } from '../store/actionTypes';
 import { api, invalidateTags } from '../store/api/apiSlice';
 import { locationApi } from '../store/api/locationApi';
+import { cropPlanProtoApi } from '../store/api/cropPlanProtoApi';
 import { certificationsApi } from '../store/api/certificationsApi';
 import { surveyApi } from '../store/api/surveyApi';
 import { FarmLibraryTags, FarmTags } from '../store/api/apiTags';
@@ -558,6 +559,9 @@ export function* fetchAllSaga() {
     put(api.endpoints.getSoilAmendmentFertiliserTypes.initiate()),
     put(api.endpoints.getAnimalMovementPurposes.initiate()),
     call(openFarmScopedQuery, locationApi.endpoints.getLocations.initiate()),
+    call(openFarmScopedQuery, cropPlanProtoApi.endpoints.getFarmCrops.initiate()),
+    call(openFarmScopedQuery, cropPlanProtoApi.endpoints.getFarmPlantings.initiate()),
+    call(openFarmScopedQuery, cropPlanProtoApi.endpoints.getFarmLocationDetails.initiate()),
   ]);
 
   yield fork(prefetchSurveyDataSaga);

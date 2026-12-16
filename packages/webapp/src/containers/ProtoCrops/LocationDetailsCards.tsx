@@ -19,6 +19,7 @@ import { useLocationDetails } from './farmReads';
 import { useIsOffline } from '../hooks/useOfflineDetector/useIsOffline';
 import {
   DateInput,
+  ForDevs,
   ForUx,
   OnlineOnly,
   Seg,
@@ -206,6 +207,12 @@ export default function LocationDetailsCards({ locationId }: { locationId: strin
           {error && <p className={styles.errmsg}>{error}</p>}
         </div>
       </OnlineOnly>
+      {offline && (
+        <ForDevs>
+          Offline, the details cards are hidden with the other edit controls, so the soil,
+          irrigation and notes saved here can&apos;t be read. Should they show read-only offline?
+        </ForDevs>
+      )}
     </>
   );
 }

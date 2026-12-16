@@ -636,6 +636,13 @@ export default function PlantingPage() {
       <OnlineOnly>
         <PlantingDetailsCards planting={planting} />
       </OnlineOnly>
+      {offline && (
+        <ForDevs>
+          Offline, the details cards are hidden with the other edit controls, so what they hold
+          (method, seed amount, expected yield, notes) can&apos;t be read. Should they show
+          read-only offline?
+        </ForDevs>
+      )}
 
       {perennial && harvestsDone.length > 0 && (
         <div className={styles.section} data-testid="harvests">

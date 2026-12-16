@@ -174,12 +174,12 @@ describe('Variety tests', () => {
       expect(res.body).toMatchObject({ photo_url: crop.crop_photo_url, days_to_harvest: null });
     });
 
-    test('Should list the new variety in GET /farm_crop', async () => {
+    test('Should list the new variety in GET /farm_crops', async () => {
       const res = await postRequest({ farm_crop_id: farmCrop.id, name: 'Early Jersey' });
 
       const listRes = await chai
         .request(server)
-        .get('/farm_crop')
+        .get('/farm_crops')
         .set('user_id', owner.user_id)
         .set('farm_id', farm.farm_id);
 

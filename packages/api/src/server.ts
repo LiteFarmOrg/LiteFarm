@@ -335,7 +335,7 @@ app
   .use('/userLog', userLogRoute)
   .use('/crop', cropRoutes)
   .use('/crop_variety', cropVarietyRoutes)
-  .use('/farm_crop', farmCropRoute)
+  .use('/farm_crops', farmCropRoute)
   .use('/variety', varietyRoute)
   .use('/field', fieldRoutes)
   .use('/sale', saleRoutes)

@@ -1774,6 +1774,24 @@
   color: var(--p-n400);
 }
 
+.pagePhotoTap {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.pagePhotoAdd {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.55);
+  color: var(--p-teal700);
+  font-size: 15px;
+  font-weight: 700;
+}
+
 .pagePhotoActions {
   position: absolute;
   right: 8px;
@@ -1821,4 +1839,10 @@
   font-weight: 600;
   font-size: 14px;
   color: var(--p-n900);
+}
+
+.editPhotoRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }

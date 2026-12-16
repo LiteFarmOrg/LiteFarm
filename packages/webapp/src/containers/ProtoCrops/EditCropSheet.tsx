@@ -20,7 +20,18 @@ import {
   ProtoFarmCrop,
   useEditFarmCropMutation,
 } from '../../store/api/cropPlanProtoApi';
-import { ForUx, Seg, Sheet, cropName, daysLabel, errorText, styles } from './common';
+import {
+  CropThumb,
+  ForUx,
+  Seg,
+  Sheet,
+  cropName,
+  daysLabel,
+  errorText,
+  isDefaultPhoto,
+  styles,
+  usePhotoUpload,
+} from './common';
 
 export default function EditCropSheet({
   farmCrop,
@@ -40,6 +51,9 @@ export default function EditCropSheet({
     farmCrop.days_to_harvest != null ? String(farmCrop.days_to_harvest) : '',
   );
   const [hsCode, setHsCode] = useState(farmCrop.hs_code_id ?? '');
+  const [photo, setPhoto] = useState<string | null | undefined>(undefined);
+  const { upload, uploading } = usePhotoUpload();
+  const shownPhoto = photo === undefined ? farmCrop.crop_photo_url : photo;
   const [error, setError] = useState('');
 
   const save = async () => {
@@ -60,6 +74,9 @@ export default function EditCropSheet({
     }
     if (farmCrop.custom && name.trim() !== crop) {
       body.crop = { crop_common_name: name };
+    }
+    if (farmCrop.custom && photo !== undefined) {
+      body.crop = { ...body.crop, crop_photo_url: photo };
     }
     if (Object.keys(body).length) {
       const result = await editFarmCrop({ id: farmCrop.id, ...body });
@@ -83,6 +100,38 @@ export default function EditCropSheet({
               onChange={(event) => setName(event.target.value)}
               data-testid="edit-crop-name"
             />
+          </div>
+        </div>
+      )}
+      {farmCrop.custom && (
+        <div className={styles.field}>
+          <label className={styles.lab}>Photo</label>
+          <div className={styles.editPhotoRow}>
+            <CropThumb src={shownPhoto} name={name || crop} />
+            <label className={styles.link} data-testid="edit-crop-photo">
+              {uploading
+                ? 'Uploading…'
+                : isDefaultPhoto(shownPhoto)
+                  ? '+ Add photo'
+                  : 'Change photo'}
+              <input
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={(event) => upload(event.target.files?.[0], setPhoto)}
+                data-testid="edit-crop-photo-input"
+              />
+            </label>
+            {!isDefaultPhoto(shownPhoto) && !uploading && (
+              <button
+                type="button"
+                className={styles.link}
+                onClick={() => setPhoto(null)}
+                data-testid="edit-crop-photo-remove"
+              >
+                Remove photo
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -160,7 +209,7 @@ export default function EditCropSheet({
       <button
         className={clsx(styles.btn, styles.primary, styles.block)}
         onClick={save}
-        disabled={isLoading || (farmCrop.custom && !name.trim())}
+        disabled={isLoading || uploading || (farmCrop.custom && !name.trim())}
         data-testid="edit-crop-save"
       >
         Save

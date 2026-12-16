@@ -549,12 +549,16 @@ export const usePhotoUpload = () => {
 export const OnlineOnly = ({ children }: { children: ReactNode }) =>
   useIsOffline() ? null : <>{children}</>;
 
+export const isDefaultPhoto = (src?: string | null) =>
+  !src || /\/default_crop\/v\d+\/default\.webp$/.test(src);
+
 export const PagePhoto = ({
   src,
   name,
   onChange,
   onRemove,
   removable,
+  tapToChange,
   testId,
 }: {
   src?: string | null;
@@ -562,11 +566,43 @@ export const PagePhoto = ({
   onChange?: (url: string) => void;
   onRemove?: () => void;
   removable?: boolean;
+  tapToChange?: boolean;
   testId: string;
 }) => {
   const { upload, uploading } = usePhotoUpload();
   const offline = useIsOffline();
-  const isDefault = !src || /\/default_crop\/v\d+\/default\.webp$/.test(src);
+  const isDefault = isDefaultPhoto(src);
+  if (tapToChange && onChange && !offline) {
+    return (
+      <div className={styles.pagePhoto} data-testid={testId}>
+        <label className={styles.pagePhotoTap} data-testid={`${testId}-tap`}>
+          <CropThumb src={src} name={name} className={styles.pagePhotoImg} />
+          {(isDefault || uploading) && (
+            <span className={styles.pagePhotoAdd}>{uploading ? 'Uploading…' : '+ Add photo'}</span>
+          )}
+          <input
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(event) => upload(event.target.files?.[0], onChange)}
+            data-testid={`${testId}-input`}
+          />
+        </label>
+        {onRemove && !isDefault && !uploading && (
+          <div className={styles.pagePhotoActions}>
+            <button
+              type="button"
+              className={styles.pagePhotoChange}
+              onClick={onRemove}
+              data-testid={`${testId}-remove`}
+            >
+              Remove photo
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
   return (
     <div className={styles.pagePhoto} data-testid={testId}>
       <CropThumb src={src} name={name} className={styles.pagePhotoImg} />

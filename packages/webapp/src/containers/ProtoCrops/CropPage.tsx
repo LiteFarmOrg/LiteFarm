@@ -230,6 +230,7 @@ export default function CropPage() {
             ? () => editFarmCrop({ id: farm_crop_id, crop: { crop_photo_url: null } })
             : undefined
         }
+        tapToChange
         testId="crop-photo"
       />
       {custom && (

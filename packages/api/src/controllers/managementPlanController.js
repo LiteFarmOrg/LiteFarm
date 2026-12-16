@@ -20,7 +20,6 @@ import {
   CANNOT_COMPLETE_ABANDONED_PLAN,
 } from '../../../shared/constants/error.js';
 import CropManagementPlanModel from '../models/cropManagementPlanModel.js';
-import FieldWorkTypeModel from '../models/fieldWorkTypeModel.js';
 import ManagementPlanGroup from '../models/managementPlanGroupModel.js';
 import ManagementPlanModel from '../models/managementPlanModel.js';
 import ManagementTasksModel from '../models/managementTasksModel.js';
@@ -37,6 +36,7 @@ import {
 import knex from '../util/knex.js';
 import { getSortedDates } from '../util/util.js';
 import { TaskNotificationTypes, sendTaskNotification } from './taskController.js';
+import { createManagementPlanWithTasks } from '../services/managementPlan.js';
 import baseController from './baseController.js';
 const { transaction, Model } = objection;
 
@@ -148,152 +148,14 @@ const managementPlanController = {
     return async (req, res) => {
       try {
         //TODO: add none getNonModifiable
+        const { crop_management_plan, crop_variety_id, name, notes } = req.body;
         const result = await ManagementPlanModel.transaction(async (trx) => {
-          // Upsert management plan graph
-          const management_plan = await ManagementPlanModel.query(trx)
-            .context({ user_id: req.auth.user_id })
-            .upsertGraph(
-              {
-                crop_management_plan: req.body.crop_management_plan,
-                crop_variety_id: req.body.crop_variety_id,
-                name: req.body.name,
-                notes: req.body.notes,
-              },
-              {
-                noUpdate: true,
-                noDelete: true,
-                noInsert: ['location', 'crop_variety'],
-              },
-            );
-
-          const tasks = [];
-          const getTask = (due_date, task_type_id, task = {}) => {
-            return {
-              due_date,
-              task_type_id,
-              owner_user_id: req.auth.user_id,
-              assignee_user_id: req.body.assignee_user_id,
-              ...task,
-            };
-          };
-
-          // Make plant task
-          if (!req.body.crop_management_plan.already_in_ground) {
-            const due_date =
-              req.body.crop_management_plan.plant_date || req.body.crop_management_plan.seed_date;
-            const { planting_management_plan_id } =
-              management_plan.crop_management_plan.planting_management_plans.find(
-                (planting_management_plan) =>
-                  planting_management_plan.planting_task_type === 'PLANT_TASK',
-              );
-
-            const plantTaskType = await TaskTypeModel.query(trx)
-              .where({
-                farm_id: null,
-                task_translation_key: 'PLANT_TASK',
-              })
-              .first();
-            const plantTask = await TaskModel.query(trx)
-              .context(req.auth)
-              .upsertGraph(
-                getTask(due_date, plantTaskType.task_type_id, {
-                  plant_task: { planting_management_plan_id },
-                }),
-              );
-            tasks.push(plantTask);
-          }
-
-          //Make transplant task
-          if (req.body.crop_management_plan.needs_transplant) {
-            const due_date = req.body.crop_management_plan.transplant_date;
-            const { planting_management_plan_id } =
-              management_plan.crop_management_plan.planting_management_plans.find(
-                (planting_management_plan) =>
-                  planting_management_plan.planting_task_type === 'TRANSPLANT_TASK',
-              );
-            const { planting_management_plan_id: prev_planting_management_plan_id } =
-              management_plan.crop_management_plan.planting_management_plans.find(
-                (planting_management_plan) =>
-                  planting_management_plan.is_final_planting_management_plan === false,
-              );
-            //TODO: move get task_type_id to frontend LF-1965
-            const transplantTaskType = await TaskTypeModel.query(trx)
-              .where({
-                farm_id: null,
-                task_translation_key: 'TRANSPLANT_TASK',
-              })
-              .first();
-            const transplantTask = await TaskModel.query(trx)
-              .context(req.auth)
-              .upsertGraph(
-                getTask(due_date, transplantTaskType.task_type_id, {
-                  transplant_task: {
-                    planting_management_plan_id,
-                    prev_planting_management_plan_id,
-                  },
-                }),
-              );
-            tasks.push(transplantTask);
-          }
-          const { location_id, planting_management_plan_id } =
-            management_plan.crop_management_plan.planting_management_plans.find(
-              (planting_management_plan) =>
-                management_plan.crop_management_plan.needs_transplant
-                  ? planting_management_plan.planting_task_type === 'TRANSPLANT_TASK'
-                  : planting_management_plan.planting_task_type !== 'TRANSPLANT_TASK',
-            ) || {};
-          const taskManagementPlansAndLocations = {
-            //TODO: already_in_ground && is_wild && !needs_transplant test (pin location)
-            locations: location_id ? [{ location_id }] : undefined,
-            managementPlans: [{ planting_management_plan_id }],
-          };
-
-          // Make Harvest or Termination task
-          if (!req.body.crop_management_plan.for_cover) {
-            const due_date = req.body.crop_management_plan.harvest_date;
-            const harvestTaskType = await TaskTypeModel.query(trx)
-              .where({
-                farm_id: null,
-                task_translation_key: 'HARVEST_TASK',
-              })
-              .first();
-            const harvestTask = await TaskModel.query(trx)
-              .context(req.auth)
-              .upsertGraph(
-                getTask(due_date, harvestTaskType.task_type_id, {
-                  harvest_task: { harvest_everything: true },
-                  ...taskManagementPlansAndLocations,
-                }),
-                {
-                  relate: ['locations', 'managementPlans'],
-                },
-              );
-            tasks.push(harvestTask);
-          } else {
-            const due_date = req.body.crop_management_plan.termination_date;
-            const fieldWorkTaskType = await TaskTypeModel.query(trx)
-              .where({
-                farm_id: null,
-                task_translation_key: 'FIELD_WORK_TASK',
-              })
-              .first();
-            const fieldWorkType = await FieldWorkTypeModel.query(trx)
-              .select('field_work_type_id')
-              .where({ field_work_type_translation_key: 'TERMINATION' })
-              .first();
-            const fieldWorkTask = await TaskModel.query(trx)
-              .context(req.auth)
-              .upsertGraph(
-                getTask(due_date, fieldWorkTaskType.task_type_id, {
-                  field_work_task: fieldWorkType,
-                  ...taskManagementPlansAndLocations,
-                }),
-                {
-                  relate: ['locations', 'managementPlans'],
-                },
-              );
-            tasks.push(fieldWorkTask);
-          }
+          const { management_plan, tasks } = await createManagementPlanWithTasks(
+            trx,
+            req.auth,
+            { crop_management_plan, crop_variety_id, name, notes },
+            req.body.assignee_user_id,
+          );
 
           if (req.body.assignee_user_id) {
             tasks.forEach(async (task) => {

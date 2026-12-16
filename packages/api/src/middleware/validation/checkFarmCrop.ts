@@ -131,7 +131,8 @@ export function checkCropNotOnFarm() {
       next();
     } catch (error) {
       console.error(error);
-      return res.status(500).json({ error });
+      const err = error as Error;
+      return res.status(500).json({ error: err.message });
     }
   };
 }

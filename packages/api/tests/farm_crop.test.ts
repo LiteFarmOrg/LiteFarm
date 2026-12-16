@@ -760,6 +760,7 @@ describe('Farm crop tests', () => {
         ['negative days_to_harvest', { days_to_harvest: -1 }],
         ['hs_code_id with a letter', { hs_code_id: '0801A' }],
         ['crop_group not in the list', { crop_group: 'Mushrooms' }],
+        ['empty-string crop_photo_url', { crop_photo_url: '' }],
       ])('%s', async (_, data) => {
         const res = await patchRequest(farmCrop.id, data);
 

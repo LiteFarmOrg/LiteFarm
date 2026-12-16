@@ -335,7 +335,7 @@ describe('Farm crop tests', () => {
     });
   });
 
-  describe('POST /farm_crop', () => {
+  describe('POST /farm_crops', () => {
     const HS_CODE_ID = '70200';
 
     const postRequest = (
@@ -344,7 +344,7 @@ describe('Farm crop tests', () => {
     ) =>
       chai
         .request(server)
-        .post('/farm_crop')
+        .post('/farm_crops')
         .set('user_id', user_id)
         .set('farm_id', farm_id)
         .send(data);

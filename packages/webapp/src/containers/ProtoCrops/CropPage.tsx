@@ -136,6 +136,7 @@ export default function CropPage() {
                 >
                   <span className={styles.main}>
                     <span className={styles.t}>
+                      {planting.name && `${planting.name} · `}
                       {planting.variety_id
                         ? `${varieties.find((variety) => variety.id === planting.variety_id)?.name} · `
                         : ''}
@@ -286,6 +287,7 @@ export default function CropPage() {
                 >
                   <span className={styles.main}>
                     <span className={styles.t}>
+                      {planting.name && `${planting.name} · `}
                       {nameOf(planting.final.location_id)} · {pct(planting.final.share_percent)}
                     </span>
                     <span className={styles.m}>{when(planting)}</span>
@@ -308,6 +310,7 @@ export default function CropPage() {
                 >
                   <span className={styles.main}>
                     <span className={styles.t}>
+                      {planting.name && `${planting.name} · `}
                       {planting.variety_id
                         ? `${varieties.find((variety) => variety.id === planting.variety_id)?.name} · `
                         : ''}

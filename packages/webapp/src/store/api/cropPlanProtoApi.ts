@@ -231,6 +231,7 @@ export interface MarkPlantingBody {
 }
 
 export interface PlantingEdit {
+  name?: string | null;
   variety_id?: string | null;
   sowing_date?: string;
   planting_date?: string;

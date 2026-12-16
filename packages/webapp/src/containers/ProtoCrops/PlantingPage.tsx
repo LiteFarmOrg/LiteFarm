@@ -361,7 +361,7 @@ export default function PlantingPage() {
     : undefined;
   const days = variety?.days_to_harvest ?? farmCrop?.days_to_harvest;
   const daysFrom = variety?.days_to_harvest != null ? variety.name : cropName(farmCrop);
-  const title = plantingName(farmCrop, planting.variety_id);
+  const title = plantingName(farmCrop, planting.variety_id, planting.name);
   const where = `${nameOf(planting.final.location_id)} · ${pct(planting.final.share_percent)}`;
   const planned = planting.status === 'PLANNED';
   const transplantOpen = Boolean(open(transplantTask));

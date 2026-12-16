@@ -139,6 +139,7 @@ export default function VarietyPage() {
               <Link key={planting.id} to={`${BASE}/planting/${planting.id}`} className={styles.row}>
                 <span className={styles.main}>
                   <span className={styles.t}>
+                    {planting.name && `${planting.name} · `}
                     {nameOf(planting.final.location_id)} · {pct(planting.final.share_percent)}
                   </span>
                   <span className={styles.m}>

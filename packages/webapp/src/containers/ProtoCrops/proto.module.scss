@@ -141,6 +141,11 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+
+  h1 {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
 }
 
 .sub {

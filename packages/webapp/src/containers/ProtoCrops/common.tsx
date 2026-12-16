@@ -377,10 +377,14 @@ export const varietyName = (farmCrop: ProtoFarmCrop | undefined, variety_id: str
     ? 'No variety'
     : (farmCrop?.varieties.find((variety) => variety.id === variety_id)?.name ?? 'Unknown variety');
 
-export const plantingName = (farmCrop: ProtoFarmCrop | undefined, variety_id: string | null) =>
-  variety_id === null
-    ? cropName(farmCrop)
-    : `${cropName(farmCrop)} · ${varietyName(farmCrop, variety_id)}`;
+export const plantingName = (
+  farmCrop: ProtoFarmCrop | undefined,
+  variety_id: string | null,
+  name?: string | null,
+) =>
+  [cropName(farmCrop), variety_id === null ? null : varietyName(farmCrop, variety_id), name]
+    .filter(Boolean)
+    .join(' · ');
 
 export const today = () => new Date().toLocaleDateString('en-CA');
 

@@ -2404,6 +2404,7 @@ const getFinalPmp = (plan: ManagementPlanRow): PlanPmpRow => {
 };
 
 export interface PlantingEdit {
+  name?: string | null;
   variety_id?: string | null;
   sowing_date?: string;
   planting_date?: string;
@@ -2414,6 +2415,8 @@ export interface PlantingEdit {
   location_change?: 'CORRECTION' | 'MOVE';
   nursery_location_id?: string | null;
 }
+
+const PLANTING_NAME_MAX = 40;
 
 const ownOpenUnassignedTasks = async (trx: Transaction, pmpIds: string[], task_ids: number[]) =>
   trx('task')
@@ -2456,6 +2459,16 @@ export const editPlanting = async (
       .where('management_plan_id', planting_id)
       .first(),
   );
+
+  if (body.name !== undefined) {
+    const name = body.name?.trim() || null;
+    if (name && name.length > PLANTING_NAME_MAX) {
+      throw new CropPlanError(400, `A planting name has at most ${PLANTING_NAME_MAX} characters`);
+    }
+    await trx('management_plan')
+      .where({ management_plan_id: planting_id })
+      .update({ name, ...audit(user_id) });
+  }
 
   if (body.variety_id !== undefined) {
     const farmCrop = (await getFarmCropRows(farm_id)).find(

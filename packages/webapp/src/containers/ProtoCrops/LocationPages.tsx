@@ -35,7 +35,6 @@ import {
   PlusCircle,
   StatusTag,
   UxLink,
-  cropName,
   errorText,
   formatHa,
   formatShort,
@@ -91,10 +90,7 @@ const keyOf = (planting: LocationRecordPlanting) => `${planting.id}-${planting.r
 const titleOf = (
   planting: { name: string | null; variety_id: string | null },
   farmCrop?: ProtoFarmCrop,
-) =>
-  planting.name
-    ? `${cropName(farmCrop)} · ${planting.name}`
-    : plantingName(farmCrop, planting.variety_id);
+) => plantingName(farmCrop, planting.variety_id, planting.name);
 
 const monthYear = (date: string) =>
   new Date(`${date.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en', {

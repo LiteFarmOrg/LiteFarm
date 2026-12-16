@@ -78,6 +78,7 @@ export default function EditDetailsSheet({
         : planting.harvest_date,
   );
 
+  const [name, setName] = useState(planting.name ?? '');
   const [variety, setVariety] = useState(planting.variety_id ?? NO_VARIETY);
   const [sowing, setSowing] = useState(day(startOf(planting)));
   const [transplant, setTransplant] = useState(day(planting.transplant_date));
@@ -144,6 +145,9 @@ export default function EditDetailsSheet({
       return;
     }
     const body: PlantingEdit = {};
+    if ((name.trim() || null) !== planting.name) {
+      body.name = name.trim() || null;
+    }
     if (varietyId !== planting.variety_id) {
       body.variety_id = varietyId;
     }
@@ -198,6 +202,21 @@ export default function EditDetailsSheet({
   return (
     <Sheet onClose={onClose}>
       <h2>Edit details</h2>
+      <div className={styles.field}>
+        <label className={styles.lab}>
+          Name <span className={styles.opt}>Optional</span>
+        </label>
+        <div className={styles.inp}>
+          <input
+            value={name}
+            maxLength={40}
+            placeholder="e.g. second sowing"
+            onChange={(event) => setName(event.target.value)}
+            data-testid="edit-name"
+          />
+        </div>
+        <p className={styles.help}>Shows after the crop name, in lists and tasks.</p>
+      </div>
       <div className={styles.field}>
         <label className={styles.lab}>Variety</label>
         <SelectInput

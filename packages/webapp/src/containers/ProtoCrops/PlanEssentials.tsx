@@ -684,7 +684,7 @@ function PlanForm({ source, sourceMode }: { source?: ProtoPlanting; sourceMode: 
     <div className={styles.page}>
       {source ? (
         <Back to={`${BASE}/planting/${source.id}`}>
-          {plantingName(farmCrop, source.variety_id)}
+          {plantingName(farmCrop, source.variety_id, source.name)}
         </Back>
       ) : (
         <Back to={`${BASE}/${farm_crop_id}/start`}>Plan or log</Back>

@@ -376,10 +376,12 @@ export function NewCropForm() {
           <span className={styles.unit}>days</span>
         </div>
         <p className={styles.help}>
-          {catalogueCrop?.harvest_days
-            ? 'From the catalogue. Change it if your seed says otherwise.'
-            : lifecycle === 'PERENNIAL'
-              ? 'From planting to the first harvest. A rough number is fine.'
+          {lifecycle === 'PERENNIAL'
+            ? catalogueCrop?.harvest_days
+              ? 'From the catalogue. From planting to the first harvest.'
+              : 'From planting to the first harvest. Leave it empty and you pick the first harvest date when you plan or log.'
+            : catalogueCrop?.harvest_days
+              ? 'From the catalogue. Change it if your seed says otherwise.'
               : 'From transplant if you transplant, otherwise from sowing. A rough number is fine.'}
         </p>
       </div>

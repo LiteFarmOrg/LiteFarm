@@ -29,7 +29,7 @@ class FarmCropModel extends BaseModel {
   static get jsonSchema() {
     return {
       type: 'object',
-      required: ['farm_id', 'crop_id', 'lifecycle'],
+      required: ['farm_id', 'crop_id', 'lifecycle', 'can_be_cover_crop'],
       properties: {
         id: { type: 'integer' },
         farm_id: { type: 'string' },

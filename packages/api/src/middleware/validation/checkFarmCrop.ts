@@ -65,7 +65,7 @@ export function checkAddFarmCrop() {
     res: Response,
     next: NextFunction,
   ) => {
-    const { crop_id, name, crop_photo_url, can_be_cover_crop, days_to_harvest } = req.body;
+    const { crop_id, name, crop_photo_url, days_to_harvest } = req.body;
 
     if (notExactlyOneValue([crop_id, name])) {
       return res.status(400).json({ error: 'Exactly one of crop_id and name is required' });
@@ -82,11 +82,6 @@ export function checkAddFarmCrop() {
     }
     if (typeof days_to_harvest === 'number' && days_to_harvest < 0) {
       return res.status(400).json({ error: 'days_to_harvest must not be negative' });
-    }
-
-    // TODO: Move to 'required' on FarmCropModel once POST /crop/crop_variety is removed
-    if (can_be_cover_crop === undefined) {
-      return res.status(400).json({ error: 'can_be_cover_crop is required' });
     }
 
     if (trimmedName) {

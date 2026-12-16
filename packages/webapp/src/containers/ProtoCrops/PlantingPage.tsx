@@ -956,10 +956,12 @@ export default function PlantingPage() {
                     </div>
                   )}
                   {perennial ? (
-                    <p className={styles.help} data-testid="perennial-harvest-help">
-                      {cropName(farmCrop)} is a perennial, so the planting stays Active. Log each
-                      picking here.
-                    </p>
+                    !makesNextHarvest && (
+                      <p className={styles.help} data-testid="perennial-harvest-help">
+                        {cropName(farmCrop)} is a perennial, so the planting stays Active. The
+                        Harvest task due {formatDate(harvest!.due_date)} stays open.
+                      </p>
+                    )
                   ) : (
                     <div className={styles.field}>
                       <button

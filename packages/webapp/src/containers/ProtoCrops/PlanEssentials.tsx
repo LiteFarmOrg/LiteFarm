@@ -943,12 +943,6 @@ function PlanForm({ source, sourceMode }: { source?: ProtoPlanting; sourceMode: 
               />
               {errors.harvest && <p className={styles.errmsg}>{errors.harvest}</p>}
             </div>
-            {perennial && (
-              <ForUx>
-                UX preferred an undated Harvest task for perennials. We ask the next harvest date
-                because today&apos;s task list needs one. Is that right?
-              </ForUx>
-            )}
             {missingDays && (
               <ForUx>
                 When neither the crop nor a picked variety has days to harvest, does the form ask

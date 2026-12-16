@@ -460,10 +460,6 @@ export default function LogEssentials() {
               </p>
             )}
           </div>
-          <ForUx>
-            UX preferred an undated Harvest task for perennials. We ask the next harvest date
-            because today&apos;s task list needs one. Is that right?
-          </ForUx>
         </>
       )}
 

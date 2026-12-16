@@ -33,7 +33,6 @@ import {
   CtaBar,
   FigmaVsUx,
   FigmaLink,
-  ForUx,
   UxLink,
   Seg,
   cropName,
@@ -383,12 +382,6 @@ export function NewCropForm() {
               ? 'From planting to the first harvest. A rough number is fine.'
               : 'From transplant if you transplant, otherwise from sowing. A rough number is fine.'}
         </p>
-        {lifecycle === 'PERENNIAL' && (
-          <ForUx>
-            We kept days to harvest for perennials, as &quot;Days to first harvest&quot;: it dates
-            the first Harvest task when the planting date is known. Is that right?
-          </ForUx>
-        )}
       </div>
       <div className={styles.field}>
         <span className={styles.lab}>Can this be grown as a cover crop?</span>

@@ -15,7 +15,7 @@
 
 import Layout from '../../Layout';
 import Button from '../../Form/Button';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 import PageTitle from '../../PageTitle/v2';
@@ -69,9 +69,12 @@ import PureDocumentTileContainer from '../../../containers/Documents/DocumentTil
 import RevisionPrompt from '../RevisionPrompt';
 import RevisionInfoText from '../../RevisionInfoText';
 import LocationList from './LocationList';
+import RepeatTaskDialog from '../RepeatTaskDialog';
+import TaskSeriesHistory from './TaskSeriesHistory';
 
 export default function PureTaskReadOnly({
   onGoBack,
+  onRepeatTaskSuccess,
   onComplete,
   onEdit,
   onAbandon,
@@ -96,6 +99,7 @@ export default function PureTaskReadOnly({
   wage_at_moment,
   override_hourly_wage,
   language,
+  initialTaskAction,
 }) {
   const { t } = useTranslation();
   const taskType = task.taskType;
@@ -140,6 +144,13 @@ export default function PureTaskReadOnly({
     defaultValues: formatTaskReadOnlyDefaultValues(task),
   });
 
+  const fieldWorkType = task.field_work_task?.field_work_task_type;
+  useEffect(() => {
+    if (fieldWorkType) {
+      setValue('field_work_task.field_work_task_type', fieldWorkType);
+    }
+  }, [fieldWorkType, setValue]);
+
   const taskAfterCompleteComponents = {
     HARVEST_TASK: (props) => (
       <PureHavestTaskCompleted system={system} {...props} harvestUseTypes={harvestUseTypes} />
@@ -171,7 +182,11 @@ export default function PureTaskReadOnly({
   const [showTaskAssignModal, setShowTaskAssignModal] = useState(false);
   const [showDueDateModal, setShowDueDateModal] = useState(false);
   const [showTaskWageModal, setShowTaskWageModal] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
+  const repeatStartDate = task.due_date ? getDateInputFormat(task.due_date) : date;
+  const [showRepeatTask, setShowRepeatTask] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(
+    initialTaskAction === 'delete' && isAdmin && isCurrent,
+  );
 
   const { country_id, farm_id } = useSelector(userFarmSelector);
 
@@ -243,6 +258,22 @@ export default function PureTaskReadOnly({
           )
         }
         classNames={{ subtext: styles.revisionInfo }}
+      />
+      {isAdmin && repeatStartDate && (
+        <div style={{ display: 'flex', marginBottom: '24px' }}>
+          <Button color="secondary" sm onClick={() => setShowRepeatTask(true)}>
+            {t('TASK.REPEAT_TASK')}
+          </Button>
+        </div>
+      )}
+      <TaskSeriesHistory
+        key={task.task_id}
+        task={task}
+        farmId={farm_id}
+        users={users}
+        isAdmin={isAdmin}
+        language={language}
+        repeating={showRepeatTask}
       />
       {isCompleted && canCompleteTask && (
         <RevisionPrompt onClick={onComplete} text={t('REVISION_PROMPT.UPDATE_THIS_TASK')} />
@@ -567,6 +598,15 @@ export default function PureTaskReadOnly({
         </div>
       )}
 
+      {showRepeatTask && (
+        <RepeatTaskDialog
+          taskId={task.task_id}
+          startDate={repeatStartDate}
+          language={language}
+          onClose={() => setShowRepeatTask(false)}
+          onSaveSuccess={onRepeatTaskSuccess}
+        />
+      )}
       {isAdmin && isCurrent && !isDeleting && (
         <IconLink
           className={styles.deleteText}

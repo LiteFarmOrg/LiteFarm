@@ -56,6 +56,8 @@ export const PureTaskCard = ({
   revision_date,
   reviser,
   to_sync = false,
+  actions,
+  selectionCheckbox,
   ...props
 }) => {
   const { t } = useTranslation();
@@ -98,7 +100,10 @@ export const PureTaskCard = ({
       score={happiness}
       to_sync={to_sync}
     >
-      <TaskIcon className={styles.taskIcon} />
+      <div className={styles.taskIconColumn}>
+        <TaskIcon className={styles.taskIcon} />
+        {selectionCheckbox}
+      </div>
       <div className={styles.info}>
         <div className={styles.mainTypographySansColor}>
           {t(`task:${taskType.task_translation_key}`)}
@@ -166,6 +171,7 @@ export const PureTaskCard = ({
         </div>
       )}
       {to_sync && <span className={styles.willSaveText}>{t('TASK.WILL_SAVE_ONLINE')}</span>}
+      {actions}
     </CardWithStatus>
   );
 };
@@ -186,4 +192,6 @@ PureTaskCard.propTypes = {
   selected: PropTypes.bool,
   language: PropTypes.oneOf(languageCodes),
   to_sync: PropTypes.bool,
+  actions: PropTypes.node,
+  selectionCheckbox: PropTypes.node,
 };

@@ -11,6 +11,7 @@ import { harvestAmounts } from '../../../../util/convert-units/unit';
 export default function PureHarvestCompleteQuantity({
   onContinue,
   onGoBack,
+  dialog,
   system,
   task,
   persistedFormData,
@@ -55,20 +56,28 @@ export default function PureHarvestCompleteQuantity({
 
   return (
     <Form
+      dialog={dialog}
       buttonGroup={
-        <Button data-cy="harvestQuantity-continue" type={'submit'} disabled={disabled} fullLength>
+        <Button
+          data-cy="harvestQuantity-continue"
+          type="submit"
+          disabled={disabled}
+          fullLength={!dialog}
+        >
           {t('common:CONTINUE')}
         </Button>
       }
       onSubmit={handleSubmit(onContinue)}
     >
-      <MultiStepPageTitle
-        style={{ marginBottom: '24px' }}
-        onGoBack={onGoBack}
-        onCancel={historyCancel}
-        title={t('TASK.COMPLETE_TASK')}
-        value={progress}
-      />
+      {!dialog && (
+        <MultiStepPageTitle
+          style={{ marginBottom: '24px' }}
+          onGoBack={onGoBack}
+          onCancel={historyCancel}
+          title={t('TASK.COMPLETE_TASK')}
+          value={progress}
+        />
+      )}
 
       <Main style={{ marginBottom: '24px' }}>{t('TASK.COMPLETE_HARVEST_QUANTITY')}</Main>
 

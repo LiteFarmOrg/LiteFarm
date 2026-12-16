@@ -13,7 +13,7 @@
  *  GNU General Public License for more details, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useImperativeHandle } from 'react';
 import styles from './styles.module.scss';
 import PropTypes from 'prop-types';
 import { Controller, useForm } from 'react-hook-form';
@@ -26,12 +26,14 @@ import RadioGroup from '../Form/RadioGroup';
 import ReactSelect from '../Form/ReactSelect';
 import DaysOfWeekSelect from '../Form/DaysOfWeekSelect';
 import { Label, Main, Error } from '../Typography';
+import { getLocalDateInYYYYDDMM } from '../../util/date';
 import {
   getWeekday,
   getDate,
   getLocalizedDateStringFromISO,
   calculateMonthlyOptions,
   countOccurrences,
+  getTextAndOccurrences,
 } from './utils';
 import {
   CROP_PLAN_NAME,
@@ -52,10 +54,22 @@ export default function PureRepeatCropPlan({
   origStartDateType,
   onGoBack = () => {},
   onContinue = () => {},
-  useHookFormPersist,
+  useHookFormPersist = () => ({}),
   persistedFormData,
+  onPreviewTask,
+  seriesEdit,
+  inlineSubmitRef,
+  initialPreview,
 }) {
   const { t } = useTranslation(['translation', 'common']);
+  const isTaskPreview = !!onPreviewTask;
+  const savedRule = seriesEdit?.rule ?? initialPreview?.rule;
+  const intervalOptions = [
+    { value: 'day', label: t('REPEAT_PLAN.INTERVAL.DAY') },
+    { value: 'week', label: t('REPEAT_PLAN.INTERVAL.WEEK') },
+    { value: 'month', label: t('REPEAT_PLAN.INTERVAL.MONTH') },
+    { value: 'year', label: t('REPEAT_PLAN.INTERVAL.YEAR') },
+  ];
   const {
     register,
     handleSubmit,
@@ -69,10 +83,12 @@ export default function PureRepeatCropPlan({
     mode: 'onChange',
     shouldUnregister: true,
     defaultValues: {
-      [CROP_PLAN_NAME]: t('REPEAT_PLAN.REPETITIONS_OF', {
-        planName: cropPlan.name,
-        interpolation: { escapeValue: false },
-      }),
+      [CROP_PLAN_NAME]:
+        !isTaskPreview &&
+        t('REPEAT_PLAN.REPETITIONS_OF', {
+          planName: cropPlan.name,
+          interpolation: { escapeValue: false },
+        }),
       [PLAN_START_DATE]: origStartDate,
       [REPEAT_FREQUENCY]: '1',
       [REPEAT_INTERVAL]: { value: 'week', label: t('REPEAT_PLAN.INTERVAL.WEEK') },
@@ -80,17 +96,50 @@ export default function PureRepeatCropPlan({
       [FINISH]: 'after',
       [AFTER_OCCURRENCES]: '3',
       ...persistedFormData,
+      ...(savedRule && {
+        [PLAN_START_DATE]: seriesEdit?.start ?? origStartDate,
+        [REPEAT_FREQUENCY]: savedRule.frequency,
+        [REPEAT_INTERVAL]: intervalOptions.find(({ value }) => value === savedRule.interval),
+        [DAYS_OF_WEEK]: savedRule.days ?? [getWeekday(origStartDate)],
+        [AFTER_OCCURRENCES]: seriesEdit?.count ?? initialPreview.dates.length,
+        [FINISH]: initialPreview?.endDate ? 'on' : 'after',
+        [FINISH_ON_DATE]: initialPreview?.endDate,
+      }),
     },
   });
 
   const { historyCancel } = useHookFormPersist(getValues);
 
-  const intervalOptions = [
-    { value: 'day', label: t('REPEAT_PLAN.INTERVAL.DAY') },
-    { value: 'week', label: t('REPEAT_PLAN.INTERVAL.WEEK') },
-    { value: 'month', label: t('REPEAT_PLAN.INTERVAL.MONTH') },
-    { value: 'year', label: t('REPEAT_PLAN.INTERVAL.YEAR') },
-  ];
+  const getTaskPreview = (values) => {
+    const count = Number(values[AFTER_OCCURRENCES]);
+    const startDate = values[PLAN_START_DATE];
+    const [year, month, day] = startDate.split('-').map(Number);
+    const dateBeforeStart = getLocalDateInYYYYDDMM(new Date(year, month - 1, day - 1));
+    const { text, occurrences } = getTextAndOccurrences(
+      values[REPEAT_INTERVAL].value,
+      dateBeforeStart,
+      startDate,
+      values[REPEAT_FREQUENCY],
+      values[FINISH],
+      count + 1,
+      values[FINISH_ON_DATE],
+      values[DAYS_OF_WEEK],
+      values[MONTH_REPEAT_ON]?.value,
+    );
+    const dates = occurrences.filter((date) => date !== origStartDate);
+    return {
+      schedule: text,
+      endDate: values[FINISH] === 'on' ? values[FINISH_ON_DATE] : undefined,
+      rule: {
+        start: startDate,
+        interval: values[REPEAT_INTERVAL].value,
+        frequency: Number(values[REPEAT_FREQUENCY]),
+        days: values[DAYS_OF_WEEK],
+        month: values[MONTH_REPEAT_ON]?.value,
+      },
+      dates: values[FINISH] === 'after' ? dates.slice(0, count) : dates,
+    };
+  };
 
   const [monthlyOptions, setMonthlyOptions] = useState([]);
 
@@ -106,12 +155,17 @@ export default function PureRepeatCropPlan({
 
   // Trigger validation of the crop plan name on initial load
   useEffect(() => {
-    trigger(CROP_PLAN_NAME);
+    if (!isTaskPreview) {
+      trigger(CROP_PLAN_NAME);
+    }
   }, []);
 
   // Update DaysOfWeekSelect selection
   const onPlantDateOrRepeatIntervalChange = useCallback((repeatInterval, planStartDate) => {
-    if (repeatInterval.value !== 'week') {
+    if (repeatInterval?.value !== 'week' || !planStartDate) {
+      return;
+    }
+    if (isTaskPreview && getValues(DAYS_OF_WEEK)?.length > 1) {
       return;
     }
     const dayOfWeekString = getWeekday(planStartDate);
@@ -123,6 +177,13 @@ export default function PureRepeatCropPlan({
   const onRepeatIntervalChange = useCallback((e) => {
     onPlantDateOrRepeatIntervalChange(e, getValues(PLAN_START_DATE));
   }, []);
+
+  useEffect(() => {
+    if (inlineSubmitRef && getValues(PLAN_START_DATE) !== origStartDate) {
+      setValue(PLAN_START_DATE, origStartDate);
+      onPlantDateOrRepeatIntervalChange(getValues(REPEAT_INTERVAL), origStartDate);
+    }
+  }, [inlineSubmitRef, origStartDate, getValues, setValue, onPlantDateOrRepeatIntervalChange]);
 
   // Populate monthly options React Select
   useEffect(() => {
@@ -154,13 +215,21 @@ export default function PureRepeatCropPlan({
       setValue(MONTH_REPEAT_ON, options[currentSelection]);
     } else {
       // or select first option by default
-      setValue(MONTH_REPEAT_ON, options[0]);
+      const saved = options.find(
+        ({ value }) => JSON.stringify(value) === JSON.stringify(savedRule?.month),
+      );
+      setValue(MONTH_REPEAT_ON, saved ?? options[0]);
     }
   }, [planStartDate, repeatFrequency, repeatInterval]);
 
   // Count occurences to given "finish on" date
   useEffect(() => {
     if (!repeatFrequency || !repeatInterval || !planStartDate || !finishOnDate || finish !== 'on') {
+      return;
+    }
+
+    if (isTaskPreview) {
+      trigger(FINISH_ON_DATE);
       return;
     }
 
@@ -214,8 +283,26 @@ export default function PureRepeatCropPlan({
       return t('REPEAT_PLAN.LATER_DATE_ERROR');
 
       // Total count must be 20 or less
-    } else if (value && totalCount.current > 20) {
+    } else if (!isTaskPreview && value && totalCount.current > 20) {
       return t('REPEAT_PLAN.REPEAT_LIMIT_ERROR');
+    }
+
+    if (
+      isTaskPreview &&
+      planStartDate &&
+      repeatInterval &&
+      Number.isInteger(Number(repeatFrequency)) &&
+      repeatFrequency >= 1 &&
+      repeatFrequency <= 50 &&
+      (repeatInterval.value !== 'week' || daysOfWeek?.length)
+    ) {
+      const { dates } = getTaskPreview(getValues());
+      if (dates.length > 20) {
+        return t('TASK.REPEAT_LIMIT_ERROR');
+      }
+      if (inlineSubmitRef && !dates.length) {
+        return t('TASK.NO_REPEAT_DATES');
+      }
     }
 
     return true;
@@ -223,34 +310,37 @@ export default function PureRepeatCropPlan({
 
   const origStartDateTypes = { completion: t('REPEAT_PLAN.COMPLETION'), due: t('REPEAT_PLAN.DUE') };
 
-  return (
-    <Form
-      buttonGroup={
-        <Button disabled={!isValid} onClick={handleSubmit(onContinue)} type={'submit'} fullLength>
-          {t('common:CONTINUE')}
-        </Button>
-      }
-    >
-      <MultiStepPageTitle
-        onGoBack={onGoBack}
-        onCancel={historyCancel}
-        title={t('REPEAT_PLAN.TITLE')}
-        value={33}
-        style={{ marginBottom: '24px' }}
-      />
-      <Main>{t('REPEAT_PLAN.SUBTITLE')}</Main>
+  const submitPreview = handleSubmit((values) => onPreviewTask(getTaskPreview(values)));
+  useImperativeHandle(inlineSubmitRef, () => submitPreview);
+
+  const fields = (
+    <>
+      {!isTaskPreview && (
+        <>
+          <MultiStepPageTitle
+            onGoBack={onGoBack}
+            onCancel={historyCancel}
+            title={t('REPEAT_PLAN.TITLE')}
+            value={33}
+            style={{ marginBottom: '24px' }}
+          />
+          <Main>{t('REPEAT_PLAN.SUBTITLE')}</Main>
+        </>
+      )}
 
       <div className={styles.container}>
-        <Input
-          label={t('REPEAT_PLAN.PLAN_NAME')}
-          hookFormRegister={register(CROP_PLAN_NAME, {
-            required: true,
-            validate: validateUniquePlanName,
-          })}
-          errors={getInputErrors(errors, CROP_PLAN_NAME)}
-        />
+        {!isTaskPreview && (
+          <Input
+            label={t('REPEAT_PLAN.PLAN_NAME')}
+            hookFormRegister={register(CROP_PLAN_NAME, {
+              required: true,
+              validate: validateUniquePlanName,
+            })}
+            errors={getInputErrors(errors, CROP_PLAN_NAME)}
+          />
+        )}
 
-        <div>
+        <div hidden={!!inlineSubmitRef}>
           <Input
             type="date"
             label={t('REPEAT_PLAN.START_DATE')}
@@ -259,12 +349,14 @@ export default function PureRepeatCropPlan({
             onChange={onPlantDateChange}
           />
 
-          <Main className={styles.taskSubtext}>
-            {t('REPEAT_PLAN.EARLIEST_TASK', {
-              date: getLocalizedDateStringFromISO(origStartDate),
-              dateType: origStartDateTypes[origStartDateType],
-            })}
-          </Main>
+          {!isTaskPreview && (
+            <Main className={styles.taskSubtext}>
+              {t('REPEAT_PLAN.EARLIEST_TASK', {
+                date: getLocalizedDateStringFromISO(origStartDate),
+                dateType: origStartDateTypes[origStartDateType],
+              })}
+            </Main>
+          )}
         </div>
 
         <div>
@@ -322,7 +414,7 @@ export default function PureRepeatCropPlan({
                 <DaysOfWeekSelect
                   onChange={onChange}
                   defaultValue={value}
-                  maxSelect={1}
+                  maxSelect={isTaskPreview ? 7 : 1}
                   errors={getInputErrors(errors, DAYS_OF_WEEK)}
                 />
               )}
@@ -349,7 +441,7 @@ export default function PureRepeatCropPlan({
           </div>
         )}
 
-        <div>
+        <div hidden={!!seriesEdit}>
           <Label className={styles.label}>{t('REPEAT_PLAN.FINISH')}</Label>
 
           <RadioGroup
@@ -374,7 +466,10 @@ export default function PureRepeatCropPlan({
                       max={20}
                       hookFormRegister={register(AFTER_OCCURRENCES, {
                         validate: (value) => {
-                          if (!value && getValues(FINISH) === 'after') {
+                          if (getValues(FINISH) !== 'after') {
+                            return true;
+                          }
+                          if (!value) {
                             return t('common:REQUIRED');
                           }
                           // These errors aren't displayed so no translation is necessary
@@ -409,7 +504,12 @@ export default function PureRepeatCropPlan({
                       hookFormRegister={register(FINISH_ON_DATE, {
                         validate: validateFinishOnDate,
                       })}
-                      onChange={() => setValue(FINISH, 'on')}
+                      onInput={(event) => {
+                        setValue(FINISH, 'on');
+                        setValue(FINISH_ON_DATE, event.currentTarget.value, {
+                          shouldValidate: true,
+                        });
+                      }}
                     />
                   </div>
                 ),
@@ -421,6 +521,28 @@ export default function PureRepeatCropPlan({
           </Error>
         </div>
       </div>
+    </>
+  );
+
+  if (inlineSubmitRef) {
+    return fields;
+  }
+
+  return (
+    <Form
+      onSubmit={isTaskPreview ? submitPreview : undefined}
+      buttonGroup={
+        <Button
+          disabled={!isValid}
+          onClick={isTaskPreview ? undefined : handleSubmit(onContinue)}
+          type={'submit'}
+          fullLength
+        >
+          {isTaskPreview ? t('TASK.PREVIEW_REPEAT_DATES') : t('common:CONTINUE')}
+        </Button>
+      }
+    >
+      {fields}
     </Form>
   );
 }

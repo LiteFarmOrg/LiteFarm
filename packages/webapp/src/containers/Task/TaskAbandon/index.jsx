@@ -14,10 +14,11 @@ import { taskSelector } from '../../taskSlice';
 import { isAdminSelector, loginSelector } from '../../userFarmSlice';
 import { abandonTask } from '../saga';
 
-function TaskAbandon() {
+function TaskAbandon({ taskId, onDismiss } = {}) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { task_id } = useParams();
+  const params = useParams();
+  const task_id = taskId ?? params.task_id;
   const task = useSelector(taskSelector(task_id));
   const { user_id } = useSelector(loginSelector);
   const isAdmin = useSelector(isAdminSelector);
@@ -29,8 +30,9 @@ function TaskAbandon() {
     // Redirect user to the task's read only view if task is abandoned
     // or if user is worker and not assigned to the task
     if (
-      task.abandon_date ||
-      (!isAdmin && task.assignee_user_id !== user_id && task.owner_user_id !== user_id)
+      !onDismiss &&
+      (task.abandon_date ||
+        (!isAdmin && task.assignee_user_id !== user_id && task.owner_user_id !== user_id))
     ) {
       navigate(-1);
     }
@@ -68,9 +70,12 @@ function TaskAbandon() {
       abandonTask({
         task_id,
         patchData,
-        returnPath: location.state ? location.state.pathname : null,
+        returnPath: onDismiss
+          ? location.pathname + location.search + location.hash
+          : location.state?.pathname,
       }),
     );
+    onDismiss?.();
   };
 
   const onGoBack = () => {
@@ -86,7 +91,8 @@ function TaskAbandon() {
   return (
     <PureAbandonTask
       onSubmit={onSubmit}
-      onGoBack={onGoBack}
+      onGoBack={onDismiss ?? onGoBack}
+      inDialog={!!onDismiss}
       hasAssignee={!!task.assignee_user_id}
       isAssigneeTheLoggedInUser={checkIfAssigneeIsLoggedInUser()}
       originalDueDate={task.due_date}

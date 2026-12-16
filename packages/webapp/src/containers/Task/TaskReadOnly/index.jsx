@@ -141,6 +141,8 @@ function TaskReadOnly() {
     <>
       {task && (
         <PureTaskReadOnly
+          onRepeatTaskSuccess={() => navigate('/tasks')}
+          initialTaskAction={location.state?.taskAction}
           task_id={task_id}
           onGoBack={onGoBack}
           onComplete={onComplete}

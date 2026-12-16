@@ -1,6 +1,17 @@
-import { all, call, delay, put, select, takeLatest, takeLeading } from 'redux-saga/effects';
+import {
+  actionChannel,
+  all,
+  call,
+  delay,
+  put,
+  select,
+  takeLatest,
+  takeLeading,
+} from 'redux-saga/effects';
 import { createAction } from '@reduxjs/toolkit';
+import { v4 as uuid } from 'uuid';
 import apiConfig from '../../apiConfig';
+import { getDateInputFormat } from '../../util/moment';
 import { axios, getHeader, getPlantingManagementPlansSuccessSaga, onReqSuccessSaga } from '../saga';
 import i18n from '../../locales/i18n';
 import { loginSelector, putUserSuccess } from '../userFarmSlice';
@@ -17,6 +28,7 @@ import {
   putTasksSuccess,
   putTaskSuccess,
   deleteTaskSuccess,
+  taskSelector,
 } from '../taskSlice';
 import { getProductsSuccess, onLoadingProductFail, onLoadingProductStart } from '../productSlice';
 import {
@@ -666,8 +678,38 @@ const getTaskCompletePathname = (
 
 export const createTask = createAction('createTaskSaga');
 
+const getRepeatDraftBody = (body, savedTask, endpoint, due_date) => {
+  if (Array.isArray(body)) {
+    return body.map((task) => ({ ...task, due_date }));
+  }
+
+  return produce({ ...body, due_date }, (repeat) => {
+    const details = repeat[endpoint];
+    const savedDetails = savedTask[endpoint];
+    if (details?.product && savedDetails?.product_id) {
+      details.product_id = savedDetails.product_id;
+    }
+    if (endpoint === 'field_work_task' && details && savedDetails?.field_work_type_id) {
+      delete details.field_work_task_type;
+      details.field_work_type_id = savedDetails.field_work_type_id;
+    }
+    if (endpoint === 'irrigation_task' && details) {
+      details.irrigation_type_id = savedDetails?.irrigation_type_id ?? details.irrigation_type_id;
+      delete details.default_irrigation_task_type_measurement;
+      delete repeat.location_defaults;
+    }
+  });
+};
+
 export function* createTaskSaga({ payload }) {
-  let { alreadyCompleted, returnPath, setShowCannotCreateModal, ...data } = payload;
+  let {
+    alreadyCompleted,
+    returnPath,
+    setShowCannotCreateModal,
+    repeatDates = [],
+    repeatRule,
+    ...data
+  } = payload;
   const { taskUrl } = apiConfig;
   let { user_id, farm_id } = yield select(loginSelector);
   const { task_translation_key, farm_id: task_farm_id } = yield select(
@@ -691,9 +733,37 @@ export function* createTaskSaga({ payload }) {
     );
     const result = yield call(axios.post, `${taskUrl}/${endpoint}`, reqBody, header);
     if (result) {
-      const { task_id, taskType } =
-        task_translation_key === 'HARVEST_TASK' ? result.data[0] : result.data;
+      const savedTask = isHarvest ? result.data[0] : result.data;
+      const { task_id, taskType } = savedTask;
       yield call(getTasksSuccessSaga, { payload: isHarvest ? result.data : [result.data] });
+      if (repeatDates.length) {
+        const sources = isHarvest ? result.data : [savedTask];
+        const series = sources.map(({ task_id }) => ({
+          series_id: uuid(),
+          source_task_id: task_id,
+          rule: repeatRule,
+        }));
+        let savedRepeatCount = 0;
+        try {
+          for (const date of new Set(repeatDates)) {
+            const repeatBody = getRepeatDraftBody(reqBody, savedTask, endpoint, date);
+            const linkedBody = Array.isArray(repeatBody)
+              ? repeatBody.map((task, index) => ({ ...task, repeat: series[index] }))
+              : { ...repeatBody, repeat: series[0] };
+            const repeat = yield call(axios.post, `${taskUrl}/${endpoint}`, linkedBody, header);
+            const repeatTasks = isHarvest ? repeat.data : [repeat.data];
+            yield call(getTasksSuccessSaga, { payload: repeatTasks });
+            savedRepeatCount += repeatTasks.length;
+          }
+        } catch {
+          yield put(enqueueErrorSnackbar(i18n.t('TASK.REPEAT_DRAFT_SAVE_UNCONFIRMED')));
+        }
+        if (savedRepeatCount > 0) {
+          yield put(
+            enqueueSuccessSnackbar(i18n.t('TASK.REPEAT_SAVED', { count: savedRepeatCount })),
+          );
+        }
+      }
       if (task_translation_key === 'IRRIGATION_TASK') {
         yield put(api.util.invalidateTags(['IrrigationPrescriptions']));
       }
@@ -732,6 +802,9 @@ export function* createTaskSaga({ payload }) {
         ? i18n.t('message:TASK.CREATE.SYNC.ONLINE')
         : i18n.t('message:TASK.CREATE.SYNC.NETWORK_ERROR');
       yield put(enqueuePersistentSuccessSnackbar(message));
+      if (repeatDates.length) {
+        yield put(enqueueErrorSnackbar(i18n.t('TASK.REPEAT_DRAFT_SAVE_UNCONFIRMED')));
+      }
 
       // No optimistic update for task creation
 
@@ -875,9 +948,64 @@ const taskTypeGetCompleteTaskBodyFunctionMap = {
   SOIL_SAMPLE_TASK: getCompleteSoilSampleTaskBody,
 };
 
-export const completeTask = createAction('completeTaskSaga');
+export const DEFAULT_TASK_DURATION_MINUTES = 15;
 
-export function* completeTaskSaga({ payload: { task_id, data, returnPath } }) {
+export const completeTask = createAction('completeTaskSaga', (payload) => ({ payload }));
+
+export function* completeTaskSaga({ payload }) {
+  const { task_id, task_ids, data, returnPath, stayOnPage, isBulk } = payload;
+  if (task_ids) {
+    const complete_date = getDateInputFormat();
+    const counts = { completed: 0, failed: 0, pending: 0, skipped: 0 };
+    for (const id of task_ids) {
+      const task = yield select(taskSelector(id));
+      if (!task || task.complete_date || task.abandon_date || task.to_sync) {
+        counts.skipped++;
+        continue;
+      }
+      const type = yield select(taskTypeSelector(task.task_type_id));
+      if (!type || (!type.farm_id && type.task_translation_key === 'HARVEST_TASK')) {
+        counts.skipped++;
+        continue;
+      }
+      try {
+        const outcome = yield call(completeTaskSaga, {
+          payload: {
+            task_id: id,
+            stayOnPage,
+            isBulk: true,
+            data: {
+              task_translation_key: type.task_translation_key,
+              isCustomTaskType: !!type.farm_id,
+              taskData: {
+                complete_date,
+                duration: task.duration ?? DEFAULT_TASK_DURATION_MINUTES,
+                happiness: null,
+              },
+            },
+          },
+        });
+        counts[outcome]++;
+      } catch (error) {
+        console.error(error);
+        counts.failed++;
+      }
+    }
+    const message = [
+      counts.completed && i18n.t('TASK.BULK_COMPLETED', { count: counts.completed }),
+      counts.failed && i18n.t('TASK.BULK_FAILED', { count: counts.failed }),
+      counts.pending && i18n.t('TASK.BULK_PENDING', { count: counts.pending }),
+      counts.skipped && i18n.t('TASK.BULK_SKIPPED', { count: counts.skipped }),
+    ]
+      .filter(Boolean)
+      .join(' ');
+    if (message) {
+      const notify = counts.failed ? enqueueErrorSnackbar : enqueueSuccessSnackbar;
+      yield put(notify(message));
+    }
+    return;
+  }
+
   const { taskUrl } = apiConfig;
   let { user_id, farm_id } = yield select(loginSelector);
   const { task_translation_key, isCustomTaskType } = data;
@@ -902,25 +1030,36 @@ export function* completeTaskSaga({ payload: { task_id, data, returnPath } }) {
     );
     if (result) {
       yield put(putTaskSuccess(result.data));
+      if (endpoint === 'field_work_task') {
+        yield call(getTasksSaga);
+      }
 
-      yield call(onReqSuccessSaga, {
-        message: i18n.t('message:TASK.COMPLETE.SUCCESS'),
-        pathname: returnPath ?? '/tasks',
-      });
+      if (!isBulk) {
+        const message = i18n.t('message:TASK.COMPLETE.SUCCESS');
+        if (stayOnPage) {
+          yield put(enqueueSuccessSnackbar(message));
+        } else {
+          yield call(onReqSuccessSaga, { message, pathname: returnPath ?? '/tasks' });
+        }
+      }
 
       if (task_translation_key === 'MOVEMENT_TASK') {
         yield put(api.util.invalidateTags(['Animals', 'AnimalBatches']));
       }
+      return 'completed';
     }
+    return 'failed';
   } catch (e) {
     console.log(e);
     if (e.code === 'ERR_NETWORK') {
-      const isOffline = yield select(isOfflineSelector);
+      if (!isBulk) {
+        const isOffline = yield select(isOfflineSelector);
 
-      const message = isOffline
-        ? i18n.t('message:TASK.COMPLETE.SYNC.ONLINE')
-        : i18n.t('message:TASK.UPDATE.SYNC.NETWORK_ERROR');
-      yield put(enqueueSuccessSnackbar(message));
+        const message = isOffline
+          ? i18n.t('message:TASK.COMPLETE.SYNC.ONLINE')
+          : i18n.t('message:TASK.UPDATE.SYNC.NETWORK_ERROR');
+        yield put(enqueueSuccessSnackbar(message));
+      }
 
       // Optimistic update for task completion
       const optimisticTaskData = taskData.task // i.e. harvest tasks
@@ -935,10 +1074,15 @@ export function* completeTaskSaga({ payload: { task_id, data, returnPath } }) {
         }),
       );
 
-      history.push(returnPath ?? '/tasks');
-    } else {
+      if (!stayOnPage) {
+        history.push(returnPath ?? '/tasks');
+      }
+      return 'pending';
+    }
+    if (!isBulk) {
       yield put(enqueueErrorSnackbar(i18n.t('message:TASK.COMPLETE.FAILED')));
     }
+    return 'failed';
   }
 }
 
@@ -1088,15 +1232,27 @@ export function* addCustomHarvestUseSaga({ payload: data }) {
 export const deleteTask = createAction('deleteTasksSaga');
 
 export function* deleteTaskSaga({ payload: data }) {
+  if (data.task_ids) {
+    for (const task_id of data.task_ids) {
+      const task = yield select(taskSelector(task_id));
+      if (task && !task.complete_date && !task.abandon_date && !task.to_sync) {
+        yield call(deleteTaskSaga, { payload: { task_id, stayOnPage: data.stayOnPage } });
+      }
+    }
+    return;
+  }
+
   const { taskUrl } = apiConfig;
   let { user_id, farm_id } = yield select(loginSelector);
-  const { task_id } = data;
+  const { task_id, stayOnPage } = data;
   const header = getHeader(user_id, farm_id);
   try {
     const result = yield call(axios.delete, `${taskUrl}/${task_id}`, header);
     if (result) {
       const task_type = yield select(taskTypeSelector(result.data.task_type_id));
-      history.back();
+      if (!stayOnPage) {
+        history.back();
+      }
       if (task_type.task_translation_key === 'TRANSPLANT_TASK') {
         yield put(deleteTransplantTaskSuccess(result.data.task_id));
       }
@@ -1125,7 +1281,9 @@ export function* deleteTaskSaga({ payload: data }) {
       // Remove from general task store
       yield put(deleteTaskSuccess({ task_id }));
 
-      history.back();
+      if (!stayOnPage) {
+        history.back();
+      }
     } else {
       yield put(enqueueErrorSnackbar(i18n.t('TASK.DELETE.FAILED')));
     }
@@ -1144,7 +1302,8 @@ export default function* taskSaga() {
   yield takeLatest(getTasks.type, getTasksSaga);
   yield takeLeading(onLoadingTaskStart.type, onLoadingTaskStartSaga);
   yield takeLatest(getProducts.type, getProductsSaga);
-  yield takeLeading(completeTask.type, completeTaskSaga);
+  const completeTaskChannel = yield actionChannel(completeTask.type);
+  yield takeLeading(completeTaskChannel, completeTaskSaga);
   yield takeLeading(abandonTask.type, abandonTaskSaga);
   yield takeLeading(deleteTaskType.type, deleteTaskTypeSaga);
   yield takeLatest(getHarvestUseTypes.type, getHarvestUseTypesSaga);
@@ -1157,5 +1316,6 @@ export default function* taskSaga() {
     getPlantingTasksAndPlantingManagementPlansSuccess.type,
     getPlantingTasksAndPlantingManagementPlansSuccessSaga,
   );
-  yield takeLeading(deleteTask.type, deleteTaskSaga);
+  const deleteTaskChannel = yield actionChannel(deleteTask.type);
+  yield takeLeading(deleteTaskChannel, deleteTaskSaga);
 }

@@ -155,6 +155,10 @@ describe('formatFarmCrop', () => {
       needs_transplant: false,
       transplant_days: null,
       archived_at: null,
+      custom: false,
+      genus: 'Lactuca',
+      species: 'sativa',
+      crop_group: 'Vegetables and melons',
       varieties: [],
     });
   });

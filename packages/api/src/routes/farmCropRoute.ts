@@ -28,14 +28,6 @@ const router = express.Router();
 
 router.get('/', checkScope(['get:crop_variety']), farmCropController.getFarmCrops());
 
-router.get(
-  '/:id',
-  hasFarmAccess({ tableName: 'farm_crop' }),
-  checkScope(['get:crop_variety']),
-  checkFarmCropExists(),
-  farmCropController.getFarmCrop(),
-);
-
 router.post(
   '/',
   checkScope(['add:crop_variety']),

@@ -23,11 +23,11 @@ import TaskModel from '../../models/taskModel.js';
 import { customError } from '../../util/customErrors.js';
 import type { CropLifecycleType } from '../../models/types.js';
 import type { EditFarmCropBody } from '../../middleware/validation/checkFarmCrop.js';
-import { formatFarmCrop, formatFarmCropDetails } from './readMapping.js';
+import { formatFarmCrop } from './readMapping.js';
 import type { CropVarietyRecord, FarmCropRecord, FarmCropWithCrop } from './readMapping.js';
 import { countPlantingStatuses, getPlantingStatus, plantingNeedsUpdate } from './status.js';
 import type { ManagementPlanStatusGraph } from './status.js';
-import type { FarmCropDetails, FarmCropWithCounts } from './types.js';
+import type { FarmCrop, FarmCropWithCounts } from './types.js';
 import { getFarmToday } from './farmToday.js';
 
 export interface FarmCropData {
@@ -270,10 +270,7 @@ export const getFarmCropsWithCounts = async (farm_id: string): Promise<FarmCropW
   });
 };
 
-export const getFarmCropDetails = async (
-  farm_crop_id: number,
-  trx?: Transaction,
-): Promise<FarmCropDetails> => {
+export const getFarmCrop = async (farm_crop_id: number, trx: Transaction): Promise<FarmCrop> => {
   /* @ts-expect-error known issue with models */
   const farmCrop: FarmCropWithCrop = await FarmCropModel.query(trx)
     .findById(farm_crop_id)
@@ -285,5 +282,5 @@ export const getFarmCropDetails = async (
     .whereNotDeleted()
     .where({ farm_id: farmCrop.farm_id, crop_id: farmCrop.crop_id });
 
-  return formatFarmCropDetails(farmCrop, cropVarieties);
+  return formatFarmCrop(farmCrop, cropVarieties);
 };

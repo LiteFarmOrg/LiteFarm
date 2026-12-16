@@ -27,7 +27,7 @@ import {
 import { formatFarmCropDetails } from '../services/cropPlan/readMapping.js';
 import type { CropRecord } from '../services/cropPlan/readMapping.js';
 import { handleObjectionError } from '../util/errorCodes.js';
-import { HttpError, LiteFarmRequest } from '../types.js';
+import { LiteFarmRequest } from '../types.js';
 
 const farmCropController = {
   getFarmCrops() {
@@ -38,9 +38,8 @@ const farmCropController = {
         return res.status(200).json(farmCrops);
       } catch (error: unknown) {
         console.error(error);
-        const err = error as HttpError;
-        const status = err.status || err.code || 500;
-        return res.status(status).json({ error: err.message || err });
+        const err = error as Error;
+        return res.status(500).json({ error: err.message });
       }
     };
   },
@@ -52,9 +51,8 @@ const farmCropController = {
         return res.status(200).json(farmCrop);
       } catch (error: unknown) {
         console.error(error);
-        const err = error as HttpError;
-        const status = err.status || err.code || 500;
-        return res.status(status).json({ error: err.message || err });
+        const err = error as Error;
+        return res.status(500).json({ error: err.message });
       }
     };
   },

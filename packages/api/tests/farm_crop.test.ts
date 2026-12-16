@@ -39,7 +39,6 @@ import { Crop, CropLifecycleType, CropVariety, Farm, User } from '../src/models/
 import { FarmCropWithCounts } from '../src/services/cropPlan/types.js';
 
 const PAST = '2000-01-01';
-const FUTURE = '2100-01-01';
 const HS_CODE_ID = '70200';
 
 const daysAgo = (days: number) =>
@@ -53,7 +52,7 @@ describe('Farm crop tests', () => {
     user_id = owner.user_id,
     farm_id = farm.farm_id,
   }: Partial<HeadersParams> = {}) =>
-    chai.request(server).get('/farm_crop').set('user_id', user_id).set('farm_id', farm_id);
+    chai.request(server).get('/farm_crops').set('user_id', user_id).set('farm_id', farm_id);
 
   const addCustomCrop = async (onFarm: Farm = farm) => {
     const [crop]: Crop[] = await mocks.cropFactory({
@@ -115,9 +114,9 @@ describe('Farm crop tests', () => {
     return plan;
   };
 
-  const addPlantingRow = async (management_plan_id: number) => {
+  const addPlantingRow = async (management_plan_id: number, data = {}) => {
     const [row] = await knex('planting_management_plan')
-      .insert({ management_plan_id, is_final_planting_management_plan: true })
+      .insert({ management_plan_id, is_final_planting_management_plan: true, ...data })
       .returning('*');
     return row;
   };
@@ -162,7 +161,7 @@ describe('Farm crop tests', () => {
     await knex.destroy();
   });
 
-  describe('GET /farm_crop', () => {
+  describe('GET /farm_crops', () => {
     describe('Access', () => {
       test('All roles should be able to get the farm crops', async () => {
         const { farmCrop } = await addFarmCrop();
@@ -257,7 +256,7 @@ describe('Farm crop tests', () => {
       test('Should count plantings by status', async () => {
         const { crop, hiddenRow } = await addFarmCrop();
         const variety = await addVariety(crop);
-        await addPlan(hiddenRow.crop_variety_id, { start_date: FUTURE });
+        await addPlan(hiddenRow.crop_variety_id);
         await addPlan(hiddenRow.crop_variety_id, { start_date: PAST });
         await addPlan(variety.crop_variety_id, { start_date: PAST, complete_date: PAST });
         await addPlan(variety.crop_variety_id, { start_date: PAST, abandon_date: PAST });
@@ -318,7 +317,7 @@ describe('Farm crop tests', () => {
 
       test('Should count a plan with an open Seeding task', async () => {
         const { hiddenRow } = await addFarmCrop();
-        const plan = await addPlan(hiddenRow.crop_variety_id, { start_date: FUTURE });
+        const plan = await addPlan(hiddenRow.crop_variety_id);
         const row = await addPlantingRow(plan.management_plan_id);
         const task = await addTask({ due_date: daysAgo(31) });
         await mocks.plant_taskFactory(
@@ -335,7 +334,9 @@ describe('Farm crop tests', () => {
       test('Should count a plan with an open Transplant task', async () => {
         const { hiddenRow } = await addFarmCrop();
         const plan = await addPlan(hiddenRow.crop_variety_id, { start_date: PAST });
-        const nurseryRow = await addPlantingRow(plan.management_plan_id);
+        const nurseryRow = await addPlantingRow(plan.management_plan_id, {
+          is_final_planting_management_plan: false,
+        });
         const finalRow = await addPlantingRow(plan.management_plan_id);
         const task = await addTask({ due_date: daysAgo(31) });
         await mocks.transplant_taskFactory({
@@ -352,12 +353,12 @@ describe('Farm crop tests', () => {
     });
   });
 
-  describe('GET /farm_crop/:id', () => {
+  describe('GET /farm_crops/:id', () => {
     const getOneRequest = (
       id: number,
       { user_id = owner.user_id, farm_id = farm.farm_id }: Partial<HeadersParams> = {},
     ) =>
-      chai.request(server).get(`/farm_crop/${id}`).set('user_id', user_id).set('farm_id', farm_id);
+      chai.request(server).get(`/farm_crops/${id}`).set('user_id', user_id).set('farm_id', farm_id);
 
     test('Should return a catalogue crop with its details and varieties', async () => {
       const crop = await addCatalogueCrop({
@@ -438,7 +439,7 @@ describe('Farm crop tests', () => {
     });
   });
 
-  describe('PATCH /farm_crop/:id', () => {
+  describe('PATCH /farm_crops/:id', () => {
     let crop: Crop;
     let farmCrop: FarmCropRecord;
     let hiddenRow: CropVariety;
@@ -450,7 +451,7 @@ describe('Farm crop tests', () => {
     ) =>
       chai
         .request(server)
-        .patch(`/farm_crop/${id}`)
+        .patch(`/farm_crops/${id}`)
         .set('user_id', user_id)
         .set('farm_id', farm_id)
         .send(data);
@@ -769,14 +770,14 @@ describe('Farm crop tests', () => {
     });
   });
 
-  describe('POST /farm_crop', () => {
+  describe('POST /farm_crops', () => {
     const postRequest = (
       data: object,
       { user_id = owner.user_id, farm_id = farm.farm_id }: Partial<HeadersParams> = {},
     ) =>
       chai
         .request(server)
-        .post('/farm_crop')
+        .post('/farm_crops')
         .set('user_id', user_id)
         .set('farm_id', farm_id)
         .send(data);

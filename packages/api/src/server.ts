@@ -336,7 +336,7 @@ app
   .use('/crop', cropRoutes)
   .use('/crop_variety', cropVarietyRoutes)
   .use('/farm_crops', farmCropRoute)
-  .use('/variety', varietyRoute)
+  .use('/varieties', varietyRoute)
   .use('/field', fieldRoutes)
   .use('/sale', saleRoutes)
   .use('/revenue_type', revenueTypeRoute)

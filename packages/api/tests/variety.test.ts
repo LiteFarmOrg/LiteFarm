@@ -116,7 +116,7 @@ describe('Variety tests', () => {
     await knex.destroy();
   });
 
-  describe('POST /variety', () => {
+  describe('POST /varieties', () => {
     let crop: Crop;
     let farmCrop: FarmCropRecord;
     let hiddenRow: CropVariety;
@@ -127,7 +127,7 @@ describe('Variety tests', () => {
     ) =>
       chai
         .request(server)
-        .post('/variety')
+        .post('/varieties')
         .set('user_id', user_id)
         .set('farm_id', farm_id)
         .send(data);
@@ -272,7 +272,7 @@ describe('Variety tests', () => {
     });
   });
 
-  describe('PATCH /variety/:id', () => {
+  describe('PATCH /varieties/:id', () => {
     let crop: Crop;
     let hiddenRow: CropVariety;
     let variety: CropVariety;
@@ -284,7 +284,7 @@ describe('Variety tests', () => {
     ) =>
       chai
         .request(server)
-        .patch(`/variety/${id}`)
+        .patch(`/varieties/${id}`)
         .set('user_id', user_id)
         .set('farm_id', farm_id)
         .send(data);

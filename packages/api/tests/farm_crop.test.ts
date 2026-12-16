@@ -38,7 +38,6 @@ import { Crop, CropLifecycleType, Farm, User } from '../src/models/types.js';
 import { FarmCropWithCounts } from '../src/services/cropPlan/types.js';
 
 const PAST = '2000-01-01';
-const FUTURE = '2100-01-01';
 
 const daysAgo = (days: number) =>
   new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
@@ -51,7 +50,7 @@ describe('Farm crop tests', () => {
     user_id = owner.user_id,
     farm_id = farm.farm_id,
   }: Partial<HeadersParams> = {}) =>
-    chai.request(server).get('/farm_crop').set('user_id', user_id).set('farm_id', farm_id);
+    chai.request(server).get('/farm_crops').set('user_id', user_id).set('farm_id', farm_id);
 
   const addFarmCrop = async (onFarm: Farm = farm) => {
     const [crop]: Crop[] = await mocks.cropFactory({
@@ -97,9 +96,9 @@ describe('Farm crop tests', () => {
     return plan;
   };
 
-  const addPlantingRow = async (management_plan_id: number) => {
+  const addPlantingRow = async (management_plan_id: number, data = {}) => {
     const [row] = await knex('planting_management_plan')
-      .insert({ management_plan_id, is_final_planting_management_plan: true })
+      .insert({ management_plan_id, is_final_planting_management_plan: true, ...data })
       .returning('*');
     return row;
   };
@@ -144,7 +143,7 @@ describe('Farm crop tests', () => {
     await knex.destroy();
   });
 
-  describe('GET /farm_crop', () => {
+  describe('GET /farm_crops', () => {
     describe('Access', () => {
       test('All roles should be able to get the farm crops', async () => {
         const { farmCrop } = await addFarmCrop();
@@ -239,7 +238,7 @@ describe('Farm crop tests', () => {
       test('Should count plantings by status', async () => {
         const { crop, hiddenRow } = await addFarmCrop();
         const variety = await addVariety(crop);
-        await addPlan(hiddenRow.crop_variety_id, { start_date: FUTURE });
+        await addPlan(hiddenRow.crop_variety_id);
         await addPlan(hiddenRow.crop_variety_id, { start_date: PAST });
         await addPlan(variety.crop_variety_id, { start_date: PAST, complete_date: PAST });
         await addPlan(variety.crop_variety_id, { start_date: PAST, abandon_date: PAST });
@@ -300,7 +299,7 @@ describe('Farm crop tests', () => {
 
       test('Should count a plan with an open Seeding task', async () => {
         const { hiddenRow } = await addFarmCrop();
-        const plan = await addPlan(hiddenRow.crop_variety_id, { start_date: FUTURE });
+        const plan = await addPlan(hiddenRow.crop_variety_id);
         const row = await addPlantingRow(plan.management_plan_id);
         const task = await addTask({ due_date: daysAgo(31) });
         await mocks.plant_taskFactory(
@@ -317,7 +316,9 @@ describe('Farm crop tests', () => {
       test('Should count a plan with an open Transplant task', async () => {
         const { hiddenRow } = await addFarmCrop();
         const plan = await addPlan(hiddenRow.crop_variety_id, { start_date: PAST });
-        const nurseryRow = await addPlantingRow(plan.management_plan_id);
+        const nurseryRow = await addPlantingRow(plan.management_plan_id, {
+          is_final_planting_management_plan: false,
+        });
         const finalRow = await addPlantingRow(plan.management_plan_id);
         const task = await addTask({ due_date: daysAgo(31) });
         await mocks.transplant_taskFactory({

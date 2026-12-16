@@ -1603,7 +1603,10 @@ export const editVariety = async (
     values.crop_variety_name = name;
   }
   if (body.photo_url !== undefined) {
-    values.crop_variety_photo_url = body.photo_url;
+    values.crop_variety_photo_url =
+      body.photo_url ??
+      (await trx('crop').where({ crop_id: farmCrop.crop_id }).first('crop_photo_url'))
+        .crop_photo_url;
   }
   await trx('crop_variety')
     .where({ crop_variety_id: variety_id })

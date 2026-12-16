@@ -537,12 +537,14 @@ export const PagePhoto = ({
   name,
   onChange,
   onRemove,
+  removable,
   testId,
 }: {
   src?: string | null;
   name: string;
   onChange?: (url: string) => void;
   onRemove?: () => void;
+  removable?: boolean;
   testId: string;
 }) => {
   const { upload, uploading } = usePhotoUpload();
@@ -552,7 +554,7 @@ export const PagePhoto = ({
       <CropThumb src={src} name={name} className={styles.pagePhotoImg} />
       {onChange && (
         <div className={styles.pagePhotoActions}>
-          {onRemove && !isDefault && !uploading && (
+          {onRemove && (removable ?? !isDefault) && !uploading && (
             <button
               type="button"
               className={styles.pagePhotoChange}

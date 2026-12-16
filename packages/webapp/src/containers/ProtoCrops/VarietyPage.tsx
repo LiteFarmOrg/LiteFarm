@@ -115,6 +115,8 @@ export default function VarietyPage() {
         src={variety.photo_url ?? farmCrop.crop_photo_url}
         name={variety.name ?? crop}
         onChange={(url) => editVariety({ farm_crop_id, variety_id: variety.id, photo_url: url })}
+        onRemove={() => editVariety({ farm_crop_id, variety_id: variety.id, photo_url: null })}
+        removable={variety.photo_url != null && variety.photo_url !== farmCrop.crop_photo_url}
         testId="variety-photo"
       />
       <ForUx>

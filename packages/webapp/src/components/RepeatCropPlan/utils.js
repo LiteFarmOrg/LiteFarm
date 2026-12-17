@@ -180,8 +180,7 @@ const getTextRuleOptions = (
     return options;
   }
   if (repeatInterval === 'week') {
-    const [day] = daysOfWeek;
-    return { ...options, byweekday: [RRule[RRULEDAYS[day]]] };
+    return { ...options, byweekday: daysOfWeek.map((day) => RRule[RRULEDAYS[day]]) };
   }
   if (repeatInterval === 'month') {
     // Monthly pattern by week ordinal and day
@@ -226,8 +225,7 @@ const getOccurrencesRuleOptions = (
 
   if (repeatInterval === 'week') {
     const originalWeekday = getWeekday(originalStartDate);
-    weekdayUnchanged =
-      RRule[RRULEDAYS[originalWeekday]].weekday === textRuleOptions.byweekday[0].weekday;
+    weekdayUnchanged = textRuleOptions.byweekday.includes(RRule[RRULEDAYS[originalWeekday]]);
   }
   if (startDateIsOriginalDate && weekdayUnchanged) {
     const [year, month, day] = startDate.split('-');

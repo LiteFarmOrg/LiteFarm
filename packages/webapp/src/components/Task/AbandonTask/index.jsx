@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import PropTypes from 'prop-types';
+import { Dialog, DialogActions, DialogContent, DialogTitle, IconButton } from '@mui/material';
+import CloseIcon from '../../../assets/images/close-x.svg?react';
 import Layout from '../../Layout';
 import PageTitle from '../../PageTitle/v2';
 import { Info, Main } from '../../Typography';
@@ -30,6 +32,7 @@ const PureAbandonTask = ({
   hasAssignee,
   isAssigneeTheLoggedInUser,
   originalDueDate,
+  inDialog,
 }) => {
   const REASON_FOR_ABANDONMENT = 'reason_for_abandonment';
   const OTHER_REASON_FOR_ABANDONMENT = 'other_abandonment_reason';
@@ -40,6 +43,7 @@ const PureAbandonTask = ({
   const NO_WORK_COMPLETED = 'no_work_completed';
   const PREFER_NOT_TO_SAY = 'prefer_not_to_say';
   const { t } = useTranslation();
+  const titleId = useId();
 
   const dueDate = getDateInputFormat(originalDueDate);
   const today = getDateInputFormat();
@@ -116,21 +120,9 @@ const PureAbandonTask = ({
     },
   ];
 
-  return (
-    <Layout
-      buttonGroup={
-        <Button
-          data-cy="abandon-save"
-          disabled={disabled}
-          onClick={handleSubmit(onSubmit, onError)}
-          fullLength
-        >
-          {t('TASK.ABANDON.ABANDON')}
-        </Button>
-      }
-    >
-      <PageTitle title={t('TASK.ABANDON.TITLE')} onGoBack={onGoBack} />
-
+  const submit = handleSubmit(onSubmit, onError);
+  const fields = (
+    <>
       <Info style={{ marginTop: '20px', marginBottom: '24px' }}>{t('TASK.ABANDON.INFO')}</Info>
 
       <Main style={{ marginBottom: '24px' }}>{t('TASK.ABANDON.WHEN')}</Main>
@@ -238,6 +230,43 @@ const PureAbandonTask = ({
         optional
         errors={errors[TASK_ABANDONMENT_NOTES]?.message}
       />
+    </>
+  );
+
+  if (inDialog) {
+    return (
+      <Dialog open onClose={onGoBack} aria-labelledby={titleId} fullWidth>
+        <DialogTitle
+          sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
+        >
+          <span id={titleId}>{t('TASK.ABANDON.TITLE')}</span>
+          <IconButton aria-label={t('common:CLOSE')} onClick={onGoBack}>
+            <CloseIcon aria-hidden="true" />
+          </IconButton>
+        </DialogTitle>
+        <DialogContent>{fields}</DialogContent>
+        <DialogActions>
+          <Button color="secondary" onClick={onGoBack}>
+            {t('common:CANCEL')}
+          </Button>
+          <Button data-cy="abandon-save" disabled={disabled} onClick={submit}>
+            {t('common:CONFIRM')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+    );
+  }
+
+  return (
+    <Layout
+      buttonGroup={
+        <Button data-cy="abandon-save" disabled={disabled} onClick={submit} fullLength>
+          {t('TASK.ABANDON.ABANDON')}
+        </Button>
+      }
+    >
+      <PageTitle title={t('TASK.ABANDON.TITLE')} onGoBack={onGoBack} />
+      {fields}
     </Layout>
   );
 };
@@ -248,6 +277,7 @@ PureAbandonTask.prototype = {
   onGoBack: PropTypes.func,
   isAssigneeTheLoggedInUser: PropTypes.bool,
   originalDueDate: PropTypes.string,
+  inDialog: PropTypes.bool,
 };
 
 export default PureAbandonTask;

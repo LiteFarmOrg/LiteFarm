@@ -59,6 +59,7 @@ export default function PureCompleteStepOne({
   persistedFormData,
   onContinue,
   onGoBack,
+  dialog,
   selectedTaskType,
   selectedTask,
   farm,
@@ -167,25 +168,28 @@ export default function PureCompleteStepOne({
 
   return (
     <Form
+      dialog={dialog}
       buttonGroup={
         <Button
           data-cy="beforeComplete-submit"
           type={'submit'}
           disabled={continueDisabled}
-          fullLength
+          fullLength={!dialog}
         >
           {t('common:CONTINUE')}
         </Button>
       }
       onSubmit={onSubmit}
     >
-      <MultiStepPageTitle
-        style={{ marginBottom: '24px' }}
-        onGoBack={onGoBack}
-        onCancel={historyCancel}
-        title={t('TASK.COMPLETE_TASK')}
-        value={33}
-      />
+      {!dialog && (
+        <MultiStepPageTitle
+          style={{ marginBottom: '24px' }}
+          onGoBack={onGoBack}
+          onCancel={historyCancel}
+          title={t('TASK.COMPLETE_TASK')}
+          value={33}
+        />
+      )}
 
       <Main style={{ marginBottom: '24px' }}>{t('TASK.COMPLETE_TASK_CHANGES')}</Main>
       <RadioGroup hookFormControl={control} required name={CHANGES_NEEDED} />

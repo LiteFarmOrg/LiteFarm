@@ -24,6 +24,7 @@ import {
   checkTaskStatusForAssignment,
 } from '../middleware/validation/assignTask.js';
 import taskController from '../controllers/taskController.js';
+import { getTaskSeries, updateTaskSeries } from '../services/taskSeries.js';
 import { createOrPatchProduct } from '../middleware/validation/product.js';
 import {
   checkAbandonTask,
@@ -31,6 +32,20 @@ import {
   checkCreateTask,
   checkDeleteTask,
 } from '../middleware/validation/checkTask.js';
+
+router.get(
+  '/series/:task_id',
+  hasFarmAccess({ params: 'task_id' }),
+  checkScope(['get:task']),
+  getTaskSeries,
+);
+
+router.patch(
+  '/series/:task_id/:series_id',
+  hasFarmAccess({ params: 'task_id' }),
+  checkScope(['edit:task']),
+  updateTaskSeries,
+);
 
 router.patch(
   '/assign/:task_id',

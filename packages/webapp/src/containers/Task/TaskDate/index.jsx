@@ -13,6 +13,7 @@ function TaskDate() {
   const onGoBack = () => {
     navigate(-1);
   };
+  const isPlantingTask = useIsTaskType('PLANT_TASK');
   const isTransplantTask = useIsTaskType('TRANSPLANT_TASK');
   const isMovementTask = useIsTaskType('MOVEMENT_TASK');
   const isCustomTask = useIsTaskType('CUSTOM_TASK');
@@ -25,8 +26,8 @@ function TaskDate() {
     return isTransplantTask
       ? '/add_task/task_crops'
       : isMovementTask
-        ? '/add_task/task_animal_selection'
-        : '/add_task/task_locations';
+      ? '/add_task/task_animal_selection'
+      : '/add_task/task_locations';
   };
 
   const onContinue = (date) => () => {
@@ -82,7 +83,12 @@ function TaskDate() {
 
   return (
     <HookFormPersistProvider>
-      <PureTaskDate onGoBack={onGoBack} onContinue={onContinue} progress={progress} />
+      <PureTaskDate
+        onGoBack={onGoBack}
+        onContinue={onContinue}
+        progress={progress}
+        allowRepeat={!isPlantingTask && !isTransplantTask}
+      />
     </HookFormPersistProvider>
   );
 }

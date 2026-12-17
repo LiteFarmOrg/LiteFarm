@@ -54,21 +54,19 @@ export const createFarmCrop = async (
     .returning('*');
 
   /* @ts-expect-error known issue with models */
-  await CropVarietyModel.query(trx)
-    .context({ user_id })
-    .insert({
-      farm_id,
-      crop_id,
-      crop_variety_name: crop.crop_common_name,
-      represents_crop: true,
-      ...(farmCrop.lifecycle && { lifecycle: farmCrop.lifecycle }),
-      can_be_cover_crop: farmCrop.can_be_cover_crop,
-      needs_transplant: crop.needs_transplant,
-      transplant_days: crop.transplant_days,
-      harvest_days: farmCrop.days_to_harvest,
-      hs_code_id: farmCrop.hs_code_id,
-      ...(crop.crop_photo_url && { crop_variety_photo_url: crop.crop_photo_url }),
-    });
+  await CropVarietyModel.query(trx).context({ user_id }).insert({
+    farm_id,
+    crop_id,
+    crop_variety_name: crop.crop_common_name,
+    represents_crop: true,
+    lifecycle: farmCrop.lifecycle,
+    can_be_cover_crop: farmCrop.can_be_cover_crop,
+    needs_transplant: crop.needs_transplant,
+    transplant_days: crop.transplant_days,
+    harvest_days: farmCrop.days_to_harvest,
+    hs_code_id: farmCrop.hs_code_id,
+    crop_variety_photo_url: crop.crop_photo_url,
+  });
 
   return farmCrop;
 };

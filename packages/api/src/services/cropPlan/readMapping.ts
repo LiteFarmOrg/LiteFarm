@@ -33,20 +33,24 @@ export interface FarmCropRecord {
   id: number;
   farm_id: string;
   crop_id: number;
-  lifecycle: CropLifecycleType | null;
+  lifecycle: CropLifecycleType;
   can_be_cover_crop: boolean;
   days_to_harvest: number | null;
   hs_code_id: string | null;
   archived_at: Date | null;
 }
 
+export interface CropRecord {
+  crop_id: number;
+  hs_code_id: string | null;
+  crop_translation_key: string;
+  crop_photo_url: string;
+  needs_transplant: boolean | null;
+  transplant_days: number | null;
+}
+
 export interface FarmCropWithCrop extends FarmCropRecord {
-  crop: {
-    crop_translation_key: string;
-    crop_photo_url: string;
-    needs_transplant: boolean | null;
-    transplant_days: number | null;
-  };
+  crop: CropRecord;
 }
 
 export interface ManagementPlanGraph {
@@ -102,7 +106,7 @@ export const mapCropVarietyToVariety = (cropVariety: CropVarietyRecord): Variety
 
 export const formatFarmCrop = (
   farmCrop: FarmCropWithCrop,
-  cropVarieties: CropVarietyRecord[],
+  cropVarieties: CropVarietyRecord[] = [],
 ): FarmCrop => ({
   id: farmCrop.id,
   crop_id: farmCrop.crop_id,

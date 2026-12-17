@@ -57,6 +57,8 @@ const farmCrop: FarmCropWithCrop = {
   hs_code_id: '0705110000',
   archived_at: null,
   crop: {
+    crop_id: LETTUCE_CROP_ID,
+    hs_code_id: '0705110000',
     crop_translation_key: 'LETTUCE',
     crop_photo_url: 'https://example.com/lettuce.webp',
     needs_transplant: false,

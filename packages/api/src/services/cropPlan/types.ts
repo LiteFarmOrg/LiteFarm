@@ -65,6 +65,10 @@ export interface FarmCrop {
   needs_transplant: boolean | null;
   transplant_days: number | null;
   archived_at: string | null;
+  custom: boolean;
+  genus: string | null;
+  species: string | null;
+  crop_group: string | null;
   varieties: Variety[];
 }
 

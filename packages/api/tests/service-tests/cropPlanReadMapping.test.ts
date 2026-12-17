@@ -63,6 +63,10 @@ const farmCrop: FarmCropWithCrop = {
     crop_photo_url: 'https://example.com/lettuce.webp',
     needs_transplant: false,
     transplant_days: null,
+    farm_id: null,
+    crop_genus: 'Lactuca',
+    crop_specie: 'sativa',
+    crop_group: 'Vegetables and melons',
   },
 };
 
@@ -151,6 +155,10 @@ describe('formatFarmCrop', () => {
       needs_transplant: false,
       transplant_days: null,
       archived_at: null,
+      custom: false,
+      genus: 'Lactuca',
+      species: 'sativa',
+      crop_group: 'Vegetables and melons',
       varieties: [],
     });
   });

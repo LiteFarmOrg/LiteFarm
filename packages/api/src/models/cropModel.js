@@ -88,8 +88,8 @@ class Crop extends BaseModel {
         farm_id: { type: 'string' },
         crop_common_name: { type: 'string', minLength: 1, maxLength: 255 },
         crop_variety: { type: 'string', minLength: 1, maxLength: 255 },
-        crop_genus: { type: 'string', minLength: 1, maxLength: 255 },
-        crop_specie: { type: 'string', minLength: 1, maxLength: 255 },
+        crop_genus: { type: ['string', 'null'], minLength: 1, maxLength: 255 },
+        crop_specie: { type: ['string', 'null'], minLength: 1, maxLength: 255 },
         crop_group: {
           type: ['string', 'null'],
           enum: [

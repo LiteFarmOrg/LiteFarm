@@ -47,6 +47,10 @@ export interface CropRecord {
   crop_photo_url: string;
   needs_transplant: boolean | null;
   transplant_days: number | null;
+  farm_id: string | null;
+  crop_genus: string | null;
+  crop_specie: string | null;
+  crop_group: string | null;
 }
 
 export interface FarmCropWithCrop extends FarmCropRecord {
@@ -119,6 +123,10 @@ export const formatFarmCrop = (
   needs_transplant: farmCrop.crop.needs_transplant,
   transplant_days: farmCrop.crop.transplant_days,
   archived_at: farmCrop.archived_at?.toISOString() ?? null,
+  custom: farmCrop.crop.farm_id === farmCrop.farm_id,
+  genus: farmCrop.crop.crop_genus,
+  species: farmCrop.crop.crop_specie,
+  crop_group: farmCrop.crop.crop_group,
   varieties: cropVarieties
     .map(mapCropVarietyToVariety)
     .filter((variety): variety is Variety => variety !== null),

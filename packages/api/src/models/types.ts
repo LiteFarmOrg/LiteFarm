@@ -542,6 +542,7 @@ export interface CropVariety
   lipid?: number;
   ph?: number;
   crop_variety_photo_url: string;
+  represents_crop: boolean;
 }
 
 enum Rating {

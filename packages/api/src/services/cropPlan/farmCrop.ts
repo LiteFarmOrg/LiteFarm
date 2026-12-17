@@ -13,6 +13,7 @@
  *  GNU General Public License for more details, see <https://www.gnu.org/licenses/>.
  */
 
+import { raw } from 'objection';
 import type { Model, QueryBuilder, Transaction } from 'objection';
 import CropModel from '../../models/cropModel.js';
 import CropVarietyModel from '../../models/cropVarietyModel.js';
@@ -21,17 +22,18 @@ import ManagementPlanModel from '../../models/managementPlanModel.js';
 import TaskModel from '../../models/taskModel.js';
 import { customError } from '../../util/customErrors.js';
 import type { CropLifecycleType } from '../../models/types.js';
+import type { EditFarmCropBody } from '../../middleware/validation/checkFarmCrop.js';
 import { formatFarmCrop } from './readMapping.js';
 import type { CropVarietyRecord, FarmCropRecord, FarmCropWithCrop } from './readMapping.js';
 import { countPlantingStatuses, getPlantingStatus, plantingNeedsUpdate } from './status.js';
 import type { ManagementPlanStatusGraph } from './status.js';
-import type { FarmCropWithCounts } from './types.js';
+import type { FarmCrop, FarmCropWithCounts } from './types.js';
 import { getFarmToday } from './farmToday.js';
 
 export interface FarmCropData {
   farm_id: string;
   crop_id: number;
-  lifecycle?: CropLifecycleType | null;
+  lifecycle?: CropLifecycleType;
   can_be_cover_crop?: boolean;
   days_to_harvest?: number | null;
   hs_code_id?: string | number | null;
@@ -69,6 +71,38 @@ export const createFarmCrop = async (
   });
 
   return farmCrop;
+};
+
+export const updateFarmCrop = async (
+  trx: Transaction,
+  user_id: string,
+  farm_crop_id: number,
+  data: EditFarmCropBody,
+): Promise<void> => {
+  const { can_be_cover_crop, days_to_harvest, hs_code_id, lifecycle, name, crop_photo_url } = data;
+
+  /* @ts-expect-error known issue with models */
+  const farmCrop: FarmCropRecord = await FarmCropModel.query(trx)
+    .context({ user_id })
+    .patchAndFetchById(farm_crop_id, { can_be_cover_crop, days_to_harvest, hs_code_id, lifecycle });
+
+  /* @ts-expect-error known issue with models */
+  await CropVarietyModel.query(trx)
+    .context({ user_id })
+    .where({
+      farm_id: farmCrop.farm_id,
+      crop_id: farmCrop.crop_id,
+      represents_crop: true,
+      deleted: false,
+    })
+    .patch({
+      can_be_cover_crop,
+      harvest_days: days_to_harvest,
+      hs_code_id,
+      lifecycle,
+      crop_variety_name: name,
+      crop_variety_photo_url: crop_photo_url === null ? raw('DEFAULT') : crop_photo_url,
+    });
 };
 
 export const findOrCreateFarmCrop = async (
@@ -234,4 +268,19 @@ export const getFarmCropsWithCounts = async (farm_id: string): Promise<FarmCropW
       counts: countPlantingStatuses(statuses),
     };
   });
+};
+
+export const getFarmCrop = async (farm_crop_id: number, trx: Transaction): Promise<FarmCrop> => {
+  /* @ts-expect-error known issue with models */
+  const farmCrop: FarmCropWithCrop = await FarmCropModel.query(trx)
+    .findById(farm_crop_id)
+    .withGraphFetched('crop');
+
+  /* @ts-expect-error known issue with models */
+  const cropVarieties: CropVarietyRecord[] = await CropVarietyModel.query(trx)
+    .context({ showHidden: true })
+    .whereNotDeleted()
+    .where({ farm_id: farmCrop.farm_id, crop_id: farmCrop.crop_id });
+
+  return formatFarmCrop(farmCrop, cropVarieties);
 };

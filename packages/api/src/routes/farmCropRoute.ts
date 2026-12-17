@@ -15,8 +15,14 @@
 
 import express from 'express';
 import checkScope from '../middleware/acl/checkScope.js';
+import hasFarmAccess from '../middleware/acl/hasFarmAccess.js';
 import farmCropController from '../controllers/farmCropController.js';
-import { checkAddFarmCrop, checkCropNotOnFarm } from '../middleware/validation/checkFarmCrop.js';
+import {
+  checkAddFarmCrop,
+  checkCropNotOnFarm,
+  checkEditFarmCrop,
+  checkFarmCropExists,
+} from '../middleware/validation/checkFarmCrop.js';
 
 const router = express.Router();
 
@@ -28,6 +34,15 @@ router.post(
   checkAddFarmCrop(),
   checkCropNotOnFarm(),
   farmCropController.addFarmCrop(),
+);
+
+router.patch(
+  '/:id',
+  hasFarmAccess({ tableName: 'farm_crop' }),
+  checkScope(['edit:crop_variety']),
+  checkFarmCropExists(),
+  checkEditFarmCrop(),
+  farmCropController.editFarmCrop(),
 );
 
 export default router;

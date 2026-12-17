@@ -14,10 +14,16 @@
  */
 
 import { Response } from 'express';
-import { Model, transaction } from 'objection';
+import { Model, raw, transaction } from 'objection';
 import CropModel from '../models/cropModel.js';
-import type { AddFarmCropBody } from '../middleware/validation/checkFarmCrop.js';
-import { createFarmCrop, getFarmCropsWithCounts } from '../services/cropPlan/farmCrop.js';
+import FarmCropModel from '../models/farmCropModel.js';
+import type { AddFarmCropBody, EditFarmCropBody } from '../middleware/validation/checkFarmCrop.js';
+import {
+  createFarmCrop,
+  getFarmCrop,
+  getFarmCropsWithCounts,
+  updateFarmCrop,
+} from '../services/cropPlan/farmCrop.js';
 import { formatFarmCrop } from '../services/cropPlan/readMapping.js';
 import type { CropRecord } from '../services/cropPlan/readMapping.js';
 import { handleObjectionError } from '../util/errorCodes.js';
@@ -76,6 +82,46 @@ const farmCropController = {
 
         await trx.commit();
         return res.status(201).json(formatFarmCrop({ ...farmCrop, crop }));
+      } catch (error) {
+        return await handleObjectionError(error as Error, res, trx);
+      }
+    };
+  },
+
+  editFarmCrop() {
+    return async (
+      req: LiteFarmRequest<unknown, { id: string }, unknown, EditFarmCropBody>,
+      res: Response,
+    ) => {
+      const { farm_id } = req.headers;
+      const { user_id } = req.auth!;
+      const farm_crop_id = Number(req.params.id);
+      const { name, crop_photo_url, genus, species, crop_group } = req.body;
+
+      const trx = await transaction.start(Model.knex());
+      try {
+        /* @ts-expect-error known issue with models */
+        const { crop_id } = await FarmCropModel.query(trx).findById(farm_crop_id);
+
+        // A catalogue crop has no farm_id, so this edits only a custom crop.
+        /* @ts-expect-error known issue with models */
+        await CropModel.query(trx)
+          .context({ user_id })
+          .where({ crop_id, farm_id })
+          .patch({
+            crop_common_name: name,
+            crop_translation_key: name,
+            crop_photo_url: crop_photo_url === null ? raw('DEFAULT') : crop_photo_url,
+            crop_genus: genus,
+            crop_specie: species,
+            crop_group,
+          });
+
+        await updateFarmCrop(trx, user_id!, farm_crop_id, req.body);
+        const farmCrop = await getFarmCrop(farm_crop_id, trx);
+
+        await trx.commit();
+        return res.status(200).json(farmCrop);
       } catch (error) {
         return await handleObjectionError(error as Error, res, trx);
       }

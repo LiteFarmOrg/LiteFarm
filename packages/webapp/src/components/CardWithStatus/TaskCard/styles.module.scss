@@ -12,10 +12,18 @@
   position: relative;
 }
 
+.taskIconColumn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  margin-right: 16px;
+}
+
 .taskIcon {
   height: 32px;
   width: 32px;
-  margin-right: 16px;
 }
 
 .info {

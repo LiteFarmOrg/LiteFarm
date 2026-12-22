@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import ModalComponent from '../../../components/Modals/ModalComponent/v2';
 import Checkbox from '../../../components/Form/Checkbox';
 import PureTaskAssignment from '../../../components/Task/PureTaskAssignment';
+import RepeatTaskDialog from '../../../components/Task/RepeatTaskDialog';
 import { loginSelector, userFarmEntitiesSelector, userFarmSelector } from '../../userFarmSlice';
 import { useDispatch, useSelector } from 'react-redux';
 import { HookFormPersistProvider } from '../../hooks/useHookFormPersist/HookFormPersistProvider';
@@ -21,6 +22,8 @@ import {
 import { getProgress } from '../util';
 import { useIsTaskType } from '../useIsTaskType';
 import { useIsOffline } from '../../hooks/useOfflineDetector/useIsOffline';
+import { getDateInputFormat } from '../../../util/moment';
+import { getLanguageFromLocalStorage } from '../../../util/getLanguageFromLocalStorage';
 
 export default function TaskAssignment() {
   const location = useLocation();
@@ -38,7 +41,15 @@ export default function TaskAssignment() {
   const isCustomTask = useIsTaskType('CUSTOM_TASK');
   const progress = isCustomTask ? getProgress('CUSTOM_TASK', 'task_assignment') : undefined;
   const [showCannotCreateModal, setShowCannotCreateModal] = useState(false);
+  const [pendingRepeatTask, setPendingRepeatTask] = useState(null);
   const isOffline = useIsOffline();
+  const isPlanting = useIsTaskType('PLANT_TASK');
+  const isTransplant = useIsTaskType('TRANSPLANT_TASK');
+  const canRepeat =
+    !!persistedFormData.due_date &&
+    !isPlanting &&
+    !isTransplant &&
+    !persistedFormData.irrigation_task?.irrigation_prescription_external_id;
 
   const defaultAssignee = useMemo(() => {
     let { assignee } = persistedFormData;
@@ -84,14 +95,22 @@ export default function TaskAssignment() {
     };
     // delete data(HOURLY_WAGE_ACTION, SELECT_ALL etc) that should not be included in API request
     delete postData[ALREADY_COMPLETED];
+    delete postData.taskRepeat;
     Object.keys(data).forEach((key) => {
       if (assignTaskFields.includes(key)) {
         delete postData[key];
       }
     });
-    dispatch(
-      createTask({ ...postData, setShowCannotCreateModal, alreadyCompleted: already_completed }),
-    );
+    const task = {
+      ...postData,
+      setShowCannotCreateModal,
+      alreadyCompleted: already_completed,
+    };
+    if (canRepeat && persistedFormData.taskRepeat) {
+      setPendingRepeatTask(task);
+    } else {
+      dispatch(createTask(task));
+    }
   };
 
   const handleGoBack = () => {
@@ -145,6 +164,18 @@ export default function TaskAssignment() {
           progress={progress}
         />
       </HookFormPersistProvider>
+      {pendingRepeatTask && (
+        <RepeatTaskDialog
+          initialPreview={persistedFormData.taskRepeat}
+          startDate={getDateInputFormat(pendingRepeatTask.due_date)}
+          language={getLanguageFromLocalStorage()}
+          onClose={() => setPendingRepeatTask(null)}
+          onConfirmDates={(dates, repeatRule) => {
+            dispatch(createTask({ ...pendingRepeatTask, repeatDates: dates, repeatRule }));
+            setPendingRepeatTask(null);
+          }}
+        />
+      )}
       {showCannotCreateModal && (
         <ModalComponent
           title={t('TASK.CREATE.FAILED')}

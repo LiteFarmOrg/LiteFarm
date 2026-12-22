@@ -59,6 +59,7 @@ const formatDefaultValues = (persistedFormData, dueDateDisabled) => {
 export default function PureTaskComplete({
   onSave,
   onGoBack,
+  dialog,
   persistedFormData,
   useHookFormPersist,
 }) {
@@ -195,20 +196,28 @@ export default function PureTaskComplete({
 
   return (
     <Form
+      dialog={dialog}
       buttonGroup={
-        <Button data-cy="harvestComplete-save" type={'submit'} disabled={disabled} fullLength>
-          {t('common:SAVE')}
+        <Button
+          data-cy="harvestComplete-save"
+          type="submit"
+          disabled={disabled}
+          fullLength={!dialog}
+        >
+          {dialog ? t('common:CONFIRM') : t('common:SAVE')}
         </Button>
       }
       onSubmit={onSubmit}
     >
-      <MultiStepPageTitle
-        style={{ marginBottom: '24px' }}
-        onGoBack={onGoBack}
-        onCancel={historyCancel}
-        title={t('TASK.COMPLETE_TASK')}
-        value={progress}
-      />
+      {!dialog && (
+        <MultiStepPageTitle
+          style={{ marginBottom: '24px' }}
+          onGoBack={onGoBack}
+          onCancel={historyCancel}
+          title={t('TASK.COMPLETE_TASK')}
+          value={progress}
+        />
+      )}
 
       <Main style={{ marginBottom: '24px' }}>{t('TASK.COMPLETE.WHEN')}</Main>
 

@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
+import Checkbox from '../../Form/Checkbox';
+import PureRepeatCropPlan from '../../RepeatCropPlan';
 import MultiStepPageTitle from '../../PageTitle/MultiStepPageTitle';
 import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
@@ -14,6 +16,7 @@ export default function PureTaskDate({
   persistedFormData,
   useHookFormPersist,
   progress = 28,
+  allowRepeat = true,
 }) {
   const { t } = useTranslation();
 
@@ -21,6 +24,7 @@ export default function PureTaskDate({
     register,
     handleSubmit,
     getValues,
+    setValue,
     watch,
     formState: { isValid, errors },
   } = useForm({
@@ -34,16 +38,31 @@ export default function PureTaskDate({
   const DUE_DATE = 'due_date';
   const date = watch(DUE_DATE);
 
-  const disabled = !isValid;
+  const canRepeat =
+    allowRepeat && !persistedFormData?.irrigation_task?.irrigation_prescription_external_id;
+  const [repeating, setRepeating] = useState(!!persistedFormData?.taskRepeat && canRepeat);
+  const submitRepeat = useRef(null);
+
+  const continueWithSchedule = (preview) => {
+    setValue('taskRepeat', preview);
+    onContinue(date)();
+  };
+
+  const submit = () => {
+    if (repeating) {
+      return submitRepeat.current();
+    }
+    continueWithSchedule(false);
+  };
 
   return (
     <Form
       buttonGroup={
-        <Button data-cy="addTask-continue" type={'submit'} disabled={disabled} fullLength>
+        <Button data-cy="addTask-continue" type={'submit'} disabled={!isValid || !date} fullLength>
           {t('common:CONTINUE')}
         </Button>
       }
-      onSubmit={handleSubmit(onContinue(date))}
+      onSubmit={handleSubmit(submit)}
     >
       <MultiStepPageTitle
         style={{ marginBottom: '24px' }}
@@ -66,6 +85,22 @@ export default function PureTaskDate({
         })}
         errors={errors[DUE_DATE] && t('common:REQUIRED')}
       />
+      {canRepeat && (
+        <Checkbox
+          style={{ marginTop: '24px' }}
+          label={t('ADD_TASK.TASK_REPEATS')}
+          checked={repeating}
+          onChange={(event) => setRepeating(event.target.checked)}
+        />
+      )}
+      {repeating && date && (
+        <PureRepeatCropPlan
+          origStartDate={date}
+          initialPreview={persistedFormData?.taskRepeat}
+          inlineSubmitRef={submitRepeat}
+          onPreviewTask={continueWithSchedule}
+        />
+      )}
     </Form>
   );
 }
@@ -74,6 +109,7 @@ PureTaskDate.propTypes = {
   onContinue: PropTypes.func,
   onGoBack: PropTypes.func,
   onCancel: PropTypes.func,
+  allowRepeat: PropTypes.bool,
   useHookFormPersist: PropTypes.func,
   persistedFormData: PropTypes.object,
 };

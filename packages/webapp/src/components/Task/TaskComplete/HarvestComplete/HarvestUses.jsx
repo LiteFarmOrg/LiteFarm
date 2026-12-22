@@ -60,6 +60,7 @@ const formatHarvestUses = (persistedFormData, task, harvestUseTypes, t) => {
 export default function PureHarvestUses({
   onContinue,
   onGoBack,
+  dialog,
   system,
   persistedFormData,
   useHookFormPersist,
@@ -128,20 +129,28 @@ export default function PureHarvestUses({
 
   return (
     <Form
+      dialog={dialog}
       buttonGroup={
-        <Button data-cy="harvestUses-continue" type={'submit'} disabled={disabled} fullLength>
+        <Button
+          data-cy="harvestUses-continue"
+          type="submit"
+          disabled={disabled}
+          fullLength={!dialog}
+        >
           {t('common:CONTINUE')}
         </Button>
       }
       onSubmit={handleSubmit(onContinue)}
     >
-      <MultiStepPageTitle
-        style={{ marginBottom: '24px' }}
-        onGoBack={onGoBack}
-        onCancel={historyCancel}
-        title={t('TASK.COMPLETE_TASK')}
-        value={progress}
-      />
+      {!dialog && (
+        <MultiStepPageTitle
+          style={{ marginBottom: '24px' }}
+          onGoBack={onGoBack}
+          onCancel={historyCancel}
+          title={t('TASK.COMPLETE_TASK')}
+          value={progress}
+        />
+      )}
 
       <Main style={{ marginBottom: '24px' }}>{t('TASK.HOW_WILL_HARVEST_BE_USED')}</Main>
 

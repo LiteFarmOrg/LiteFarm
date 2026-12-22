@@ -24,7 +24,7 @@ const entitiesGetters = {
   crop_variety_id: fromCropVariety,
   document_id: fromDocument,
   default_initial_location_id: fromLocation,
-  task_id: fromTaskId,
+  task_id: (task_id) => fromTaskId(task_id),
   taskManagementPlanAndLocation: fromTaskManagementPlanAndLocation,
   nomination_id: fromNomination,
   transplant_task: fromTransPlantTask,
@@ -94,8 +94,8 @@ export default ({ params = null, body = null, mixed = null, tableName = null }) 
     }
   };
 
-async function fromTaskId(task_id) {
-  const taskType = await knex('task')
+export async function fromTaskId(task_id, db = knex) {
+  const taskType = await db('task')
     .join('task_type', 'task.task_type_id', 'task_type.task_type_id')
     .where({ task_id })
     .first();
@@ -107,7 +107,7 @@ async function fromTaskId(task_id) {
   //TODO: planting transplant task authorization test
   if (['PLANT_TASK', 'TRANSPLANT_TASK'].includes(taskType?.task_translation_key)) {
     const task_type = taskType.task_translation_key.toLowerCase();
-    return await knex('task')
+    return await db('task')
       .join(task_type, `${task_type}.task_id`, 'task.task_id')
       .join(
         'planting_management_plan',
@@ -123,7 +123,7 @@ async function fromTaskId(task_id) {
       .where('task.task_id', task_id)
       .first();
   }
-  const cropVariety = await knex('crop_variety')
+  const cropVariety = await db('crop_variety')
     .distinct('crop_variety.farm_id')
     .join('management_plan', 'crop_variety.crop_variety_id', 'management_plan.crop_variety_id')
     .join(
@@ -140,7 +140,7 @@ async function fromTaskId(task_id) {
     .first();
 
   const userFarm = await userFarmModel
-    .query()
+    .query(db)
     .distinct(
       'location_tasks.task_id',
       'userFarm.user_id',

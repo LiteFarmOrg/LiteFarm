@@ -14,6 +14,7 @@
  */
 
 import TaskModel from '../models/taskModel.js';
+import { linkRepeat } from '../services/taskSeries.js';
 
 import UserFarmModel from '../models/userFarmModel.js';
 import ManagementPlanModel from '../models/managementPlanModel.js';
@@ -528,7 +529,8 @@ const taskController = {
         // OC: the "noInsert" rule will not fail if a relationship is present in the graph.
         // it will just ignore the insert on it. This is just a 2nd layer of protection
         // after the validation middleware.
-        let data = req.body;
+        const { repeat, ...taskData } = req.body;
+        let data = taskData;
         const { user_id } = req.auth;
         data.owner_user_id = user_id;
 
@@ -580,6 +582,7 @@ const taskController = {
               ]`,
             )
             .where({ task_id });
+          await linkRepeat(trx, req, repeat, task);
           task.animals?.forEach(flattenInternalIdentifier);
           task.animal_batches?.forEach(flattenInternalIdentifier);
           return removeNullTypes(task);
@@ -732,7 +735,7 @@ const taskController = {
       const result = await TaskModel.transaction(async (trx) => {
         const result = [];
         let taskTypeTranslation = '';
-        for (const harvest_task of harvest_tasks) {
+        for (const { repeat, ...harvest_task } of harvest_tasks) {
           harvest_task.owner_user_id = user_id;
           if (harvest_task.assignee_user_id && !harvest_task.wage_at_moment) {
             const { wage } = await UserFarmModel.query()
@@ -756,6 +759,7 @@ const taskController = {
               relate: ['locations', 'managementPlans'],
             });
 
+          await linkRepeat(trx, req, repeat, task);
           if (task.assignee_user_id) {
             const {
               assignee_user_id,
@@ -794,7 +798,7 @@ const taskController = {
   async createTransplantTask(req, res) {
     try {
       const nonModifiable = getNonModifiable('transplant_task');
-      const transplant_task = req.body;
+      const { repeat, ...transplant_task } = req.body;
       const { farm_id } = req.headers;
       const { user_id } = req.auth;
 
@@ -813,13 +817,15 @@ const taskController = {
         checkCreateTaskDocument(transplant_task);
 
         //TODO: noInsert on planting_management_plan planting methods LF-1864
-        return await TaskModel.query(trx)
+        const task = await TaskModel.query(trx)
           .context({ user_id: req.auth.user_id })
           .upsertGraph(transplant_task, {
             noUpdate: true,
             noDelete: true,
             noInsert: nonModifiable,
           });
+        await linkRepeat(trx, req, repeat, task);
+        return task;
       });
 
       if (result.assignee_user_id) {

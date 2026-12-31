@@ -104,7 +104,7 @@
     "request-promise": "^4.2.2",
     "rimraf": "^3.0.2",
     "rxjs": "^6.6.3",
-    "ua-parser-js": "^0.7.28",
+    "ua-parser-js": "^0.7.42",
     "uuid": "^14.0.0",
     "winston": "^3.8.2",
     "winston-daily-rotate-file": "^4.7.1",
